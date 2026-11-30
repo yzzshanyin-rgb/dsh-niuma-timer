@@ -94,6 +94,39 @@ window.__ModuleLoader__.load({
 
     var STR = {
       zh: {
+        panelReminder: "面板提醒：{state}",
+        reminderOn: "已开启",
+        reminderOff: "已关闭",
+        systemReminder: "系统通知：{state}",
+        permissionGranted: "已允许",
+        permissionDefault: "未授权",
+        permissionDenied: "已阻止",
+        permissionUnavailable: "当前环境不支持",
+        reminderAvailability: "插件页面运行时才能检查提醒。后台标签页可能延迟。系统通知还取决于浏览器和操作系统设置。",
+        testReminder: "发送测试提醒",
+        testMessage: "测试提醒 · 下班提醒显示正常",
+        testRequested: "已请求系统通知，请查看系统通知中心。",
+        testUnavailable: "本次仅显示面板提醒。系统通知：{state}。",
+        testFailed: "系统通知发送失败，面板提醒已显示。",
+        estimateBasis: "计算依据",
+        basisSalary: "当前月薪",
+        basisDaysElapsed: "已过去的工作日",
+        basisTimeToday: "今日已计入的计划工时",
+        fixSettings: "完善基础设置",
+        fixWorkdays: "调整工作日",
+        calendarMonth: "{y} 年 {m} 月",
+        calendarPrev: "上个月",
+        calendarNext: "下个月",
+        calendarCurrent: "回到本月",
+        calendarMulti: "多选日期",
+        calendarPicked: "已选 {n} 天",
+        calendarOverrides: "本月已手动调整 {n} 天",
+        calendarClear: "清除本月调整",
+        calendarConfirm: "将清除 {month} 的全部手动调整，恢复默认星期规则。",
+        calendarConfirmAction: "确认清除",
+        calendarCancel: "退出多选",
+        calendarAbort: "取消",
+        calendarSaved: "已更新 {n} 天",
         otClearFailed: "加班已在当前会话停止，但浏览器未能清除保存的状态。",
         estimateNote: "按当前月薪和计划工作日、工时折算，非实际到账工资。",
         recalcNote: "更改配置会重新计算当月预估值，过去日期不会保留旧估值。",
@@ -103,7 +136,6 @@ window.__ModuleLoader__.load({
         otStarted: "加班计时已开启",
         otStopped: "加班计时已结束",
         otSession: "加班计时仅在当前会话生效。",
-        obScheduleSummary: "上下班 {a}–{b} · 午休 {m} 分钟",
         chipLabel: "今日预估",
         chipToday: '今日 {p}%',
         chipMonth: "本月预估累计 {v}",
@@ -249,16 +281,9 @@ window.__ModuleLoader__.load({
         pvHidden: '金额已隐藏',
 
         obTitle: '先把你的情况填一下',
-        obLead: '下面这些数字是示例，不是你真实的工资。填完才会开始按你的情况算。',
-        obStep1: '① 到手月薪',
-        obStep2: '② 上下班时间',
-        obStep3: '③ 午休',
-        obStep4: '④ 确认',
-        obNext: '下一步',
-        obPrev: '上一步',
+        obLead: '默认值仅供示例。填入月薪和排班即可预览，保存后配置留在当前浏览器。',
         obFinish: '完成设置',
         obLater: '稍后设置',
-        obSummary: '月薪 ¥{s} · 每天 {a} 到 {b} · 午休 {m} 分钟',
         obCalHint: '当月默认按周一至周五识别工作日；节假日和调休可以在「基础设置」里逐日调整。',
         obSampleBadge: '示例数据',
         obSampleNote: '还没填自己的数据，这里显示的是示例配置。',
@@ -298,6 +323,39 @@ window.__ModuleLoader__.load({
         remAtEnd: '到计划下班时间了（{t}）'
       },
       en: {
+        panelReminder: "In-app reminders: {state}",
+        reminderOn: "On",
+        reminderOff: "Off",
+        systemReminder: "System notifications: {state}",
+        permissionGranted: "Allowed",
+        permissionDefault: "Not authorized",
+        permissionDenied: "Blocked",
+        permissionUnavailable: "Unsupported here",
+        reminderAvailability: "Reminders are checked while the plugin page is running. Background tabs may delay them. System notifications also depend on browser and OS settings.",
+        testReminder: "Send test reminder",
+        testMessage: "Test reminder · In-app reminder displayed",
+        testRequested: "System notification requested. Check your notification center.",
+        testUnavailable: "Only the in-app reminder was shown. System notifications: {state}.",
+        testFailed: "System notification failed. The in-app reminder was shown.",
+        estimateBasis: "How it’s calculated",
+        basisSalary: "Current monthly pay",
+        basisDaysElapsed: "Elapsed workdays",
+        basisTimeToday: "Planned time counted today",
+        fixSettings: "Complete basic settings",
+        fixWorkdays: "Adjust workdays",
+        calendarMonth: "{y}/{m}",
+        calendarPrev: "Previous month",
+        calendarNext: "Next month",
+        calendarCurrent: "Back to current month",
+        calendarMulti: "Select multiple dates",
+        calendarPicked: "{n} days selected",
+        calendarOverrides: "Manual overrides this month: {n}",
+        calendarClear: "Clear this month’s overrides",
+        calendarConfirm: "Clear all overrides for {month} and restore the default weekday schedule.",
+        calendarConfirmAction: "Confirm clear",
+        calendarCancel: "Exit multi-select",
+        calendarAbort: "Cancel",
+        calendarSaved: "Updated {n} dates",
         otClearFailed: "Stopped in this session. The browser could not clear the saved timer.",
         estimateNote: "Estimates use current monthly pay, planned workdays and hours. They do not represent actual payments.",
         recalcNote: "Changes recalculate this month’s estimates, including past dates.",
@@ -307,7 +365,6 @@ window.__ModuleLoader__.load({
         otStarted: "Overtime timer started",
         otStopped: "Overtime timer stopped",
         otSession: "Overtime timer is available for this session only.",
-        obScheduleSummary: "Schedule {a}–{b} · {m} min break",
         chipLabel: "Est. today",
         chipToday: 'today {p}%',
         chipMonth: "Est. this month {v}",
@@ -453,16 +510,9 @@ window.__ModuleLoader__.load({
         pvHidden: 'Amounts hidden',
 
         obTitle: 'Set up your own numbers first',
-        obLead: "Everything below is a sample, not your real salary. Fill it in and the timer starts using your numbers.",
-        obStep1: '1. Monthly salary',
-        obStep2: '2. Working hours',
-        obStep3: '3. Lunch break',
-        obStep4: '4. Review',
-        obNext: 'Next',
-        obPrev: 'Back',
+        obLead: "The defaults are examples. Enter your pay and schedule to preview estimates. Saved settings stay in this browser.",
         obFinish: 'Finish setup',
         obLater: 'Later',
-        obSummary: '¥{s} per month · {a} to {b} · {m} min lunch',
         obCalHint: 'Mon–Fri count as workdays this month; adjust holidays and make-up days day by day under Basic.',
         obSampleBadge: 'Sample data',
         obSampleNote: "You haven't entered your own numbers yet — these are sample defaults.",
@@ -961,6 +1011,11 @@ window.__ModuleLoader__.load({
     var ERR_KEY = { salary: 'errSalary', time: 'errTime', order: 'errOrder', break: 'errBreak', breakMin: 'errBreakMin', net: 'errNet' }
     var ERR_FOCUS = { salary: 'salary', time: 'start', order: 'start', break: 'breakStart', breakMin: 'breakMin', net: 'breakMin' }
 
+    function draftErrorField(code, timeline) {
+      if (code === 'time') { return timeline.hasStart ? 'end' : 'start' }
+      return ERR_FOCUS[code]
+    }
+
     // 已有本地配置时直接进入主界面，配置异常可以在基础设置中修正。
     function hasSavedConfig() {
       try {
@@ -1106,7 +1161,10 @@ window.__ModuleLoader__.load({
       '@keyframes nt-pop{from{opacity:0;transform:translateY(6px) scale(.985)}to{opacity:1;transform:none}}',
       '@media (prefers-reduced-motion:reduce){.nt-panel{animation:none}}',
       /* 卡片内的内容区：超出可视高度时只在卡片内部滚动，页面其余部分完全不动 */
-      '.nt-body{min-height:0;overflow:auto;overscroll-behavior:contain;padding-right:2px;scrollbar-width:thin}',
+      '.nt-body{min-height:0;overflow:auto;overscroll-behavior:contain;padding-right:2px;scrollbar-width:thin;'
+        + 'background:linear-gradient(to bottom,transparent calc(100% - 18px),rgba(var(--nt-shadow-rgb),.06)) local}',
+      /* 面板内容可滚动时的渐隐边：不靠 JS 判断是否到底，只在底部叠一层很淡的阴影提示。 */
+      '.nt-body::after{content:"";position:sticky;bottom:0;display:block;height:16px;margin-top:-16px;pointer-events:none;background:linear-gradient(to bottom,rgba(var(--nt-paper-rgb),0),rgba(var(--nt-paper-rgb),.9))}',
       '.nt-body::-webkit-scrollbar{width:6px}',
       '.nt-body::-webkit-scrollbar-thumb{background:rgba(var(--nt-line-rgb),.18);border-radius:3px}',
       /* 指向胶囊的纸片小尾巴：视觉上把浮层和底部胶囊连起来 */
@@ -1233,6 +1291,12 @@ window.__ModuleLoader__.load({
       '.nt-cal-d.today{box-shadow:inset 0 0 0 1.5px var(--nt-blue)}',
       '.nt-cal-d[aria-pressed="true"]{outline:2px solid var(--nt-blue);outline-offset:-1px}',
       '.nt-cal-d:focus-visible{outline:2px solid var(--nt-focus);outline-offset:-1px}',
+      '.nt-cal-d:focus-visible,.nt-btn:focus-visible,.nt-cal-btn:focus-visible,.nt-cal-heading:focus-visible{outline:2px solid var(--nt-blue);outline-offset:2px}',
+      '.nt-modal.nt-setup{max-width:460px}',
+      '.nt-basis[open]+.nt-estimate-note{display:none}',
+      '.nt-basis .nt-pv-grid{margin-top:6px}',
+      '.nt-basis .nt-pv-k,.nt-basis .nt-pv-v{white-space:normal}',
+      '.nt-basis .nt-pv-v{flex-shrink:0;max-width:60%;overflow-wrap:anywhere;text-align:right}',
       '.nt-cal-bar{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-top:7px}',
       '.nt-cal-sel{font-size:10.5px;color:var(--nt-ink-3);margin-right:auto}',
       '.nt-cal-btn{font-family:inherit;font-size:10.5px;letter-spacing:.3px;padding:2px 7px;border-radius:2px;border:1px solid rgba(var(--nt-line-rgb),.26);background:rgba(var(--nt-card-rgb),.8);color:var(--nt-ink-2);cursor:pointer}',
@@ -1264,13 +1328,6 @@ window.__ModuleLoader__.load({
       '.nt-modal-body{display:flex;flex-direction:column;gap:8px}',
 
       /* ---- 首次引导 ---- */
-      '.nt-ob-dots{display:flex;gap:5px;margin-bottom:9px}',
-      '.nt-ob-dot{flex:1;height:3px;border-radius:2px;background:rgba(var(--nt-line-rgb),.14)}',
-      '.nt-ob-dot.on{background:var(--nt-gold)}',
-      '.nt-ob-step{font-size:12px;letter-spacing:.8px;color:var(--nt-ink);margin-bottom:6px}',
-      '.nt-ob-summary{display:flex;flex-direction:column;gap:4px;font-size:11.5px;line-height:1.5;color:var(--nt-ink-7)}',
-      '.nt-ob-summary b{font-family:"DIN Alternate",ui-monospace,"SF Mono",Menlo,monospace;color:var(--nt-ink)}',
-      '.nt-ob-note{margin:9px 0 0;font-size:10.5px;line-height:1.55;color:var(--nt-ink-5)}',
 
       /* ---- 「示例数据」标记 ---- */
       '.nt-sample{font-size:9px;letter-spacing:.4px;padding:1px 5px;border-radius:2px;white-space:nowrap;min-width:0;overflow:hidden;text-overflow:ellipsis;color:var(--nt-orange-ink);background:rgba(var(--nt-orange-rgb),.14);border:1px solid rgba(var(--nt-orange-rgb),.38)}',
@@ -1327,6 +1384,35 @@ window.__ModuleLoader__.load({
       return h('span', { className: 'nt-day ' + props.kind })
     }
 
+    function ScheduleFields(props) {
+      var T = props.T
+      function field(key, label, type, step, min) {
+        var id = props.prefix + key
+        var invalid = key === props.errorField
+        return h('div', { className: 'nt-field' },
+          h('label', { htmlFor: id }, T(label)),
+          h('input', {
+            id: id,
+            type: key === 'salary' && props.hideMoney ? 'password' : type,
+            inputMode: key === 'salary' && props.hideMoney ? 'decimal' : undefined,
+            autoComplete: key === 'salary' ? 'off' : undefined,
+            value: props.draft[key],
+            step: step,
+            min: min,
+            'aria-invalid': invalid || undefined,
+            'aria-describedby': invalid ? id + '-error' : undefined,
+            onChange: function (e) { props.onChange(key, e.target.value) }
+          }),
+          invalid ? h('span', { id: id + '-error', className: 'nt-err' }, props.errorText) : null)
+      }
+
+      return h(React.Fragment, null,
+        h('div', { className: 'nt-row' }, field('salary', 'salaryLabel', 'number', 100, 1)),
+        h('div', { className: 'nt-row2' }, field('start', 'startLabel', 'time'), field('end', 'endLabel', 'time')),
+        h('div', { className: 'nt-row2' }, field('breakStart', 'breakStartLabel', 'time'),
+          field('breakMin', 'breakMinLabel', 'number', 5, 0)))
+    }
+
     function Settings(props) {
       var T = props.T
       var cfg = props.cfg
@@ -1343,22 +1429,11 @@ window.__ModuleLoader__.load({
         props.onEdit()
       }
 
-      function field(key, label, type, extra) {
-        return h('div', { className: 'nt-field' },
-          h('label', { htmlFor: 'nt-in-' + key }, label),
-          h('input', {
-            id: 'nt-in-' + key,
-            type: key === 'salary' && cfg.hideMoney ? 'password' : type,
-            inputMode: key === 'salary' && cfg.hideMoney ? 'decimal' : undefined,
-            autoComplete: key === 'salary' ? 'off' : undefined,
-            value: draft[key],
-            step: extra && extra.step,
-            min: extra && extra.min,
-            max: extra && extra.max,
-            onChange: function (e) { patch(key, e.target.value) }
-          })
-        )
-      }
+      React.useLayoutEffect(function () {
+        if (!props.focusRequest) { return }
+        var el = document.getElementById('nt-in-' + props.focusRequest.field)
+        if (el) { el.focus() }
+      }, [props.focusRequest])
 
       return h('div', { className: 'nt-form' },
         h(Sect, {
@@ -1366,21 +1441,15 @@ window.__ModuleLoader__.load({
           flag: props.dirty ? T('unsaved') : T('needsSave'),
           note: T('sectBasicNote')
         },
-          h('div', { className: 'nt-row' }, field('salary', T('salaryLabel'), 'number', { step: 100, min: 1 })),
-          h('div', { className: 'nt-row2' },
-            field('start', T('startLabel'), 'time'),
-            field('end', T('endLabel'), 'time')),
-          h('div', { className: 'nt-row2' },
-            field('breakStart', T('breakStartLabel'), 'time'),
-            field('breakMin', T('breakMinLabel'), 'number', { step: 5, min: 0 })),
-
-          // 工作日不再有独立可编辑的总数：总数由下面这份日历推导。
-          h('span', { className: 'nt-dot-title', style: { margin: '11px 0 2px' } }, T('workdaysLabel')),
+          h(ScheduleFields, { T: T, draft: draft, hideMoney: cfg.hideMoney, prefix: 'nt-in-', onChange: patch }),
+          h('span', { id: 'nt-in-calendar', tabIndex: -1, className: 'nt-dot-title nt-cal-heading',
+            style: { margin: '11px 0 2px' } }, T('workdaysLabel')),
           h(MonthCalendar, {
             T: T,
             overrides: cfg.overrides || {},
             now: props.now,
-            onSet: props.onSetDay
+            resetView: props.focusRequest && props.focusRequest.field === 'calendar' ? props.focusRequest : null,
+            onSet: props.onSetDays
           }),
 
           h(Preview, {
@@ -1612,6 +1681,24 @@ window.__ModuleLoader__.load({
     function NotifySettings(props) {
       var T = props.T
       var notify = props.cfg.notify
+      var state = React.useState(null)
+      var test = state[0]
+      var setTest = state[1]
+      var permission = notificationPermission()
+
+      function testReminder() {
+        var current = notificationPermission()
+        if (current !== 'Granted') {
+          setTest({ key: 'testUnavailable', permission: current })
+          return
+        }
+        var result = { key: 'testRequested' }
+        setTest(result)
+        var sent = systemNotify(T('notifyTitle'), T('testMessage'), true, function () {
+          setTest(function (previous) { return previous === result ? { key: 'testFailed' } : previous })
+        })
+        if (!sent) { setTest({ key: 'testFailed' }) }
+      }
 
       function patch(part) { props.onChange({ notify: part }) }
       function toggle(key) {
@@ -1662,7 +1749,17 @@ window.__ModuleLoader__.load({
           h('span', null, T('overtimeLabel'))
         ),
         h('p', { className: 'nt-note' }, T('overtimeHint')),
-        h('p', { className: 'nt-note', style: { marginBottom: '0' } }, T('notifyNote'))
+        /* 状态 + 测试合成一个紧凑块：三段独立说明曾把「发送测试提醒」挤出可视区。 */
+        h('div', { className: 'nt-notify-state' },
+          h('p', { className: 'nt-note' }, T('panelReminder', {
+            state: T(notify.preEnd || notify.atEnd ? 'reminderOn' : 'reminderOff')
+          }), ' · ', T('systemReminder', { state: T('permission' + permission) })),
+          h('div', { className: 'nt-actions', style: { justifyContent: 'flex-start', marginTop: '2px' } },
+            h('button', { className: 'nt-btn', type: 'button', onClick: testReminder }, T('testReminder')))),
+        h('p', { className: 'nt-note', style: { marginBottom: '0' } }, T('notifyNote'), ' ', T('reminderAvailability')),
+        h('div', { role: 'status', 'aria-atomic': 'true' }, test ? h('div', { className: 'nt-pv' },
+          h('strong', null, T('testMessage')),
+          h('p', { className: 'nt-note' }, T(test.key, { state: T('permission' + test.permission) }))) : null)
       )
     }
 
@@ -1718,14 +1815,25 @@ window.__ModuleLoader__.load({
       return node
     }
 
-    /** 只在浏览器**已经**授予通知权限时发系统通知；从不主动申请，被拒也不重试。 */
-    function systemNotify(title, body) {
+    function notificationPermission() {
       try {
-        if (typeof Notification === 'undefined') { return }
-        if (Notification.permission !== 'granted') { return }
-        var n = new Notification(title, { body: body, tag: 'dsh-niuma-timer' })
-        if (n && typeof n.close === 'function') { setTimeout(function () { try { n.close() } catch (e) { /* ignore */ } }, 8000) }
-      } catch (e) { /* 通知不可用就只留内嵌提示 */ }
+        if (typeof Notification === 'function') {
+          return { granted: 'Granted', default: 'Default', denied: 'Denied' }[Notification.permission] || 'Unavailable'
+        }
+      } catch (e) { /* 当前宿主没有可用的通知接口 */ }
+      return 'Unavailable'
+    }
+
+    function systemNotify(title, body, test, onError) {
+      if (notificationPermission() !== 'Granted') { return false }
+      try {
+        var n = new Notification(title, { body: body, tag: test ? 'dsh-niuma-timer-test' : 'dsh-niuma-timer' })
+        if (onError) { n.onerror = onError }
+        if (typeof n.close === 'function') {
+          setTimeout(function () { try { n.close() } catch (e) { /* 已关闭 */ } }, 8000)
+        }
+        return true
+      } catch (e) { return false }
     }
 
     // ---------- floating panel plumbing ----------
@@ -1754,81 +1862,142 @@ window.__ModuleLoader__.load({
       )
     }
 
-    // ---------- 当月月历 ----------
-    // 唯一的日期调整入口：点一天 → 设为工作日 / 设为休息日 / 恢复默认。
-    // 覆盖表按 'YYYY-MM-DD' 存，未记录的日子一律回落到星期默认规则，所以
-    // 切到下个月再切回来时，各月的调整互不影响、也不会丢。
     function MonthCalendar(props) {
       var T = props.T
-      var overrides = props.overrides || {}
+      var overrides = props.overrides
       var now = props.now
-      var selState = React.useState(0)
-      var sel = selState[0]
-      var setSel = selState[1]
-
-      var y = now.getFullYear()
-      var m = now.getMonth()
+      var viewState = React.useState(null)
+      var view = viewState[0] || now
+      var setView = viewState[1]
+      var multiState = React.useState(false)
+      var multi = multiState[0]
+      var setMulti = multiState[1]
+      var selection = React.useState([])
+      var selected = selection[0]
+      var setSelected = selection[1]
+      var confirmState = React.useState(false)
+      var confirming = confirmState[0]
+      var setConfirming = confirmState[1]
+      var errorState = React.useState(false)
+      var failed = errorState[0]
+      var setFailed = errorState[1]
+      var clearRef = React.useRef(null)
+      var confirmRef = React.useRef(null)
+      var y = view.getFullYear()
+      var m = view.getMonth()
+      var prefix = dateKey(new Date(y, m, 1)).slice(0, 7)
+      var monthLabel = T('calendarMonth', { y: y, m: m + 1 })
+      var isCurrentMonth = y === now.getFullYear() && m === now.getMonth()
+      var customDays = Object.keys(overrides).filter(function (key) { return key.slice(0, 7) === prefix })
+      var picked = selected.filter(function (key) { return key.slice(0, 7) === prefix })
       var days = new Date(y, m + 1, 0).getDate()
-      var lead = (new Date(y, m, 1).getDay() + 6) % 7   // 周一开头
-      // 分隔符用 | ：周几里可能出现逗号，用逗号切会碎
+      var lead = (new Date(y, m, 1).getDay() + 6) % 7
       var week = T('calWd').split('|')
+      var currentMonth = dateKey(now).slice(0, 7)
 
-      var cells = []
-      var i
-      for (i = 0; i < 7; i++) { cells.push(h('span', { key: 'w' + i, className: 'nt-cal-wd' }, week[i])) }
-      for (i = 0; i < lead; i++) { cells.push(h('span', { key: 'b' + i })) }
-
-      for (var d = 1; d <= days; d++) {
-        var date = new Date(y, m, d)
-        var kind = getDayType(overrides, date)
-        var key = dateKey(date)
-        var custom = !!overrides[key];
-        // 用 IIFE 捕获当天序号，避免 var 提升导致所有格子都指向最后一天
-        (function (dd) {
-          cells.push(h('button', {
-            key: 'd' + dd,
-            type: 'button',
-            className: 'nt-cal-d ' + kind + (custom ? ' custom' : '') + (dd === now.getDate() ? ' today' : ''),
-            'aria-pressed': sel === dd,
-            'aria-label': dd + ' ' + T(kind === 'work' ? 'calWork' : 'calRest') + (custom ? ' · ' + T('calCustom') : ''),
-            onClick: function () { setSel(sel === dd ? 0 : dd) }
-          }, String(dd)))
-        })(d)
+      function resetSelection() {
+        setSelected([])
+        setConfirming(false)
+        setFailed(false)
       }
 
-      var selDate = sel > 0 ? new Date(y, m, sel) : null
-      var selKey = selDate ? dateKey(selDate) : ''
-      var selCustom = selDate ? !!overrides[selKey] : false
+      React.useEffect(function () {
+        if (props.resetView) {
+          setView(null)
+          resetSelection()
+        }
+      }, [props.resetView])
+      React.useEffect(function () {
+        if (!viewState[0]) { resetSelection() }
+      }, [currentMonth])
+      React.useLayoutEffect(function () {
+        if (confirming && confirmRef.current) { confirmRef.current.focus() }
+      }, [confirming])
+
+      function changeMonth(value) {
+        setView(value)
+        resetSelection()
+      }
+
+      function apply(keys, kind) {
+        if (!props.onSet(keys, kind)) {
+          setFailed(true)
+          return false
+        }
+        resetSelection()
+        return true
+      }
+
+      function pick(key) {
+        setFailed(false)
+        setSelected(function (previous) {
+          var hasKey = previous.indexOf(key) >= 0
+          if (!multi) { return hasKey ? [] : [key] }
+          return hasKey ? previous.filter(function (value) { return value !== key }) : previous.concat(key)
+        })
+      }
+
+      var cells = week.map(function (label, i) { return h('span', { key: 'w' + i, className: 'nt-cal-wd' }, label) })
+      for (var i = 0; i < lead; i++) { cells.push(h('span', { key: 'b' + i })) }
+      for (var d = 1; d <= days; d++) {
+        let date = new Date(y, m, d)
+        let key = dateKey(date)
+        var kind = getDayType(overrides, date)
+        var custom = !!overrides[key]
+        var today = key === dateKey(now)
+        cells.push(h('button', {
+          key: key, type: 'button',
+          className: 'nt-cal-d ' + kind + (custom ? ' custom' : '') + (today ? ' today' : ''),
+          'aria-pressed': picked.indexOf(key) >= 0,
+          'aria-current': today ? 'date' : undefined,
+          'aria-label': key + ' · ' + T(kind === 'work' ? 'calWork' : 'calRest') + (custom ? ' · ' + T('calCustom') : ''),
+          onClick: function () { pick(key) }
+        }, String(d)))
+      }
+
+      function action(label, kind) {
+        return h('button', {
+          className: 'nt-cal-btn', type: 'button', disabled: !picked.length,
+          onClick: function () { apply(picked, kind) }
+        }, T(label))
+      }
 
       return h('div', null,
         h('div', { className: 'nt-cal-bar' },
-          h('span', { className: 'nt-cal-sel' },
-            T('calTotal', { n: monthWorkdays(now, overrides) }) +
-            (selDate ? ' · ' + T('calPicked', {
-              d: sel,
-              kind: T(selDate && overrides[selKey] ? (overrides[selKey] === 'work' ? 'calWork' : 'calRest')
-                : ((selDate.getDay() === 0 || selDate.getDay() === 6) ? 'calRest' : 'calWork'))
-            }) : ' · ' + T('calPick')))),
+          h('button', { className: 'nt-cal-btn', type: 'button', 'aria-label': T('calendarPrev'),
+            onClick: function () { changeMonth(new Date(y, m - 1, 1)) } }, '‹'),
+          h('strong', { 'aria-live': 'polite' }, monthLabel),
+          h('button', { className: 'nt-cal-btn', type: 'button', 'aria-label': T('calendarNext'),
+            onClick: function () { changeMonth(new Date(y, m + 1, 1)) } }, '›'),
+          !isCurrentMonth ? h('button', { className: 'nt-cal-btn', type: 'button',
+            onClick: function () { changeMonth(null) } }, T('calendarCurrent')) : null),
+        h('p', { className: 'nt-note' }, T('calTotal', { n: monthWorkdays(view, overrides) }), ' · ',
+          T('calendarOverrides', { n: customDays.length })),
         h('div', { className: 'nt-cal' }, cells),
         h('div', { className: 'nt-cal-bar' },
-          h('button', {
-            className: 'nt-cal-btn', type: 'button', disabled: !selDate,
-            onClick: function () { if (selDate) { props.onSet(selKey, 'work') } }
-          }, T('calSetWork')),
-          h('button', {
-            className: 'nt-cal-btn', type: 'button', disabled: !selDate,
-            onClick: function () { if (selDate) { props.onSet(selKey, 'rest') } }
-          }, T('calSetRest')),
-          h('button', {
-            className: 'nt-cal-btn', type: 'button', disabled: !selCustom,
-            onClick: function () { if (selDate) { props.onSet(selKey, null) } }
-          }, T('calReset'))),
+          h('button', { className: 'nt-cal-btn', type: 'button', 'aria-pressed': multi,
+            onClick: function () { setMulti(!multi); resetSelection() } }, T('calendarMulti')),
+          multi ? h('button', { className: 'nt-cal-btn', type: 'button',
+            onClick: function () { setMulti(false); resetSelection() } }, T('calendarCancel')) : null,
+          h('span', { className: 'nt-cal-sel', 'aria-live': 'polite' }, T('calendarPicked', { n: picked.length }))),
+        h('div', { className: 'nt-cal-bar' },
+          action('calSetWork', 'work'), action('calSetRest', 'rest'), action('calReset', null)),
         h('div', { className: 'nt-cal-legend' },
           h('span', null, h('i', { className: 'work' }), T('calWork')),
           h('span', null, h('i', { className: 'rest' }), T('calRest')),
           h('span', null, h('i', { className: 'custom' }), T('calCustom'))),
-        h('p', { className: 'nt-sect-note', style: { marginBottom: 0 } }, T('calNote'))
-      )
+        h('p', { className: 'nt-sect-note' }, T('calNote')),
+        h('button', { className: 'nt-cal-btn', type: 'button', ref: clearRef, disabled: !customDays.length,
+          'aria-expanded': confirming && customDays.length > 0,
+          onClick: function () { setFailed(false); setConfirming(true) } }, T('calendarClear')),
+        confirming && customDays.length ? h('div', { className: 'nt-pv', role: 'group', 'aria-label': T('calendarClear') },
+          h('p', { className: 'nt-note' }, T('calendarConfirm', { month: monthLabel })),
+          h('div', { className: 'nt-cal-bar' },
+            h('button', { className: 'nt-cal-btn', type: 'button', ref: confirmRef,
+              onClick: function () { setConfirming(false); setFailed(false); clearRef.current.focus() } }, T('calendarAbort')),
+            h('button', { className: 'nt-btn primary', type: 'button',
+              onClick: function () { apply(customDays, null) } }, T('calendarConfirmAction')))) : null,
+        failed ? h('p', { className: 'nt-err', role: 'alert' }, T('errSave')) : null)
     }
 
     // ---------- 实时计算预览 ----------
@@ -1878,20 +2047,78 @@ window.__ModuleLoader__.load({
       )
     }
 
+    function EstimateBasis(props) {
+      var T = props.T
+      var r = props.result
+      function line(label, value) {
+        return h('div', { className: 'nt-pv-item' },
+          h('span', { className: 'nt-pv-k' }, T(label)),
+          h('span', { className: 'nt-pv-v' }, value))
+      }
+      // 预估异常时默认展开：修复按钮若藏在收起的 details 里，用户根本看不到入口。
+      return h('details', { className: 'nt-pv nt-basis', open: r.incomeIssue ? true : undefined },
+        h('summary', null, T('estimateBasis')),
+        h('div', { className: 'nt-pv-grid' },
+          line('pvWorkdays', r.totalWorkdays), line('basisDaysElapsed', r.doneDays),
+          line('pvNet', r.netSec ? durTxt(r.netSec, T) : '—'),
+          line('basisTimeToday', r.netSec ? durTxt(r.worked, T) : '—'),
+          line('fieldProgress', r.netSec ? (r.progress * 100).toFixed(1) + '%' : '—'),
+          !props.hideMoney ? h(React.Fragment, null,
+            line('basisSalary', currency(validSalary(props.salary) ? Number(props.salary) : null)),
+            line('dayPay', currency(r.dayPay)), line('title', currency(r.todayEarn)),
+            line('monthTotal', currency(r.monthEarn))) : null),
+        h('p', { className: 'nt-note' }, T('estimateNote'), ' ', T('recalcNote')),
+        r.incomeIssue ? h('div', null,
+          h('p', { className: 'nt-pv-warn' }, T(r.incomeIssue)),
+          h('button', { className: 'nt-btn', type: 'button', onClick: props.onRepair },
+            T(r.incomeIssue === 'pvZeroDays' ? 'fixWorkdays' : 'fixSettings'))) : null)
+    }
+
+    function keepDialogFocus(e) {
+      if (e.key !== 'Tab') { return }
+      var controls = e.currentTarget.querySelectorAll('input, button')
+      var first = controls[0]
+      var last = controls[controls.length - 1]
+      if (e.shiftKey ? e.target === first : e.target === last) {
+        e.preventDefault()
+        var target = e.shiftKey ? last : first
+        target.focus()
+      }
+    }
+
     // ---------- 未保存修改确认 ----------
     function LeaveConfirm(props) {
       var T = props.T
-      return h('div', { className: 'nt-mask', 'data-nt': props.nt, role: 'dialog', 'aria-modal': 'true' },
+      var stayRef = React.useRef(null)
+      var maskRef = React.useRef(null)
+      React.useLayoutEffect(function () { stayRef.current.focus() }, [])
+      // Esc 用文档级监听：弹层是 portal 到 body 的，事件不一定冒泡到 mask 本身
+      // （实测焦点在按钮内时 React 的 mask onKeyDown 收不到），而 Esc 必须等于「继续编辑」。
+      React.useEffect(function () {
+        function onKey(e) {
+          if (e.key !== 'Escape') { return }
+          e.preventDefault()
+          e.stopPropagation()
+          props.onStay()
+        }
+        document.addEventListener('keydown', onKey, true)
+        return function () { document.removeEventListener('keydown', onKey, true) }
+      }, [props.onStay])
+      var node = h('div', { className: 'nt-mask', 'data-nt': props.nt, role: 'dialog', 'aria-modal': 'true', ref: maskRef,
+        'aria-label': T('leaveTitle'), onKeyDown: function (e) {
+          if (e.key !== 'Escape') { keepDialogFocus(e) }
+        } },
         h('div', { className: 'nt-modal' },
           h('span', { className: 'nt-modal-title' }, T('leaveTitle')),
           h('p', { className: 'nt-modal-lead' }, T('leaveBody')),
           h('div', { className: 'nt-modal-foot' },
-            h('button', { className: 'nt-btn', type: 'button', onClick: props.onStay }, T('leaveStay')),
+            h('button', { className: 'nt-btn', type: 'button', ref: stayRef, onClick: props.onStay }, T('leaveStay')),
             h('button', { className: 'nt-btn', type: 'button', onClick: props.onDiscard }, T('leaveDiscard')),
             h('button', { className: 'nt-btn primary', type: 'button', onClick: props.onSave }, T('leaveSave'))
           )
         )
       )
+      return ReactDOM ? ReactDOM.createPortal(node, document.body) : node
     }
 
     // ---------- 首次使用引导 ----------
@@ -1900,108 +2127,52 @@ window.__ModuleLoader__.load({
     function Onboard(props) {
       var T = props.T
       var cfg = props.cfg
-      var stepState = React.useState(0)
-      var step = stepState[0]
-      var setStep = stepState[1]
-      var dState = React.useState(function () {
-        return {
-          salary: String(cfg.salary),
-          start: cfg.start,
-          end: cfg.end,
-          breakStart: cfg.breakStart,
-          breakMin: String(cfg.breakMin)
+      var state = React.useState(function () { return draftOf(cfg) })
+      var draft = state[0]
+      var setDraft = state[1]
+      var failedState = React.useState(false)
+      var failed = failedState[0]
+      var setFailed = failedState[1]
+      var schedule = timelineOf(draft, props.now)
+      var code = validSalary(draft.salary) ? schedule.scheduleIssue : 'salary'
+      var field = draftErrorField(code, schedule)
+      var formRef = React.useRef(null)
+
+      React.useLayoutEffect(function () {
+        formRef.current.querySelector('input').focus()
+      }, [])
+
+      function patch(key, value) {
+        setDraft(function (previous) { return Object.assign({}, previous, { [key]: value }) })
+        setFailed(false)
+      }
+
+      function save(e) {
+        e.preventDefault()
+        if (code) {
+          document.getElementById('nt-setup-' + field).focus()
+          return
         }
-      })
-      var d = dState[0]
-      var setD = dState[1]
-      var eState = React.useState('')
-      var errMsg = eState[0]
-      var setErr = eState[1]
-
-      function patch(k, v) {
-        setD(function (prev) {
-          var next = {}
-          for (var key in prev) { next[key] = prev[key] }
-          next[k] = v
-          return next
-        })
-        setErr('')
+        setFailed(!props.onFinish({
+          salary: Number(draft.salary), start: draft.start, end: draft.end,
+          breakStart: draft.breakStart, breakMin: Number(draft.breakMin)
+        }))
       }
 
-      function field(key, label, type, extra) {
-        return h('div', { className: 'nt-field' },
-          h('label', null, label),
-          h('input', {
-            type: key === 'salary' && cfg.hideMoney ? 'password' : type,
-            inputMode: key === 'salary' && cfg.hideMoney ? 'decimal' : undefined,
-            autoComplete: key === 'salary' ? 'off' : undefined,
-            value: d[key],
-            step: extra && extra.step,
-            min: extra && extra.min,
-            onChange: function (e) { patch(key, e.target.value) }
-          })
-        )
-      }
-
-      function validate() {
-        var code = validateDraft(d)
-        return code ? T(ERR_KEY[code]) : ''
-      }
-
-      function next() {
-        var msg = validate()
-        if (msg) { setErr(msg); return }
-        if (step < 3) { setStep(step + 1); return }
-        props.onFinish({
-          salary: Number(d.salary),
-          start: d.start,
-          end: d.end,
-          breakStart: d.breakStart,
-          breakMin: Math.max(0, Number(d.breakMin) || 0)
-        })
-      }
-
-      var steps = ['obStep1', 'obStep2', 'obStep3', 'obStep4']
-      var content
-      if (step === 0) {
-        content = field('salary', T('salaryLabel'), 'number', { step: 100, min: 1 })
-      } else if (step === 1) {
-        content = h('div', { className: 'nt-row2' },
-          field('start', T('startLabel'), 'time'),
-          field('end', T('endLabel'), 'time'))
-      } else if (step === 2) {
-        content = h('div', { className: 'nt-row2' },
-          field('breakStart', T('breakStartLabel'), 'time'),
-          field('breakMin', T('breakMinLabel'), 'number', { step: 5, min: 0 }))
-      } else {
-        content = h('div', null,
-          h('div', { className: 'nt-ob-summary' },
-            h('b', null, T(cfg.hideMoney ? 'obScheduleSummary' : 'obSummary', {
-              s: money(Number(d.salary) || 0),
-              a: d.start,
-              b: d.end,
-              m: Number(d.breakMin) || 0
-            }))),
-          h('p', { className: 'nt-ob-note' }, T('obCalHint')))
-      }
-
-      return h('div', { className: 'nt-mask', 'data-nt': props.nt, role: 'dialog', 'aria-modal': 'true', 'aria-label': T('obTitle') },
-        h('div', { className: 'nt-modal' },
+      var node = h('div', { className: 'nt-mask', 'data-nt': props.nt, role: 'dialog', 'aria-modal': 'true', 'aria-label': T('obTitle') },
+        h('form', { className: 'nt-modal nt-setup', ref: formRef, onSubmit: save, onKeyDown: keepDialogFocus, noValidate: true },
           h('span', { className: 'nt-modal-title' }, T('obTitle')),
           h('p', { className: 'nt-modal-lead' }, T('obLead')),
-          h('div', { className: 'nt-ob-dots' },
-            [0, 1, 2, 3].map(function (i) {
-              return h('span', { key: i, className: 'nt-ob-dot' + (i <= step ? ' on' : '') })
-            })),
-          h('div', { className: 'nt-ob-step' }, T(steps[step])),
-          content,
-          h('div', { className: 'nt-err' }, errMsg),
+          h(ScheduleFields, { T: T, draft: draft, hideMoney: cfg.hideMoney, prefix: 'nt-setup-',
+            onChange: patch, errorField: field, errorText: code ? T(ERR_KEY[code]) : '' }),
+          h(Preview, { T: T, cfg: cfg, draft: draft, now: props.now, hideMoney: cfg.hideMoney, isSample: sameDraft(draft, draftOf(cfg)) }),
+          h('p', { className: 'nt-note' }, T('obCalHint')),
+          failed ? h('p', { className: 'nt-err', role: 'alert' }, T('errSave')) : null,
           h('div', { className: 'nt-modal-foot' },
-            step > 0 ? h('button', { className: 'nt-btn', type: 'button', onClick: function () { setStep(step - 1) } }, T('obPrev')) : null,
-            h('button', { className: 'nt-btn', type: 'button', onClick: props.onSkip }, T('obLater')),
-            h('button', { className: 'nt-btn primary', type: 'button', onClick: next }, step < 3 ? T('obNext') : T('obFinish')))
-        )
-      )
+            h('button', { className: 'nt-btn', type: 'button',
+              onClick: function () { setFailed(!props.onSkip()) } }, T('obLater')),
+            h('button', { className: 'nt-btn primary', type: 'submit' }, T('obFinish')))))
+      return ReactDOM ? ReactDOM.createPortal(node, document.body) : node
     }
 
     function clamp(n, lo, hi) { return n < lo ? lo : (n > hi ? hi : n) }
@@ -2043,11 +2214,13 @@ window.__ModuleLoader__.load({
       }, [])
 
       React.useEffect(function () {
+        if (props.modalOpen) { return }
         function onKey(e) { if (e.key === 'Escape') { onClose() } }
         function onDown(e) {
           var node = card.current
           if (node && e.target instanceof Node && node.contains(e.target)) { return }
           if (anchor && e.target instanceof Node && anchor.contains(e.target)) { return }
+          if (e.target instanceof Element && e.target.closest('.nt-reminder')) { return }
           onClose()
         }
         document.addEventListener('keydown', onKey)
@@ -2056,7 +2229,7 @@ window.__ModuleLoader__.load({
           document.removeEventListener('keydown', onKey)
           document.removeEventListener('mousedown', onDown, true)
         }
-      }, [anchor, onClose])
+      }, [anchor, onClose, props.modalOpen])
 
       var style = {
         '--nt-left': pos[0].left,
@@ -2331,6 +2504,17 @@ window.__ModuleLoader__.load({
       }
 
       // ---------- 分区切换与未保存保护 ----------
+      var focusState = React.useState(null)
+      var focusRequest = focusState[0]
+      var setFocusRequest = focusState[1]
+
+      function repairEstimate() {
+        var code = !validSalary(cfg.salary) ? 'salary' : tl.scheduleIssue
+        var field = r.incomeIssue === 'pvZeroDays' ? 'calendar' : draftErrorField(code, tl) || 'salary'
+        goto('form')
+        setFocusRequest({ field: field })
+      }
+
       var dirty = !sameDraft(draft, draftOf(cfg))
       var isSample = showGuide || cfg.onboard === 'skipped'
 
@@ -2338,6 +2522,7 @@ window.__ModuleLoader__.load({
         setAskLeave(false)
         setPending('none')
         setShowForm(section === 'form')
+        setFocusRequest(null)
         setShowDisplay(section === 'display')
         setShowNotify(section === 'notify')
         if (section === 'close') { setOpen(false) }
@@ -2365,7 +2550,7 @@ window.__ModuleLoader__.load({
         if (code) {
           setErr(T(ERR_KEY[code]))
           setSavedFlag(false)
-          focusField(ERR_FOCUS[code])
+          focusField(draftErrorField(code, timelineOf(draft, now)))
           return false
         }
         var merged = mergeCfg(cfg, {
@@ -2402,14 +2587,15 @@ window.__ModuleLoader__.load({
         setSavedFlag(false)
       }
 
-      // 日期覆盖即时落盘（可随时「恢复默认」），所以不进草稿、不触发未保存提示。
-      function setDayType(key, kind2) {
-        var ov = {}
-        ov[key] = kind2
-        var merged = mergeCfg(cfg, { overrides: ov })
-        if (!writeCfg(merged)) { showToast(T('errSave'), 'err'); return }
+      // 日历改动一次保存，基础设置草稿仍独立。
+      function setDayTypes(keys, kind) {
+        var overrides = {}
+        keys.forEach(function (key) { overrides[key] = kind })
+        var merged = mergeCfg(cfg, { overrides: overrides })
+        if (!writeCfg(merged)) { return false }
         setCfg(merged)
-        showToast(T(kind2 === 'work' ? 'fbDayWork' : kind2 === 'rest' ? 'fbDayRest' : 'fbDayReset'))
+        showToast(T('calendarSaved', { n: keys.length }))
+        return true
       }
 
       // 显示偏好：即时落盘 + 对应反馈（可逆操作不弹确认）。
@@ -2449,10 +2635,7 @@ window.__ModuleLoader__.load({
       function finishGuide(values) {
         var merged = mergeCfg(cfg, values)
         merged.onboard = 'done'
-        if (!writeCfg(merged)) {
-          showToast(T('errSave'), 'err')
-          return false
-        }
+        if (!writeCfg(merged)) { return false }
         setCfg(merged)
         setDraft(draftOf(merged))
         setShowGuide(false)
@@ -2464,16 +2647,13 @@ window.__ModuleLoader__.load({
       function skipGuide() {
         var merged = mergeCfg(cfg, {})
         merged.onboard = 'skipped'
-        if (!writeCfg(merged)) {
-          showToast(T('errSave'), 'err')
-          return false
-        }
+        if (!writeCfg(merged)) { return false }
         setCfg(merged)
         setShowGuide(false)
         return true
       }
 
-      function toggle() { setOpen(!open) }
+      function toggle() { if (open) { close() } else { setOpen(true) } }
       function close() { goto('close') }
 
       function onKeyDown(e) {
@@ -2591,7 +2771,7 @@ window.__ModuleLoader__.load({
         }, label)
       }
 
-      var body = !open ? null : h(FloatingPanel, { anchor: chipRef.current, onClose: close, label: T('title'), nt: nt },
+      var body = !open ? null : h(FloatingPanel, { anchor: chipRef.current, onClose: close, label: T('title'), nt: nt, modalOpen: askLeave },
         h('div', { className: 'nt-tape' }),
         h('div', { className: 'nt-body' },
           h('div', { className: 'nt-head' },
@@ -2611,7 +2791,8 @@ window.__ModuleLoader__.load({
             ? h('div', { className: 'nt-rate' }, capped ? T('capped') : T('perSec', { v: r.secPay.toFixed(4) }))
             : null,
           h('div', { className: 'nt-sub' }, subLine),
-          h('p', { className: 'nt-note' }, T('estimateNote'), ' ', T('recalcNote')),
+          h(EstimateBasis, { T: T, result: r, salary: cfg.salary, hideMoney: moneyHidden, onRepair: repairEstimate }),
+          h('p', { className: 'nt-note nt-estimate-note' }, T('estimateNote'), ' ', T('recalcNote')),
 
           r.netSec ? h('div', { className: 'nt-bar' },
             h('div', { className: 'nt-fill', style: { width: Math.round(Math.min(1, r.progress) * 100) + '%' } })) : null,
@@ -2663,7 +2844,8 @@ window.__ModuleLoader__.load({
             isSample: isSample,
             onEdit: onEdit,
             onSubmit: saveDraft,
-            onSetDay: setDayType
+            onSetDays: setDayTypes,
+            focusRequest: focusRequest
           }) : null,
 
           (showDisplay && !showForm) ? h(DisplaySettings, {
@@ -2711,6 +2893,7 @@ window.__ModuleLoader__.load({
           T: T,
           nt: nt,
           cfg: cfg,
+          now: now,
           onFinish: finishGuide,
           onSkip: skipGuide
         })
@@ -2722,7 +2905,10 @@ window.__ModuleLoader__.load({
           nt: nt,
           onStay: function () { setAskLeave(false); setPending('none') },
           onDiscard: function () { discardDraft(); applySection(pending) },
-          onSave: function () { if (saveDraft()) { applySection(pending) } }
+          onSave: function () {
+            if (saveDraft()) { applySection(pending) }
+            else { setAskLeave(false); setPending('none') }
+          }
         })
         : null
 
