@@ -66,7 +66,17 @@ window.__ModuleLoader__.load({
 
     /** 显示模式与字段：顺序即渲染顺序。 */
     var MODES = ['mini', 'full', 'fun']
-    var FIELD_IDS = ['amount', 'progress', 'month', 'status', 'remain', 'rate']
+    var CHIP_FIELDS = {
+      mini: ['amount', 'progress'],
+      full: ['amount', 'progress', 'month', 'status', 'rate'],
+      fun: ['amount', 'remain']
+    }
+    var FIELD_LABELS = {
+      amount: 'fieldAmount', progress: 'fieldProgress', month: 'fieldMonth',
+      status: 'fieldStatus', remain: 'fieldRemain', rate: 'fieldRate'
+    }
+    var FIELD_HINTS = { status: 'statusHint', remain: 'remainHint', rate: 'rateHint' }
+    var MONEY_FIELDS = ['amount', 'month', 'rate']
     var PLACES = ['left', 'center', 'right']
     var DENSITIES = ['compact', 'cozy']
     var THEMES = ['auto', 'light', 'dark']
@@ -94,6 +104,12 @@ window.__ModuleLoader__.load({
 
     var STR = {
       zh: {
+        chipName: "牛马费",
+        chipPreview: "胶囊预览",
+        fieldPrivacyHint: "关闭隐藏金额后可调整金额字段。",
+        statusHint: "到点和加班状态始终显示。",
+        remainHint: "仅计划下班前显示。",
+        rateHint: "仅在工作时段且可计算时显示。",
         panelReminder: "面板提醒：{state}",
         reminderOn: "已开启",
         reminderOff: "已关闭",
@@ -227,13 +243,13 @@ window.__ModuleLoader__.load({
         placeCenter: '居中',
         placeRight: '靠右',
         fieldsLabel: '显示哪些数字',
-        fieldAmount: '今日金额',
+        fieldAmount: '今日预估',
         fieldProgress: '今日进度',
-        fieldMonth: '本月累计',
-        fieldStatus: '状态章',
-        fieldRemain: '下班倒计时',
-        fieldRate: '每秒进账',
-        hideMoneyLabel: '隐藏金额（只显示进度）',
+        fieldMonth: '本月预估',
+        fieldStatus: '日常状态章',
+        fieldRemain: '距计划下班',
+        fieldRate: '每秒预估',
+        hideMoneyLabel: '隐藏金额',
         hideChipLabel: '隐藏胶囊',
         hideChipHint: '隐藏后右下角会出现一个小圆点，点它回来',
         showChip: '显示牛马费胶囊',
@@ -323,6 +339,12 @@ window.__ModuleLoader__.load({
         remAtEnd: '到计划下班时间了（{t}）'
       },
       en: {
+        chipName: "Niuma Timer",
+        chipPreview: "Capsule preview",
+        fieldPrivacyHint: "Turn off Hide amounts to edit amount fields.",
+        statusHint: "Planned end and overtime status always appear.",
+        remainHint: "Shown before the planned end time.",
+        rateHint: "Shown during work hours when an estimate is available.",
         panelReminder: "In-app reminders: {state}",
         reminderOn: "On",
         reminderOff: "Off",
@@ -456,13 +478,13 @@ window.__ModuleLoader__.load({
         placeCenter: 'Center',
         placeRight: 'Right',
         fieldsLabel: 'Which figures to show',
-        fieldAmount: "Today's amount",
+        fieldAmount: "Today's estimate",
         fieldProgress: "Today's progress",
-        fieldMonth: 'This month',
-        fieldStatus: 'Status badge',
-        fieldRemain: 'Time left',
-        fieldRate: 'Per second',
-        hideMoneyLabel: 'Hide amounts (progress only)',
+        fieldMonth: 'Monthly estimate',
+        fieldStatus: 'Work status badge',
+        fieldRemain: 'Time until planned end',
+        fieldRate: 'Estimate per second',
+        hideMoneyLabel: 'Hide amounts',
         hideChipLabel: 'Hide the chip',
         hideChipHint: 'A small dot stays in the bottom-right corner — click it to bring the chip back',
         showChip: 'Show the work-yield chip',
@@ -1051,7 +1073,7 @@ window.__ModuleLoader__.load({
       '.nt-wrap *,.nt-wrap *::before,.nt-wrap *::after{box-sizing:border-box}',
 
       /* collapsed chip */
-      '.nt-chip{display:flex;align-items:center;gap:9px;max-width:100%;min-width:0;overflow:hidden;padding:4px 13px 5px;background:var(--nt-paper-2);background-image:repeating-linear-gradient(to bottom,transparent 0 14px,rgba(var(--nt-rule-rgb),.16) 14px 15px);border:1.5px solid var(--nt-line);border-radius:13px 17px 12px 18px/16px 12px 18px 13px;box-shadow:2px 2px 0 rgba(var(--nt-shadow-rgb),.14);cursor:pointer;color:var(--nt-ink);font-size:12.5px;line-height:1.6;letter-spacing:.4px;transition:transform .12s ease,box-shadow .12s ease}',
+      '.nt-chip{display:grid;grid-template-columns:minmax(0,max-content);align-items:center;gap:9px;max-width:100%;min-width:0;overflow:hidden;padding:4px 13px 5px;background:var(--nt-paper-2);background-image:repeating-linear-gradient(to bottom,transparent 0 14px,rgba(var(--nt-rule-rgb),.16) 14px 15px);border:1.5px solid var(--nt-line);border-radius:13px 17px 12px 18px/16px 12px 18px 13px;box-shadow:2px 2px 0 rgba(var(--nt-shadow-rgb),.14);cursor:pointer;color:var(--nt-ink);font-size:12.5px;line-height:1.6;letter-spacing:.4px;transition:transform .12s ease,box-shadow .12s ease}',
       '.nt-chip:hover{transform:translate(-1px,-1px);box-shadow:3px 3px 0 rgba(var(--nt-shadow-rgb),.16)}',
       '.nt-chip:focus-visible{outline:2px solid var(--nt-focus);outline-offset:2px}',
       '.nt-chip[aria-expanded="true"]{transform:translate(0,-2px);box-shadow:2px 4px 0 rgba(var(--nt-shadow-rgb),.16);background-color:var(--nt-panel-bg);-webkit-backdrop-filter:blur(14px) saturate(1.3);backdrop-filter:blur(14px) saturate(1.3)}',
@@ -1059,65 +1081,27 @@ window.__ModuleLoader__.load({
       '.nt-dot.idle{background:var(--nt-ink-5)}',
       '.nt-dot.live{animation:nt-pulse 1.8s infinite}',
       '@keyframes nt-pulse{0%{box-shadow:0 0 0 0 rgba(var(--nt-red-rgb),.45)}70%{box-shadow:0 0 0 6px rgba(var(--nt-red-rgb),0)}100%{box-shadow:0 0 0 0 rgba(var(--nt-red-rgb),0)}}',
-      '.nt-chip-main{display:inline-flex;align-items:center;gap:7px;min-width:0;flex:0 1 auto}',
-      '.nt-chip-line{display:inline-flex;align-items:center;gap:5px;min-width:0;flex:0 1 auto;overflow:hidden}',
-      /* 与原生统计胶囊同一行时（dock 的 gap 已给 12px），胶囊只按内容占宽，
-         不抢 flex 增长份额，也不允许原生的 activity/usage 被它挤出可视区。 */
-      '@media (max-width:640px){.nt-chip{font-size:12px;gap:7px;padding:3px 10px 4px}.nt-chip-val{font-size:13px}.nt-chip-sub:not(.nt-chip-estimate):not(.nt-end-status){display:none}}',
-      /* 窄视口：胶囊必须能在 dock 里收缩。所有子项允许收缩 + 文本省略，
-         先丢最不关键的信息（本月 → 倒计时徽章 → 进度小段），保证永不溢出。 */
-      '.nt-chip{flex-wrap:nowrap}',
-      /* 兜底：任何模式下所有子项都不许把胶囊撑出容器 */
-      '.nt-chip>*{min-width:0}',
-      '.nt-money.nt-chip-sub{overflow:hidden;text-overflow:ellipsis}',
-      // 窄屏下金额本身也允许收缩并截断：它是 flex 子项，不放开 min-width 时
-      // 内容比容器宽就会被整段裁掉（比省略号更糟）。
-      '.nt-money.nt-chip-val{min-width:0;overflow:hidden;text-overflow:ellipsis}',
-      '.nt-chip-val{font-family:"DIN Alternate",ui-monospace,"SF Mono",Menlo,monospace;font-weight:700;font-size:14px;font-variant-numeric:tabular-nums;color:var(--nt-ink)}',
-      '.nt-chip-sep{color:var(--nt-sep)}',
-      '.nt-chip-sub{color:var(--nt-ink-3);white-space:nowrap}',
-      '.nt-caret{flex:0 0 auto;color:var(--nt-ink-4);font-size:10px;line-height:1;transform:translateY(1px)}',
-
-      /* ---------- 三种显示方案 ----------
-         A 极简：一行 `● 今日已赚 ¥398.55 —— 70%`，金额与进度分列两端。
-         B 完整：两行 —— 主行「牛马费 ¥398.55 · 状态章」，次行进度条 + 本月。
-         C 趣味：主行「🐮 今日打工收益 · 距解放倒计时」，金额换行放大，底部一句状态文案。
-         三种都遵守同一个横向预算：flex:0 1 auto + min-width:0，不抢原生胶囊的位置。 */
-      '.nt-chip--mini{gap:10px;padding:5px 14px 6px}',
-      '.nt-chip--mini .nt-mini-main{display:inline-flex;align-items:center;gap:7px;min-width:0;flex:0 1 auto;overflow:hidden}',
-      '.nt-chip--mini .nt-mini-amount{font-family:"DIN Alternate",ui-monospace,"SF Mono",Menlo,monospace;font-weight:700;font-size:14px;font-variant-numeric:tabular-nums;letter-spacing:-.2px}',
-      '.nt-chip--mini .nt-mini-track{display:block;flex:0 0 auto;width:52px;height:5px;border-radius:3px;overflow:hidden;background:var(--nt-track)}',
-      '.nt-chip--mini .nt-mini-fill{display:block;height:100%;border-radius:3px;background:var(--nt-green);transition:width .3s ease}',
-      '.nt-chip--mini .nt-mini-pct{font-family:"DIN Alternate",ui-monospace,"SF Mono",Menlo,monospace;font-size:11.5px;font-variant-numeric:tabular-nums;color:var(--nt-ink-3);min-width:30px;text-align:right}',
-
-      /* 完整：单行横排 —— 状态点 + 标签 + 金额 + 状态章 + 小进度条 + 百分比 + 本月 + 角标 */
-      '.nt-chip--full{gap:8px;padding:5px 13px 6px}',
-      '.nt-chip--full .nt-full-main{display:inline-flex;align-items:baseline;gap:7px;min-width:0;flex:0 1 auto;overflow:hidden}',
-      '.nt-chip--full .nt-full-badge{flex:0 0 auto;padding:1px 8px;font-size:10.5px;letter-spacing:.6px;border-radius:999px;background:rgba(var(--nt-green-rgb),.18);color:var(--nt-green-ink);border:1px solid rgba(var(--nt-green-rgb),.4);white-space:nowrap}',
-      '.nt-chip--full .nt-full-badge.grey{background:rgba(var(--nt-ink-4-rgb),.14);color:var(--nt-ink-3);border-color:rgba(var(--nt-ink-4-rgb),.34)}',
-      '.nt-chip--full .nt-full-badge.red{background:rgba(var(--nt-red-rgb),.14);color:var(--nt-red-ink);border-color:rgba(var(--nt-red-rgb),.36)}',
-      '.nt-chip--full .nt-full-prog{display:inline-flex;align-items:center;gap:5px;flex:0 1 auto;min-width:0}',
-      '.nt-chip--full .nt-full-track{display:block;flex:0 0 auto;width:44px;height:5px;border-radius:3px;overflow:hidden;background:var(--nt-track)}',
-      '.nt-chip--full .nt-full-fill{display:block;height:100%;border-radius:3px;background-color:var(--nt-green);background-image:repeating-linear-gradient(45deg,var(--nt-green) 0 4px,var(--nt-green-2) 4px 8px);transition:width .3s ease}',
-      '.nt-chip--full .nt-full-note{flex:0 0 auto;font-family:"DIN Alternate",ui-monospace,"SF Mono",Menlo,monospace;font-size:11px;font-variant-numeric:tabular-nums;color:var(--nt-ink-3);white-space:nowrap}',
-
-      /* 趣味：单行横排 —— 🐮 标签 + 金额（加重）+ 倒计时红章 + 角标 */
-      '.nt-chip--fun{gap:9px;padding:5px 14px 6px;background-color:var(--nt-paper-3);background-image:none}',
-      '.nt-chip--fun .nt-fun-label{display:inline-flex;align-items:center;gap:4px;font-size:11.5px;color:var(--nt-ink-3);letter-spacing:.5px;white-space:nowrap;flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis}',
-      '.nt-chip--fun .nt-chip-val,.nt-chip--fun .nt-progress-lead{font-size:16px;font-weight:800}',
-      '.nt-chip--fun .nt-fun-badge{flex:0 1 auto;min-width:0;padding:1px 9px;font-size:10.5px;letter-spacing:.4px;border-radius:999px;background:rgba(var(--nt-red-rgb),.15);color:var(--nt-red-ink);border:1px solid rgba(var(--nt-red-rgb),.32);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}',
-      '.nt-chip--fun .nt-fun-badge.grey{background:rgba(var(--nt-ink-4-rgb),.13);color:var(--nt-ink-3);border-color:rgba(var(--nt-ink-4-rgb),.3)}',
-
-      /* 隐藏金额时（hideMoney）：所有金额节点整体收起，进度/时间接管主位 */
-      '.nt-chip[data-hide-money="true"] .nt-money{display:none}',
-      '.nt-progress-lead{font-variant-numeric:tabular-nums}',
-
-      /* 密度：紧凑只留一行、字号降一档；舒适是默认值 */
+      '.nt-chip-row{grid-area:1 / 1;display:flex;align-items:center;gap:inherit;min-width:0}',
+      '.nt-chip-measure{visibility:hidden;pointer-events:none;width:max-content}',
+      '.nt-chip-measure>*{flex:none}',
+      '.nt-chip-visible{width:100%;overflow:hidden}',
+      '.nt-chip-item{min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}',
+      '.nt-chip-value{font-family:"DIN Alternate",ui-monospace,"SF Mono",Menlo,monospace;font-weight:700;font-size:14px;font-variant-numeric:tabular-nums;color:var(--nt-ink)}',
+      '.nt-chip--fun{background-color:var(--nt-paper-3);background-image:none}',
+      '.nt-chip--fun .nt-chip-value{font-size:16px;font-weight:800}',
       '.nt-chip[data-density="compact"]{padding:2px 10px 3px;gap:7px;font-size:11.5px}',
-      /* 极窄视口（分栏/手机竖屏）不能让固定最小宽度撑破 dock */
-      '@media (max-width:380px){.nt-chip--full{min-width:0}}',
-      '.nt-chip[data-density="compact"] .nt-chip-val,.nt-chip[data-density="compact"] .nt-mini-amount{font-size:12.5px}',
-      '.nt-chip[data-density="compact"] .nt-chip-line{display:none}',
+      '.nt-chip[data-density="compact"] .nt-chip-value{font-size:12.5px}',
+      '.nt-chip-badge{padding:1px 8px;border-radius:999px;font-size:10.5px;letter-spacing:.4px;background:rgba(var(--nt-green-rgb),.18);color:var(--nt-green-ink);border:1px solid rgba(var(--nt-green-rgb),.4)}',
+      '.nt-chip-badge.grey{background:rgba(var(--nt-ink-4-rgb),.14);color:var(--nt-ink-3);border-color:rgba(var(--nt-ink-4-rgb),.34)}',
+      '.nt-chip-badge.red{background:rgba(var(--nt-red-rgb),.15);color:var(--nt-red-ink);border-color:rgba(var(--nt-red-rgb),.36)}',
+      '.nt-chip-progress{display:flex;align-items:center;gap:5px;font-variant-numeric:tabular-nums}',
+      '.nt-chip-track{display:block;flex:0 1 40px;width:40px;min-width:0;height:5px;border-radius:3px;overflow:hidden;background:var(--nt-track)}',
+      '.nt-chip-fill{display:block;height:100%;border-radius:3px;background:var(--nt-green)}',
+      '.nt-caret{flex:none;color:var(--nt-ink-4);font-size:10px;line-height:1}',
+      '.nt-preview-chip{width:max-content;max-width:100%;cursor:default}',
+      '.nt-preview-chip:hover{transform:none;box-shadow:2px 2px 0 rgba(var(--nt-shadow-rgb),.12)}',
+      '.nt-field-hint{display:block;font-size:10.5px;color:var(--nt-ink-3);line-height:1.35}',
+      '@media (max-width:640px){.nt-chip{font-size:12px;gap:6px;padding:3px 10px 4px}.nt-chip-value,.nt-chip--fun .nt-chip-value{font-size:13px}.nt-chip-track{width:28px;flex-basis:28px}}',
 
       /* 位置：只改 nt-wrap 在 dock 里的 align-self，不动宿主容器 */
       '.nt-wrap[data-place="left"]{align-self:flex-start}',
@@ -1347,17 +1331,6 @@ window.__ModuleLoader__.load({
       /* 窄屏：浮层铺满可用宽度，跟着视口走，不再对齐胶囊 */
       '@media (max-width:620px){.nt-panel{left:12px;right:12px;width:auto;max-width:none}.nt-layer{padding:12px}.nt-pointer{display:none}}',
       '@media (max-width:520px){.nt-panel{padding:13px 12px 11px}.nt-amount .val{font-size:28px}.nt-row2{grid-template-columns:1fr 1fr}}',
-      /* 窄屏只在真的放不下时才降级，按重要性从低到高丢：
-         ① ≤560px 收紧间距与进度条宽度；② ≤430px 收起本月累计；
-         ③ ≤340px 收起完整模式的进度小段；④ ≤260px 只剩金额与标签。 */
-      '@media (max-width:560px){.nt-chip{gap:6px}.nt-chip--full,.nt-chip--fun,.nt-chip--mini{min-width:0;max-width:100%}.nt-chip--fun .nt-chip-val,.nt-chip--fun .nt-progress-lead{font-size:14px}.nt-chip--full .nt-full-note{display:none}.nt-chip--full .nt-full-track{width:32px}}',
-      '@media (max-width:430px){.nt-money.nt-chip-sub{display:none}}',
-      '@media (max-width:340px){.nt-chip--full .nt-full-prog{display:none}.nt-chip--fun .nt-fun-badge{font-size:10px;padding:0 6px;max-width:9em;overflow:hidden;text-overflow:ellipsis}}',
-      /* 趣味模式的倒计时徽章文字最长，窄屏让它先缩，不要把整条胶囊撑爆 */
-      '@media (max-width:420px){.nt-chip--fun .nt-fun-badge{max-width:7.5em;overflow:hidden;text-overflow:ellipsis;min-width:0}.nt-chip--fun .nt-chip-val,.nt-chip--fun .nt-progress-lead{font-size:13px}}',
-      '@media (max-width:420px){.nt-chip[data-past-end] .nt-end-status{display:inline;order:0;flex:0 1 auto;min-width:0;max-width:10em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.nt-chip[data-past-end] .nt-mini-track,.nt-chip[data-past-end] .nt-full-prog{display:none}.nt-chip[data-past-end] .nt-fun-label{flex:0 1 auto;min-width:0;overflow:hidden}}',
-      '@media (max-width:260px){.nt-chip--full .nt-full-badge{display:none}.nt-chip--fun .nt-fun-badge{display:none}.nt-chip--mini .nt-mini-track{display:none}}',
-
       /* 时间轴与提醒条的窄屏降级（必须排在所有基础规则之后，否则会被覆盖）：
          ≤520px 提醒条铺满宽度；≤440px 先压掉「上班 / 午休 / 下班」这类说明字，
          节点时间与当前状态仍然保留 —— 这两样是可辨识性的下限，不参与降级。 */
@@ -1367,17 +1340,6 @@ window.__ModuleLoader__.load({
       '@media (max-width:420px){.nt-pv-grid{grid-template-columns:1fr}.nt-cal{gap:2px}.nt-cal-d{font-size:10px;padding:4px 0 5px}}',
       '@media (max-width:480px){.nt-toast{max-width:min(94vw,340px);font-size:12px}}',
       '@media (prefers-reduced-motion:reduce){.nt-reminder{animation:none}.nt-cal-d{transition:none}.nt-toast{animation:none;transition:none}}',
-      /* 极窄：胶囊只剩金额与标签，展开箭头让位给内容（chip 本身是 button，
-         aria-expanded 仍然表达开合状态，键盘与读屏不受影响）。 */
-      '@media (max-width:340px){.nt-caret{display:none}}',
-      /* ≤460px 时极简/完整模式的进度条先让位：百分比仍在，但「已到计划下班时间」
-         这类状态文案是纯文字、无法再缩，优先保住它。 */
-      '@media (max-width:460px){.nt-chip--mini .nt-mini-track,.nt-chip--full .nt-full-track{display:none}}',
-      /* 到点后进度必然是 100%，百分比与进度条都是重复信息；把它们让给「已到计划下班时间」。 */
-      '@media (max-width:460px){.nt-chip[data-past-end] .nt-mini-track,.nt-chip[data-past-end] .nt-mini-pct,.nt-chip[data-past-end] .nt-full-prog{display:none}}',
-      /* 到点 + 窄屏时的取舍顺序：金额是核心，必须完整；状态文案次之，可省略号；
-         「今日预估」这类前缀标签信息量最低，先让位。 */
-      '@media (max-width:460px){.nt-chip[data-past-end] .nt-chip-estimate{display:none}.nt-chip[data-past-end] .nt-fun-label{display:none}.nt-chip[data-past-end] .nt-mini-main,.nt-chip[data-past-end] .nt-full-main{flex:0 0 auto}.nt-chip[data-past-end] .nt-money.nt-chip-val{flex:0 0 auto}.nt-chip[data-past-end] .nt-end-status{flex:0 1 auto;min-width:0;max-width:none}}'
     ].join('\n')
     // ---------- components ----------
     function Day(props) {
@@ -1489,6 +1451,113 @@ window.__ModuleLoader__.load({
       )
     }
 
+    function chipFields(cfg, result, statusKey, isSample, T) {
+      var items = []
+      function add(id, label, className, content) {
+        items.push({ id: id, label: label, className: className, content: content || label })
+      }
+      if (cfg.mode === 'fun') { add('icon', '', '', '🐮') }
+      if (isSample) { add('sample', T('obSampleBadge'), 'nt-sample') }
+      if (result.status === 'off') { add('end', T(statusKey), 'nt-chip-badge grey') }
+      var fixedCount = items.length
+
+      var enabled = CHIP_FIELDS[cfg.mode].filter(function (id) {
+        return cfg.fields[id] && !(cfg.hideMoney && MONEY_FIELDS.indexOf(id) >= 0)
+      })
+      // Keep settings order independent from the layout priority.
+      var priority = ['amount', 'status', 'progress', 'month', 'remain', 'rate']
+      priority.forEach(function (id) {
+        if (enabled.indexOf(id) < 0) { return }
+        if (id === 'amount') {
+          add(id, T('chipLabel') + ' ' + currency(result.todayEarn), '',
+            [T('chipLabel') + ' ', h('b', { key: 'value', className: 'nt-chip-value' }, currency(result.todayEarn))])
+        } else if (id === 'status' && result.status !== 'off') {
+          add(id, T(statusKey), 'nt-chip-badge' + (result.status === 'break' ? ' red' : result.status === 'working' ? '' : ' grey'))
+        } else if (id === 'progress' && result.netSec && result.status !== 'rest') {
+          var pct = Math.round(clamp(result.progress, 0, 1) * 100)
+          add(id, T('chipToday', { p: pct }), 'nt-chip-progress',
+            [h('span', { key: 'track', className: 'nt-chip-track' },
+              h('span', { className: 'nt-chip-fill', style: { width: pct + '%' } })), pct + '%'])
+        } else if (id === 'month') {
+          add(id, T('chipMonth', { v: currency(result.monthEarn) }))
+        } else if (id === 'remain' && result.netSec && result.status !== 'rest' && result.status !== 'off') {
+          add(id, T('remainBadge', { t: durTxt(result.remain, T) }), 'nt-chip-badge red')
+        } else if (id === 'rate' && result.status === 'working' && !result.incomeIssue) {
+          add(id, T('perSec', { v: result.secPay.toFixed(4) }))
+        }
+      })
+      if (items.length === fixedCount && result.status !== 'off') {
+        add('entry', T('chipName'))
+      }
+      return { items: items, fixedCount: fixedCount }
+    }
+
+    function Chip(props) {
+      var items = props.model.items
+      var fixedCount = props.model.fixedCount
+      var visibleRef = React.useRef(null)
+      var measureRef = React.useRef(null)
+      var widthState = React.useState(Infinity)
+      var count = widthState[0]
+      var setCount = widthState[1]
+      var keys = items.map(function (item) { return item.id }).join(',')
+
+      React.useLayoutEffect(function () {
+        var row = visibleRef.current
+        var children = measureRef.current.children
+        function fit() {
+          var gap = parseFloat(window.getComputedStyle(row).columnGap) || 0
+          var budget = row.getBoundingClientRect().width - children[children.length - 1].getBoundingClientRect().width
+          var shown = 0
+          for (var i = 0; i < children.length - 1; i++) {
+            budget -= children[i].getBoundingClientRect().width + gap
+            // Required status and the first configured field may be shortened.
+            if (i > fixedCount && budget < -0.5) { break }
+            shown++
+          }
+          setCount(shown)
+        }
+
+        fit()
+        if (typeof ResizeObserver === 'function') {
+          var observer = new ResizeObserver(fit)
+          observer.observe(row)
+          Array.from(children).forEach(function (child) { observer.observe(child) })
+          return function () { observer.disconnect() }
+        }
+        window.addEventListener('resize', fit)
+        return function () { window.removeEventListener('resize', fit) }
+      }, [keys, fixedCount])
+
+      var visible = items.slice(0, count)
+      var labels = [props.T('chipName')].concat(visible.map(function (item) { return item.label })
+        .filter(function (label) { return label && label !== props.T('chipName') }))
+      var label = labels.join(' · ')
+      function renderRow(list, sizing) {
+        return h('span', {
+          ref: sizing ? measureRef : visibleRef,
+          className: 'nt-chip-row ' + (sizing ? 'nt-chip-measure' : 'nt-chip-visible'),
+          'aria-hidden': 'true'
+        }, list.map(function (item) {
+          return h('span', { key: item.id, className: 'nt-chip-item ' + (item.className || ''),
+            'data-field': sizing ? undefined : item.id }, item.content)
+        }), h('span', { className: 'nt-caret' }, props.open ? '▲' : '▼'))
+      }
+
+      return h('div', {
+        className: 'nt-chip nt-chip--' + props.cfg.mode + (props.preview ? ' nt-preview-chip' : ''),
+        'data-density': props.cfg.density,
+        ref: props.anchorRef,
+        role: props.preview ? 'img' : 'button',
+        tabIndex: props.preview ? undefined : 0,
+        'aria-expanded': props.preview ? undefined : props.open,
+        'aria-label': props.preview ? props.T('chipPreview') + ' · ' + label : label,
+        title: props.preview ? undefined : label,
+        onClick: props.onClick,
+        onKeyDown: props.onKeyDown
+      }, renderRow(items, true), renderRow(visible, false))
+    }
+
     function DisplaySettings(props) {
       var T = props.T
       var cfg = props.cfg
@@ -1496,8 +1565,7 @@ window.__ModuleLoader__.load({
 
       var modes = [['mini', 'modeMini'], ['full', 'modeFull'], ['fun', 'modeFun']]
       var modeHints = { mini: 'modeMiniHint', full: 'modeFullHint', fun: 'modeFunHint' }
-      var fields = [['amount', 'fieldAmount'], ['progress', 'fieldProgress'], ['month', 'fieldMonth'],
-        ['status', 'fieldStatus'], ['remain', 'fieldRemain'], ['rate', 'fieldRate']]
+      var fields = CHIP_FIELDS[cfg.mode]
 
       function toggleField(id) {
         var patch = { fields: {} }
@@ -1505,7 +1573,6 @@ window.__ModuleLoader__.load({
         onChange(patch)
       }
 
-      function fieldOn(id) { return cfg.fields[id] === true }
 
       return h('div', { className: 'nt-display' },
         h(Sect, {
@@ -1560,18 +1627,26 @@ window.__ModuleLoader__.load({
 
         h('span', { className: 'nt-dot-title', style: { margin: '10px 0 6px' } }, T('fieldsLabel')),
         h('div', { className: 'nt-checks' },
-          fields.map(function (pair) {
-            var id = pair[0]
+          fields.map(function (id) {
+            var hint = FIELD_HINTS[id]
+            var labelId = 'nt-chip-field-' + id
+            var hintId = labelId + '-hint'
             return h('label', { key: id, className: 'nt-check' },
               h('input', {
                 type: 'checkbox',
-                checked: fieldOn(id),
+                checked: cfg.fields[id] === true,
+                disabled: cfg.hideMoney && MONEY_FIELDS.indexOf(id) >= 0,
+                'aria-labelledby': labelId,
+                'aria-describedby': hint ? hintId : undefined,
                 onChange: function () { toggleField(id) }
               }),
-              h('span', null, T(pair[1]))
-            )
+              h('span', null, h('span', { id: labelId }, T(FIELD_LABELS[id])),
+                hint ? h('small', { id: hintId, className: 'nt-field-hint' }, T(hint)) : null))
           })
         ),
+        cfg.hideMoney ? h('p', { className: 'nt-note' }, T('fieldPrivacyHint')) : null,
+        h('p', { className: 'nt-note' }, T('chipPreview')),
+        h(Chip, { preview: true, cfg: cfg, model: props.chipModel, T: T }),
 
         h('label', { className: 'nt-switch' },
           h('input', {
@@ -2663,104 +2738,11 @@ window.__ModuleLoader__.load({
         }
       }
 
-      // 三种显示方案各自渲染，共用同一个 chip 外壳（点击/键盘/aria 一致）。
-      var pct = Math.round(clamp(r.progress, 0, 1) * 100)
-      var pctText = pct + '%'
-      var show = cfg.fields
-      var badgeClass = r.status === 'working' ? '' : (r.status === 'break' ? 'red' : 'grey')
-      var remainTxt = durTxt(r.remain, T)
-      var showEndStatus = r.status === 'off'
-
-      // 隐藏金额时，金额原本的位置交给进度百分比——「只显示工作进度」要真的看得见进度，
-      // 而不是留一块空白；aria-label 同样不该再把金额念出来。
-      var amountNode = show.amount && !moneyHidden
-        ? h('span', { key: 'amount', className: 'nt-money nt-chip-val' }, currency(r.todayEarn))
-        : null
-      var monthNode = show.month && !moneyHidden
-        ? h('span', { key: 'month', className: 'nt-chip-sub nt-money' }, T('chipMonth', { v: currency(r.monthEarn) }))
-        : null
-      var progressNode = show.progress
-        ? h('span', { key: 'progress', className: 'nt-chip-sub' }, T('chipToday', { p: pct }))
-        : null
-      var primaryNode = amountNode || h('span', { key: 'lead', className: 'nt-chip-val nt-progress-lead' }, pctText)
-
-      var chipInner
-
-      if (cfg.mode === 'mini') {
-        // A · 极简：`● 今日已赚 ¥398.55 ▬▬▬ 70%`
-        chipInner = [
-          h('span', { key: 'main', className: 'nt-mini-main' },
-            h('span', { className: 'nt-dot' + (r.status === 'working' ? ' live' : ' idle') }),
-            amountNode ? h('span', { className: 'nt-chip-sub nt-chip-estimate' }, T('miniToday')) : null,
-            amountNode
-          ),
-          showEndStatus ? h('span', { key: 'status', className: 'nt-chip-sub nt-end-status' }, T(statusKey)) : null,
-          h('span', { key: 'track', className: 'nt-mini-track' },
-            h('span', { className: 'nt-mini-fill', style: { width: pct + '%' } })),
-          h('span', { key: 'pct', className: 'nt-mini-pct' }, pctText),
-          h('span', { key: 'caret', className: 'nt-caret' }, open ? '▲' : '▼')
-        ]
-      } else if (cfg.mode === 'fun') {
-        // C · 趣味（单行）：`🐮 今日打工收益 ¥398.55 [距离解放还有 2 小时] ▼`
-        chipInner = [
-          h('span', { key: 'label', className: 'nt-fun-label' }, '🐮', amountNode ? ' ' + T('funLabel') : ''),
-          primaryNode,
-          (show.remain || showEndStatus)
-            ? h('span', {
-              key: 'badge',
-              className: 'nt-fun-badge' + (showEndStatus || r.status === 'rest' ? ' grey' : '') +
-                (showEndStatus ? ' nt-end-status' : '')
-            }, showEndStatus || r.status === 'rest' || r.status === 'invalid'
-              ? T(statusKey) : T('remainBadge', { t: remainTxt }))
-            : null,
-          h('span', { key: 'caret', className: 'nt-caret' }, open ? '▲' : '▼')
-        ]
-      } else {
-        // B · 完整（单行）：`● 牛马费 ¥398.55 [打工中] ▬▬ 82% · 本月 ¥6,174 ▼`
-        // 进度用一小段进度条 + 百分比表达，不再单独占一行。
-        chipInner = [
-          h('span', { key: 'main', className: 'nt-full-main' },
-            h('span', { className: 'nt-dot' + (r.status === 'working' ? ' live' : ' idle') }),
-            amountNode ? h('span', { className: 'nt-chip-sub nt-chip-estimate' }, T('chipLabel')) : null,
-            primaryNode
-          ),
-          (show.status || showEndStatus)
-            ? h('span', { key: 'badge', className: 'nt-full-badge ' + badgeClass +
-              (showEndStatus ? ' nt-end-status' : '') }, T(statusKey))
-            : null,
-          (show.progress && !moneyHidden && amountNode)
-            ? h('span', { key: 'prog', className: 'nt-full-prog' },
-              h('span', { className: 'nt-full-track' },
-                h('span', { className: 'nt-full-fill', style: { width: pct + '%' } })),
-              h('span', { className: 'nt-full-note' }, pctText))
-            : null,
-          monthNode,
-          h('span', { key: 'caret', className: 'nt-caret' }, open ? '▲' : '▼')
-        ]
-      }
-
-      if (isSample) {
-        chipInner.unshift(h('span', { key: 'sample', className: 'nt-sample' }, T('obSampleBadge')))
-      }
-      var chipTitle = T('title') + (moneyHidden ? ' · ' + T('moneyHidden') : '')
-      if (isSample) { chipTitle = chipTitle + ' · ' + T('sampleTip') }
-
-      var chip = h('div', {
-        className: 'nt-chip nt-chip--' + cfg.mode,
-        ref: chipRef,
-        role: 'button',
-        tabIndex: 0,
-        'aria-expanded': open,
-        'aria-label': [isSample ? T('obSampleBadge') : '', T('title'),
-          amountNode ? currency(r.todayEarn) : '', pctText, T(statusKey),
-          r.incomeIssue ? T(r.incomeIssue) : ''].filter(Boolean).join(' · '),
-        'data-hide-money': moneyHidden ? 'true' : 'false',
-        'data-density': cfg.density,
-        'data-past-end': showEndStatus ? 'true' : undefined,
-        title: chipTitle,
-        onClick: toggle,
-        onKeyDown: onKeyDown
-      }, chipInner)
+      var chipModel = chipFields(cfg, r, statusKey, isSample, T)
+      var chip = h(Chip, {
+        cfg: cfg, model: chipModel, T: T, anchorRef: chipRef, open: open,
+        onClick: toggle, onKeyDown: onKeyDown
+      })
 
       function secBtn(label, name, on) {
         return h('button', {
@@ -2851,6 +2833,7 @@ window.__ModuleLoader__.load({
           (showDisplay && !showForm) ? h(DisplaySettings, {
             cfg: cfg,
             T: T,
+            chipModel: chipModel,
             onChange: applyDisplay
           }) : null,
 
