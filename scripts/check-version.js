@@ -17,4 +17,4 @@ for (const [file, documented] of Object.entries(versions)) {
   }
 }
 
-if (!process.exitCode) console.error(`Version ${version} matches. Expected tarball: ${name}-${version}.tgz`)
+if (!process.exitCode && !process.argv.includes('--quiet')) console.log(`Version ${version} matches. Expected tarball: ${name}-${version}.tgz`)
