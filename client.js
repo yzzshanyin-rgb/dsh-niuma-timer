@@ -2,7 +2,7 @@
  * dsh-niuma-timer — Client half (browser)
  *
  * 牛马费用计时器 · 手帐风格：输入月薪与上下班时间，实时显示今天已挣多少、
- * 本周/本月累计多少，贴在输入框下方（`conversation.composer.dock`）。
+ * 本周/本月累计多少，贴在输入框下方（`conversation.input.dock`）。
  *
  * Contract: `{ inject: ['slots'], apply(ctx) }`. The factory is side-effect
  * free; styles are installed inside `apply` through `ctx.effect` so unloading
@@ -164,11 +164,12 @@ window.__ModuleLoader__.load({
         stRest: '休息日',
         perSec: "每秒预估 +{v} 元",
         capped: "今日预估已封顶",
-        workedLine: '已上 {a} · 还剩 {b}',
+        workedLine: '已工作 {a} · 剩余净工时 {b}',
         idleLine: '还没开工 · {t} 开始计费',
         restLine: '今天休息，牛马费暂停累计',
         progress: '完成 {p}%',
-        remain: '距下班 {t}',
+        remain: '距计划下班 {t}',
+        underMinute: '不到 1 分钟',
         finished: "计划工时已完成",
         dayPay: "预估日薪",
         hourPay: "预估时薪",
@@ -176,7 +177,6 @@ window.__ModuleLoader__.load({
         monthTotal: "本月预估累计",
         monthRatio: "本月预估为月薪的 {p}%",
         dots: '工作日打卡',
-        setup: '记一下我的情况',
         edit: '基础设置',
         close: '收起来',
         salaryLabel: '月薪（元，到手）',
@@ -191,11 +191,11 @@ window.__ModuleLoader__.load({
         errTime: '上下班时间要填完整（例如 09:00）',
         errOrder: '下班时间要晚于上班时间',
         errBreak: '午休开始要在上下班之间',
+        errBreakEnd: '午休结束不能晚于下班，请缩短时长',
         errNet: '扣掉午休后没有工作时间了',
         errBreakMin: '午休时长须为非负分钟数',
         unitH: '小时',
         unitM: '分',
-        foot: '按到手月薪折算，法定节假日请手动改应出勤天数',
 
         // ---- 迷你仪表盘 ----
         mode: '显示方案',
@@ -243,7 +243,6 @@ window.__ModuleLoader__.load({
         hideChipHint: '隐藏后右下角会出现一个小圆点，点它回来',
         showChip: '显示牛马费胶囊',
         displayTitle: '显示偏好',
-        moneyHidden: '金额已隐藏',
 
         // ---- V1.4 设置分区 / 月历 / 预览 / 引导 / 未保存保护 ----
         sectBasic: '基础设置',
@@ -266,7 +265,6 @@ window.__ModuleLoader__.load({
         calWork: '工作日',
         calRest: '休息日',
         calCustom: '已手动调整',
-        calPick: '先点一个日期，再选设为工作日或休息日',
         calSetWork: '设为工作日',
         calSetRest: '设为休息日',
         calReset: '恢复默认',
@@ -381,11 +379,12 @@ window.__ModuleLoader__.load({
         stRest: 'day off',
         perSec: "Est. +¥{v}/s",
         capped: "Today’s estimate is capped",
-        workedLine: '{a} in · {b} left',
+        workedLine: 'Worked {a} · {b} of work time left',
         idleLine: 'Not started · billing begins at {t}',
         restLine: 'Day off — nothing is accruing',
         progress: '{p}% done',
-        remain: '{t} to go',
+        remain: '{t} until planned end',
+        underMinute: 'less than 1 minute',
         finished: "Planned hours complete",
         dayPay: "Est. day pay",
         hourPay: "Est. hourly pay",
@@ -393,7 +392,6 @@ window.__ModuleLoader__.load({
         monthTotal: "Estimated month total",
         monthRatio: "Estimated {p}% of monthly pay",
         dots: 'Workday check-in',
-        setup: 'My settings',
         edit: 'Edit',
         close: 'Close',
         salaryLabel: 'Monthly pay (net, CNY)',
@@ -408,11 +406,11 @@ window.__ModuleLoader__.load({
         errTime: 'Fill in both start and end times (for example 09:00)',
         errOrder: 'End time must be after start time',
         errBreak: 'Break must start between start and end',
+        errBreakEnd: 'Shorten the break so it ends by the planned end time',
         errNet: 'No working time left after the break',
         errBreakMin: 'Break duration must be a non-negative number of minutes',
         unitH: 'h',
         unitM: 'm',
-        foot: 'Based on net pay; adjust workdays for holidays',
 
         // ---- mini dashboard ----
         mode: 'Layout',
@@ -460,7 +458,6 @@ window.__ModuleLoader__.load({
         hideChipHint: 'A small dot stays in the bottom-right corner — click it to bring the chip back',
         showChip: 'Show the work-yield chip',
         displayTitle: 'Display',
-        moneyHidden: 'Amounts hidden',
 
         // ---- V1.4 sections / calendar / preview / onboarding / unsaved guard ----
         sectBasic: 'Basic',
@@ -483,7 +480,6 @@ window.__ModuleLoader__.load({
         calWork: 'Workday',
         calRest: 'Rest day',
         calCustom: 'manually set',
-        calPick: 'Pick a date, then choose workday or rest day',
         calSetWork: 'Set workday',
         calSetRest: 'Set rest day',
         calReset: 'Reset to default',
@@ -650,30 +646,94 @@ window.__ModuleLoader__.load({
       return t
     }
 
-    // 提醒的「今天已经响过」账本：与配置分开存，按自然日滚动。
-    // 只记 preEnd / atEnd 两类弹窗，超时状态是持续显示、不需要去重。
+    // The old daily record is still read when upgrading a running profile.
     var FIRE_KEY = 'dsh-niuma-timer.fired.v1'
+    var FIRE_STORE = 'fired'
+    var reminderDB
+    var checkedReminders = new Set()
+    var warnedAboutReminderStorage = false
 
-    function dayKey(d) {
-      return d.getFullYear() + '-' + pad2(d.getMonth() + 1) + '-' + pad2(d.getDate())
+    function reminderCutoff(day) {
+      var parts = day.split('-').map(Number)
+      return dateKey(new Date(parts[0], parts[1] - 1, parts[2] - 30))
     }
 
-    function readFired() {
-      var empty = { day: '', preEnd: false, atEnd: false }
+    function readLegacyFired(day) {
       try {
-        var raw = localStorage.getItem(FIRE_KEY)
-        if (!raw) { return empty }
-        var saved = JSON.parse(raw)
-        return {
-          day: typeof saved.day === 'string' ? saved.day : '',
-          preEnd: saved.preEnd === true,
-          atEnd: saved.atEnd === true
-        }
-      } catch (e) { return empty }
+        var record = JSON.parse(localStorage.getItem(FIRE_KEY))
+        if (record && record.day === day) { return record }
+      } catch (e) { /* Ignore damaged or unavailable legacy data. */ }
+      return {}
     }
 
-    function writeFired(v) {
-      try { localStorage.setItem(FIRE_KEY, JSON.stringify(v)) } catch (e) { /* ignore */ }
+    function openReminderDB() {
+      if (!reminderDB) {
+        reminderDB = new Promise(function (resolve, reject) {
+          var request = indexedDB.open('dsh-niuma-timer.reminders', 1)
+          var blocked = false
+          request.onupgradeneeded = function () {
+            request.result.createObjectStore(FIRE_STORE)
+          }
+          request.onerror = function () { reject(request.error) }
+          request.onblocked = function () {
+            blocked = true
+            reject(new Error('Reminder database upgrade is blocked'))
+          }
+          request.onsuccess = function () {
+            var db = request.result
+            if (blocked) { db.close(); return }
+            db.onversionchange = function () { db.close(); reminderDB = null }
+            resolve(db)
+          }
+        })
+      }
+      return reminderDB
+    }
+
+    function claimReminder(db, day, kind, legacy) {
+      return new Promise(function (resolve, reject) {
+        var transaction = db.transaction(FIRE_STORE, 'readwrite')
+        var store = transaction.objectStore(FIRE_STORE)
+        var key = [day, kind]
+        var claimed = false
+
+        transaction.oncomplete = function () { resolve(claimed) }
+        transaction.onabort = function () { reject(transaction.error) }
+
+        // Compound keys starting with the cutoff date sort after [cutoff].
+        store.delete(IDBKeyRange.upperBound([reminderCutoff(day)], true))
+        if (legacy.preEnd === true) { store.put(true, [day, 'preEnd']) }
+        if (legacy.atEnd === true) { store.put(true, [day, 'atEnd']) }
+        // IndexedDB serializes write transactions on this store across windows.
+        var existing = store.get(key)
+        existing.onsuccess = function () {
+          if (existing.result !== undefined) { return }
+          store.add(true, key)
+          claimed = true
+        }
+      })
+    }
+
+    async function takeReminder(day, kind) {
+      var key = day + ':' + kind
+      if (checkedReminders.has(key)) { return false }
+      // Also suppress overlapping ticks while a claim is in progress.
+      checkedReminders.add(key)
+      var cutoff = reminderCutoff(day)
+      checkedReminders.forEach(function (checked) {
+        if (checked.slice(0, 10) < cutoff) { checkedReminders.delete(checked) }
+      })
+      var legacy = readLegacyFired(day)
+      try {
+        var db = await openReminderDB()
+        return await claimReminder(db, day, kind, legacy)
+      } catch (error) {
+        if (!warnedAboutReminderStorage) {
+          warnedAboutReminderStorage = true
+          console.warn('[dsh-niuma-timer] Shared reminder storage unavailable. Reminders are deduplicated in this window.', error)
+        }
+        return legacy[kind] !== true
+      }
     }
 
     /** 合并更新：浅合并顶层，嵌套对象逐键合并，避免调用方漏字段时丢设置。 */
@@ -750,6 +810,10 @@ window.__ModuleLoader__.load({
       var d = splitDur(sec)
       if (d.h > 0) { return d.h + ' ' + T('unitH') + ' ' + d.m + ' ' + T('unitM') }
       return d.m + ' ' + T('unitM')
+    }
+
+    function countdownTxt(sec, T) {
+      return sec < 60 ? T('underMinute') : durTxt(sec, T)
     }
 
     function clockTxt(sec) {
@@ -839,11 +903,13 @@ window.__ModuleLoader__.load({
       else if (!validBreakDuration(cfg.breakMin)) { scheduleIssue = 'breakMin' }
       else if (breakMin > 0 && (breakStart === null || breakStart < startSec || breakStart >= endSec)) {
         scheduleIssue = 'break'
+      } else if (breakMin > 0 && breakStart + breakMin * 60 > endSec) {
+        scheduleIssue = 'breakEnd'
       }
 
       var hasBreak = !scheduleIssue && breakMin > 0
       var bsSec = hasBreak ? breakStart : null
-      var beSec = hasBreak ? Math.min(bsSec + breakMin * 60, endSec) : null
+      var beSec = hasBreak ? bsSec + breakMin * 60 : null
 
       var nowSec = now.getHours() * 3600 + now.getMinutes() * 60 + now.getSeconds() + now.getMilliseconds() / 1000
       var nowPct = null
@@ -928,7 +994,8 @@ window.__ModuleLoader__.load({
         todayEarn: todayEarn,
         monthEarn: monthEarn,
         worked: worked,
-        remain: scheduleValid && !restDay ? tl.planned - worked : 0,
+        remainingWork: scheduleValid && !restDay ? tl.planned - worked : 0,
+        untilEnd: scheduleValid && !restDay ? Math.max(0, tl.endSec - tl.nowSec) : null,
         pastEnd: status === 'off' ? tl.nowSec - tl.endSec : 0,
         progress: progress,
         totalWorkdays: totalWorkdays,
@@ -936,6 +1003,15 @@ window.__ModuleLoader__.load({
         salary: salary,
         netSec: tl.planned
       }
+    }
+
+    function reminderKind(notify, result) {
+      if (result.untilEnd === null) { return null }
+      if (result.untilEnd > 0) {
+        var lead = oneOf(Number(notify.lead), LEADS, 10) * 60
+        return notify.preEnd === true && result.untilEnd <= lead ? 'preEnd' : null
+      }
+      return notify.atEnd === true && result.pastEnd <= 3600 ? 'atEnd' : null
     }
 
     function scheduleSignature(cfg, now) {
@@ -991,8 +1067,8 @@ window.__ModuleLoader__.load({
       return timelineOf(d, new Date()).scheduleIssue
     }
 
-    var ERR_KEY = { salary: 'errSalary', time: 'errTime', order: 'errOrder', break: 'errBreak', breakMin: 'errBreakMin', net: 'errNet' }
-    var ERR_FOCUS = { salary: 'salary', time: 'start', order: 'start', break: 'breakStart', breakMin: 'breakMin', net: 'breakMin' }
+    var ERR_KEY = { salary: 'errSalary', time: 'errTime', order: 'errOrder', break: 'errBreak', breakEnd: 'errBreakEnd', breakMin: 'errBreakMin', net: 'errNet' }
+    var ERR_FOCUS = { salary: 'salary', time: 'start', order: 'start', break: 'breakStart', breakEnd: 'breakMin', breakMin: 'breakMin', net: 'breakMin' }
 
     function draftErrorField(code, timeline) {
       if (code === 'time') { return timeline.hasStart ? 'end' : 'start' }
@@ -1020,8 +1096,8 @@ window.__ModuleLoader__.load({
          浅色是默认值，深色由 [data-nt="dark"] 覆盖。组件规则里只引用变量，
          不再散落硬编码颜色 —— 换主题只是换一套令牌。深色色值取自 V1.5 需求表 8，
          正文对卡片底色均 >= 4.5:1（WCAG 2.1 AA），控件边界 >= 3:1。 */
-      '.nt-wrap,.nt-layer,.nt-mask,.nt-toast,.nt-reminder,.nt-dot-restore{--nt-anchor:92px;color-scheme:light;--nt-ink:#332F2A;--nt-ink-2:#4A443B;--nt-ink-3:#6D6558;--nt-ink-4:#716557;--nt-ink-4-rgb:138,130,117;--nt-ink-5:#716557;--nt-ink-6:#716557;--nt-ink-7:#5D564B;--nt-ink-8:#716557;--nt-paper:#FFFDF6;--nt-paper-rgb:255,253,246;--nt-paper-2:#FBF5E8;--nt-paper-2-rgb:251,245,232;--nt-paper-3:#FBF3E0;--nt-card:#FFFDF6;--nt-card-rgb:255,253,246;--nt-hover:#FFF6DF;--nt-track:#94846E;--nt-line:#332F2A;--nt-line-rgb:51,47,42;--nt-gold:#EABF5C;--nt-gold-rgb:234,191,92;--nt-gold-2:#F2D180;--nt-green:#7FA36B;--nt-green-rgb:127,163,107;--nt-green-2:#96B884;--nt-green-ink:#4F6B3E;--nt-green-ink-2:#6E8F5B;--nt-red:#D2605A;--nt-red-rgb:210,96,90;--nt-red-ink:#9C3F3A;--nt-blue:#4C7B8C;--nt-blue-rgb:76,123,140;--nt-blue-ink:#3E6473;--nt-orange:#C4674F;--nt-orange-rgb:196,103,79;--nt-orange-ink:#8A5A2B;--nt-brown:#7A6A3C;--nt-rule-rgb:120,170,195;--nt-shadow-rgb:51,47,42;--nt-scrim:rgba(38,34,29,.3);--nt-panel-bg:rgba(255,253,246,.84);--nt-reminder-bg:rgba(255,253,246,.96);--nt-input-bg:rgba(255,253,246,.9);--nt-focus:#2563eb}',
-      '[data-nt="dark"]{color-scheme:dark;--nt-ink:#F1EADF;--nt-ink-2:#DCD3C5;--nt-ink-3:#BDB4A7;--nt-ink-4:#A69C8D;--nt-ink-4-rgb:166,156,141;--nt-ink-5:#AAA091;--nt-ink-6:#AAA091;--nt-ink-7:#C9C0B1;--nt-ink-8:#9A9384;--nt-paper:#242321;--nt-paper-rgb:36,35,33;--nt-paper-2:#2C2A26;--nt-paper-2-rgb:44,42,38;--nt-paper-3:#2F2C27;--nt-card:#393630;--nt-card-rgb:57,54,48;--nt-hover:#393630;--nt-track:#9D9080;--nt-line:#9D9080;--nt-line-rgb:157,144,128;--nt-gold:#D6AD70;--nt-gold-rgb:214,173,112;--nt-gold-2:#E2C089;--nt-green:#7FA36B;--nt-green-rgb:127,163,107;--nt-green-2:#9CBF86;--nt-green-ink:#AFCB97;--nt-green-ink-2:#9DBD86;--nt-red:#E0776F;--nt-red-rgb:224,119,111;--nt-red-ink:#F0A29A;--nt-blue:#7FB3C6;--nt-blue-rgb:127,179,198;--nt-blue-ink:#93C7D8;--nt-orange:#DB8268;--nt-orange-rgb:219,130,104;--nt-orange-ink:#DDA57C;--nt-brown:#C9B878;--nt-rule-rgb:150,160,170;--nt-shadow-rgb:0,0,0;--nt-scrim:rgba(8,8,7,.62);--nt-panel-bg:rgba(36,35,33,.92);--nt-reminder-bg:rgba(44,42,38,.97);--nt-input-bg:rgba(48,46,42,.9);--nt-focus:#7FB3C6}',
+      '.nt-wrap,.nt-layer,.nt-mask,.nt-toast,.nt-reminder,.nt-dot-restore{color-scheme:light;--nt-ink:#332F2A;--nt-ink-2:#4A443B;--nt-ink-3:#6D6558;--nt-ink-4:#716557;--nt-ink-4-rgb:138,130,117;--nt-ink-5:#716557;--nt-ink-6:#716557;--nt-ink-7:#5D564B;--nt-ink-8:#716557;--nt-paper:#FFFDF6;--nt-paper-rgb:255,253,246;--nt-paper-2:#FBF5E8;--nt-paper-2-rgb:251,245,232;--nt-paper-3:#FBF3E0;--nt-card:#FFFDF6;--nt-card-rgb:255,253,246;--nt-hover:#FFF6DF;--nt-track:#94846E;--nt-line:#332F2A;--nt-line-rgb:51,47,42;--nt-gold:#EABF5C;--nt-gold-rgb:234,191,92;--nt-gold-2:#F2D180;--nt-green:#7FA36B;--nt-green-rgb:127,163,107;--nt-green-2:#96B884;--nt-green-ink:#4F6B3E;--nt-green-ink-2:#6E8F5B;--nt-red:#D2605A;--nt-red-rgb:210,96,90;--nt-red-ink:#9C3F3A;--nt-blue:#4C7B8C;--nt-blue-rgb:76,123,140;--nt-blue-ink:#3E6473;--nt-orange:#C4674F;--nt-orange-rgb:196,103,79;--nt-orange-ink:#8A5A2B;--nt-brown:#7A6A3C;--nt-rule-rgb:120,170,195;--nt-shadow-rgb:51,47,42;--nt-scrim:rgba(38,34,29,.3);--nt-panel-bg:rgba(255,253,246,.84);--nt-reminder-bg:rgba(255,253,246,.96);--nt-input-bg:rgba(255,253,246,.9);--nt-focus:#2563eb}',
+      '[data-nt="dark"]{color-scheme:dark;--nt-ink:#F1EADF;--nt-ink-2:#DCD3C5;--nt-ink-3:#BDB4A7;--nt-ink-4:#A69C8D;--nt-ink-4-rgb:166,156,141;--nt-ink-5:#AAA091;--nt-ink-6:#AAA091;--nt-ink-7:#C9C0B1;--nt-ink-8:#A0998B;--nt-paper:#242321;--nt-paper-rgb:36,35,33;--nt-paper-2:#2C2A26;--nt-paper-2-rgb:44,42,38;--nt-paper-3:#2F2C27;--nt-card:#393630;--nt-card-rgb:57,54,48;--nt-hover:#393630;--nt-track:#9D9080;--nt-line:#9D9080;--nt-line-rgb:157,144,128;--nt-gold:#D6AD70;--nt-gold-rgb:214,173,112;--nt-gold-2:#E2C089;--nt-green:#7FA36B;--nt-green-rgb:127,163,107;--nt-green-2:#9CBF86;--nt-green-ink:#AFCB97;--nt-green-ink-2:#9DBD86;--nt-red:#E0776F;--nt-red-rgb:224,119,111;--nt-red-ink:#F0A29A;--nt-blue:#7FB3C6;--nt-blue-rgb:127,179,198;--nt-blue-ink:#93C7D8;--nt-orange:#DB8268;--nt-orange-rgb:219,130,104;--nt-orange-ink:#DDA57C;--nt-brown:#C9B878;--nt-rule-rgb:150,160,170;--nt-shadow-rgb:0,0,0;--nt-scrim:rgba(8,8,7,.62);--nt-panel-bg:rgba(36,35,33,.92);--nt-reminder-bg:rgba(44,42,38,.97);--nt-input-bg:rgba(48,46,42,.9);--nt-focus:#7FB3C6}',
       /* 深色里硬投影几乎看不见，换成柔和环境阴影保住层次 */
       '[data-nt="dark"] .nt-chip,[data-nt="dark"] .nt-btn,[data-nt="dark"] .nt-modal,[data-nt="dark"] .nt-panel,[data-nt="dark"] .nt-reminder,[data-nt="dark"] .nt-toast{box-shadow:0 8px 22px -10px rgba(0,0,0,.8)}',
       /* 焦点环走令牌：浅色蓝、深色浅青，两者对各自底色都过 3:1 */
@@ -1175,7 +1251,7 @@ window.__ModuleLoader__.load({
       '.nt-note{margin:2px 0 8px;font-size:10.5px;line-height:1.55;color:var(--nt-ink-5)}',
 
       /* 提醒条：浮在胶囊上方，自带关闭按钮；三层 z-index 低于宿主自己的 dialog */
-      '.nt-reminder{position:fixed;right:16px;bottom:calc(var(--nt-anchor) + env(safe-area-inset-bottom,0px));z-index:32;display:flex;align-items:center;gap:8px;max-width:320px;padding:7px 9px 8px 11px;font-family:"Kaiti SC","Songti SC",system-ui,sans-serif;font-size:12.5px;line-height:1.45;color:var(--nt-ink);background-color:var(--nt-reminder-bg);background-image:repeating-linear-gradient(to bottom,transparent 0 14px,rgba(var(--nt-rule-rgb),.16) 14px 15px);border:1.6px solid var(--nt-line);border-radius:12px 15px 11px 16px/14px 11px 16px 12px;box-shadow:3px 4px 0 rgba(var(--nt-shadow-rgb),.14),0 14px 30px -14px rgba(var(--nt-shadow-rgb),.4);animation:nt-rem .18s ease-out}',
+      '.nt-reminder{position:fixed;right:16px;bottom:max(var(--nt-overlay-bottom,12px),env(safe-area-inset-bottom,0px));z-index:32;display:flex;align-items:center;gap:8px;max-width:320px;padding:7px 9px 8px 11px;font-family:"Kaiti SC","Songti SC",system-ui,sans-serif;font-size:12.5px;line-height:1.45;color:var(--nt-ink);background-color:var(--nt-reminder-bg);background-image:repeating-linear-gradient(to bottom,transparent 0 14px,rgba(var(--nt-rule-rgb),.16) 14px 15px);border:1.6px solid var(--nt-line);border-radius:12px 15px 11px 16px/14px 11px 16px 12px;box-shadow:3px 4px 0 rgba(var(--nt-shadow-rgb),.14),0 14px 30px -14px rgba(var(--nt-shadow-rgb),.4);animation:nt-rem .18s ease-out}',
       '@keyframes nt-rem{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}',
       '.nt-reminder-dot{flex:0 0 auto;width:7px;height:7px;border-radius:50%;background:var(--nt-red)}',
       '.nt-reminder-text{flex:1 1 auto;min-width:0}',
@@ -1215,7 +1291,7 @@ window.__ModuleLoader__.load({
       '.nt-sect:first-child{margin-top:2px;padding-top:0;border-top:0}',
       '.nt-sect-head{display:flex;align-items:baseline;gap:7px;flex-wrap:wrap}',
       '.nt-sect-title{font-size:13px;letter-spacing:1.4px;color:var(--nt-ink)}',
-      '.nt-sect-flag{font-size:9px;letter-spacing:.4px;padding:1px 5px;border-radius:2px;white-space:nowrap;color:var(--nt-brown);background:rgba(var(--nt-gold-rgb),.28);border:1px solid rgba(var(--nt-gold-rgb),.55)}',
+      '.nt-sect-flag{font-size:9px;letter-spacing:.4px;padding:1px 5px;border-radius:2px;white-space:nowrap;color:var(--nt-brown);background:rgba(var(--nt-gold-rgb),.22);border:1px solid rgba(var(--nt-gold-rgb),.55)}',
       '.nt-sect-note{margin:3px 0 8px;font-size:10.5px;line-height:1.55;color:var(--nt-ink-5)}',
 
       /* ---- 当月月历 ---- */
@@ -1250,7 +1326,7 @@ window.__ModuleLoader__.load({
       '.nt-pv{margin-top:11px;padding:8px 9px 7px;border:1px dashed rgba(var(--nt-blue-rgb),.45);border-radius:3px;background:rgba(var(--nt-blue-rgb),.055)}',
       '.nt-pv-head{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:5px}',
       '.nt-pv-title{font-size:11.5px;letter-spacing:1.2px;color:var(--nt-blue-ink)}',
-      '.nt-pv-badge{font-size:9px;letter-spacing:.3px;color:var(--nt-brown);background:rgba(var(--nt-gold-rgb),.32);border-radius:2px;padding:1px 4px;white-space:nowrap}',
+      '.nt-pv-badge{font-size:9px;letter-spacing:.3px;color:var(--nt-brown);background:rgba(var(--nt-gold-rgb),.22);border-radius:2px;padding:1px 4px;white-space:nowrap}',
       '.nt-pv-grid{display:grid;grid-template-columns:1fr 1fr;gap:4px 10px}',
       '.nt-pv-item{display:flex;justify-content:space-between;align-items:baseline;gap:6px;min-width:0;font-size:11px;color:var(--nt-ink-7)}',
       '.nt-pv-k{color:var(--nt-ink-5);white-space:nowrap}',
@@ -1273,10 +1349,9 @@ window.__ModuleLoader__.load({
          pointer-events:none 保证它永远不挡住输入框与主按钮。 */
       /* bottom 由两段变量相加：基础锚点 + 避让位移，两者都叠加 safe-area，
          保证在带手势条的设备上不贴住系统区域。 */
-      '.nt-toast{position:fixed;left:50%;bottom:calc(var(--nt-anchor) + var(--nt-toast-extra,0px) + env(safe-area-inset-bottom,0px));transform:translateX(-50%);z-index:2147483001;display:flex;align-items:center;gap:7px;max-width:min(92vw,420px);padding:8px 13px 9px;border-radius:9px;background:var(--nt-paper);color:var(--nt-ink);border:1.5px solid var(--nt-line);box-shadow:4px 4px 0 rgba(var(--nt-shadow-rgb),.16),0 16px 32px -18px rgba(var(--nt-shadow-rgb),.5);font-family:"Kaiti SC","Songti SC",system-ui,sans-serif;font-size:12.5px;line-height:1.45;pointer-events:none;animation:nt-toast-in .16s ease-out}',
+      '.nt-toast{position:fixed;left:50%;bottom:calc(max(var(--nt-overlay-bottom,12px),env(safe-area-inset-bottom,0px)) + var(--nt-toast-extra,0px));transform:translateX(-50%);z-index:2147483001;display:flex;align-items:center;gap:7px;max-width:min(92vw,420px);padding:8px 13px 9px;border-radius:9px;background:var(--nt-paper);color:var(--nt-ink);border:1.5px solid var(--nt-line);box-shadow:4px 4px 0 rgba(var(--nt-shadow-rgb),.16),0 16px 32px -18px rgba(var(--nt-shadow-rgb),.5);font-family:"Kaiti SC","Songti SC",system-ui,sans-serif;font-size:12.5px;line-height:1.45;pointer-events:none;animation:nt-toast-in .16s ease-out}',
       '.nt-toast-text{min-width:0;overflow-wrap:break-word}',
       '.nt-toast-dot{width:6px;height:6px;border-radius:50%;flex:0 0 auto;background:var(--nt-green)}',
-      '.nt-toast{transition:bottom .18s ease}',
       '.nt-toast.err{border-color:var(--nt-red)}',
       '.nt-toast.err .nt-toast-dot{background:var(--nt-red)}',
       '@keyframes nt-toast-in{from{opacity:0}to{opacity:1}}',
@@ -1433,8 +1508,8 @@ window.__ModuleLoader__.load({
               h('span', { className: 'nt-chip-fill', style: { width: pct + '%' } })), pct + '%'])
         } else if (id === 'month') {
           add(id, T('chipMonth', { v: currency(result.monthEarn) }))
-        } else if (id === 'remain' && result.netSec && result.status !== 'rest' && result.status !== 'off') {
-          add(id, T('remainBadge', { t: durTxt(result.remain, T) }), 'nt-chip-badge red')
+        } else if (id === 'remain' && result.untilEnd > 0) {
+          add(id, T('remainBadge', { t: countdownTxt(result.untilEnd, T) }), 'nt-chip-badge red')
         } else if (id === 'rate' && result.status === 'working' && !result.incomeIssue) {
           add(id, T('perSec', { v: money(result.secPay, 4) }))
         }
@@ -1772,13 +1847,13 @@ window.__ModuleLoader__.load({
 
       function testReminder() {
         var current = notificationPermission()
-        if (current !== 'Granted') {
+        if (current !== 'permissionGranted') {
           setTest({ key: 'testUnavailable', permission: current })
           return
         }
         var result = { key: 'testRequested' }
         setTest(result)
-        var sent = systemNotify(T('notifyTitle'), T('testMessage'), true, function () {
+        var sent = systemNotify(T('notifyTitle'), T('testMessage'), 'test', function () {
           setTest(function (previous) { return previous === result ? { key: 'testFailed' } : previous })
         })
         if (!sent) { setTest({ key: 'testFailed' }) }
@@ -1837,13 +1912,13 @@ window.__ModuleLoader__.load({
         h('div', { className: 'nt-notify-state' },
           h('p', { className: 'nt-note' }, T('panelReminder', {
             state: T(notify.preEnd || notify.atEnd ? 'reminderOn' : 'reminderOff')
-          }), ' · ', T('systemReminder', { state: T('permission' + permission) })),
+          }), ' · ', T('systemReminder', { state: T(permission) })),
           h('div', { className: 'nt-actions', style: { justifyContent: 'flex-start', marginTop: '2px' } },
             h('button', { className: 'nt-btn', type: 'button', onClick: testReminder }, T('testReminder')))),
         h('p', { className: 'nt-note', style: { marginBottom: '0' } }, T('notifyNote'), ' ', T('reminderAvailability')),
         h('div', { role: 'status', 'aria-atomic': 'true' }, test ? h('div', { className: 'nt-pv' },
           h('strong', null, T('testMessage')),
-          h('p', { className: 'nt-note' }, T(test.key, { state: T('permission' + test.permission) }))) : null)
+          h('p', { className: 'nt-note' }, T(test.key, { state: test.permission ? T(test.permission) : '' }))) : null)
       )
     }
 
@@ -1851,18 +1926,13 @@ window.__ModuleLoader__.load({
     // 成功与即时变更的统一反馈：2.4 秒自动消失，不阻塞、不抢焦点、同文案不堆叠。
     // portal 到 body，所以胶囊被隐藏时也看得见（「胶囊已隐藏」必须说给用户听）。
     function Toast(props) {
-      var ref = React.useRef(null)
-      // REQ-02：提醒条可见时把 Toast 抬到它上方。位移由父组件算，
-      // 这里只把「量到的自身高度」回报上去，避免两处各猜一个数字。
-      React.useLayoutEffect(function () {
-        var el = ref.current
-        if (el && props.onMeasure) { props.onMeasure(el.offsetHeight || 0) }
-      })
       var node = h('div', {
-        ref: ref,
         className: 'nt-toast' + (props.kind === 'err' ? ' err' : ''),
         'data-nt': props.nt,
-        style: props.extraBottom ? { '--nt-toast-extra': props.extraBottom + 'px' } : undefined,
+        style: {
+          '--nt-overlay-bottom': props.bottom + 'px',
+          '--nt-toast-extra': props.extraBottom + 'px'
+        },
         role: props.kind === 'err' ? 'alert' : 'status',
         'aria-live': props.kind === 'err' ? 'assertive' : 'polite',
         'aria-atomic': 'true'
@@ -1881,9 +1951,17 @@ window.__ModuleLoader__.load({
       var ref = React.useRef(null)
       React.useLayoutEffect(function () {
         var el = ref.current
-        if (el && props.onMeasure) { props.onMeasure(el.offsetHeight || 0) }
-      })
-      var node = h('div', { ref: ref, className: 'nt-reminder', 'data-nt': props.nt, role: 'status', 'aria-live': 'polite' },
+        function remeasure() { props.onMeasure(el.offsetHeight) }
+        remeasure()
+        if (typeof ResizeObserver !== 'function') { return }
+        var observer = new ResizeObserver(remeasure)
+        observer.observe(el)
+        return function () { observer.disconnect() }
+      }, [props.onMeasure, props.text])
+      var node = h('div', {
+        ref: ref, className: 'nt-reminder', 'data-nt': props.nt, role: 'status', 'aria-live': 'polite',
+        style: { '--nt-overlay-bottom': props.bottom + 'px' }
+      },
         h('span', { className: 'nt-reminder-dot' }),
         h('span', { className: 'nt-reminder-text' }, props.text),
         h('button', {
@@ -1901,16 +1979,21 @@ window.__ModuleLoader__.load({
     function notificationPermission() {
       try {
         if (typeof Notification === 'function') {
-          return { granted: 'Granted', default: 'Default', denied: 'Denied' }[Notification.permission] || 'Unavailable'
+          var keys = {
+            granted: 'permissionGranted',
+            default: 'permissionDefault',
+            denied: 'permissionDenied'
+          }
+          return keys[Notification.permission] || 'permissionUnavailable'
         }
       } catch (e) { /* 当前宿主没有可用的通知接口 */ }
-      return 'Unavailable'
+      return 'permissionUnavailable'
     }
 
-    function systemNotify(title, body, test, onError) {
-      if (notificationPermission() !== 'Granted') { return false }
+    function systemNotify(title, body, kind, onError) {
+      if (notificationPermission() !== 'permissionGranted') { return false }
       try {
-        var n = new Notification(title, { body: body, tag: test ? 'dsh-niuma-timer-test' : 'dsh-niuma-timer' })
+        var n = new Notification(title, { body: body, tag: 'dsh-niuma-timer-' + kind })
         if (onError) { n.onerror = onError }
         if (typeof n.close === 'function') {
           setTimeout(function () { try { n.close() } catch (e) { /* 已关闭 */ } }, 8000)
@@ -2280,6 +2363,34 @@ window.__ModuleLoader__.load({
       return out
     }
 
+    function watchAnchor(anchor, remeasure) {
+      remeasure()
+      var observer = anchor && typeof ResizeObserver === 'function' ? new ResizeObserver(remeasure) : null
+      if (observer) {
+        observer.observe(anchor)
+        var parent = layoutContainer(anchor)
+        if (parent) { observer.observe(parent) }
+        var composer = anchor.closest('[data-slot="conversation.composer"]')
+        if (composer) {
+          observer.observe(composer)
+          var editor = composer.querySelector('[contenteditable="true"], textarea')
+          if (editor) { observer.observe(editor) }
+        }
+      }
+      window.addEventListener('resize', remeasure)
+      window.addEventListener('scroll', remeasure, true)
+      return function () {
+        if (observer) { observer.disconnect() }
+        window.removeEventListener('resize', remeasure)
+        window.removeEventListener('scroll', remeasure, true)
+      }
+    }
+
+    function overlayBottom(anchor, viewportHeight) {
+      if (!anchor) { return 12 }
+      return Math.max(12, Math.ceil(viewportHeight - anchor.getBoundingClientRect().top + 8))
+    }
+
     function FloatingPanel(props) {
       var anchor = props.anchor
       var onClose = props.onClose
@@ -2301,16 +2412,7 @@ window.__ModuleLoader__.load({
             return Object.keys(next).every(function (key) { return previous[key] === next[key] }) ? previous : next
           })
         }
-        remeasure()
-        var observer = anchor && typeof ResizeObserver === 'function' ? new ResizeObserver(remeasure) : null
-        if (observer) { observer.observe(anchor) }
-        window.addEventListener('resize', remeasure)
-        window.addEventListener('scroll', remeasure, true)
-        return function () {
-          if (observer) { observer.disconnect() }
-          window.removeEventListener('resize', remeasure)
-          window.removeEventListener('scroll', remeasure, true)
-        }
+        return watchAnchor(anchor, remeasure)
       }, [anchor, props.place])
 
       React.useEffect(function () {
@@ -2373,9 +2475,6 @@ window.__ModuleLoader__.load({
       var notifyState = React.useState(false)
       var showNotify = notifyState[0]
       var setShowNotify = notifyState[1]
-      var firedState = React.useState(readFired)
-      var fired = firedState[0]
-      var setFired = firedState[1]
       var bannerState = React.useState(null)
       var banner = bannerState[0]
       var setBanner = bannerState[1]
@@ -2428,6 +2527,15 @@ window.__ModuleLoader__.load({
       var remHState = React.useState(0)
       var reminderH = remHState[0]
       var setReminderH = remHState[1]
+      var overlayOffset = React.useState(12)
+      var overlayVisible = Boolean(banner || toast)
+      React.useLayoutEffect(function () {
+        if (!overlayVisible) { return }
+        var anchor = chipRef.current
+        return watchAnchor(anchor, function () {
+          overlayOffset[1](overlayBottom(anchor, window.innerHeight))
+        })
+      }, [overlayVisible, cfg.hidden, cfg.place, open])
 
       function showToast(text, kind) {
         if (!text) { return }
@@ -2460,13 +2568,24 @@ window.__ModuleLoader__.load({
       }, [])
 
       React.useEffect(function () {
-        var timer = setInterval(function () {
+        function refresh() {
           setTick(Date.now())
-          // 某些浏览器不会为 prefers-color-scheme 派发 change 事件（WebKit 旧版、
-          // 部分嵌入式内核），所以顺手在心跳里复核一次：值没变时 React 不会重渲染。
+          // Keep the theme current on hosts that miss prefers-color-scheme change events.
           setSysDark(systemPrefersDark())
-        }, open ? 500 : 1000)
-        return function () { clearInterval(timer) }
+        }
+        function onVisibility() {
+          if (document.visibilityState === 'visible') { refresh() }
+        }
+        var timer = setInterval(refresh, open ? 500 : 1000)
+        document.addEventListener('visibilitychange', onVisibility)
+        window.addEventListener('focus', refresh)
+        window.addEventListener('pageshow', refresh)
+        return function () {
+          clearInterval(timer)
+          document.removeEventListener('visibilitychange', onVisibility)
+          window.removeEventListener('focus', refresh)
+          window.removeEventListener('pageshow', refresh)
+        }
       }, [open])
 
       var localeState = React.useState(readLocale)
@@ -2509,7 +2628,7 @@ window.__ModuleLoader__.load({
         : r.status === 'rest' ? T('restLine')
           : r.status === 'idle' ? T('idleLine', { t: cfg.start })
             : r.status === 'off' ? T('offLineHid')
-              : T('workedLine', { a: durTxt(r.worked, T), b: durTxt(r.remain, T) })
+              : T('workedLine', { a: durTxt(r.worked, T), b: durTxt(r.remainingWork, T) })
       var capped = r.status === 'off' || r.status === 'rest'
       var monthRatio = r.incomeIssue ? null : r.monthEarn / r.salary
       var pastEndMins = Math.floor(r.pastEnd / 60)
@@ -2575,45 +2694,24 @@ window.__ModuleLoader__.load({
           T(active ? 'otStop' : 'otStart'))
       ) : null
 
-      // 下班保护：跟着 500ms 的 tick 判断一次。命中就写进「今天已响」账本，
-      // 同一类型同一自然日只响一次；休息日、时间不全、开关关着都不触发。
+      var reminderMounted = React.useRef(false)
       React.useEffect(function () {
-        if (r.status === 'rest' || r.status === 'invalid') { return }
-        if (!validTime(cfg.start) || !validTime(cfg.end)) { return }
-        var endSec = toSec(cfg.end)
-        if (!(endSec > toSec(cfg.start))) { return }
-        var n = cfg.notify
-        if (n.preEnd !== true && n.atEnd !== true) { return }
+        reminderMounted.current = true
+        return function () { reminderMounted.current = false }
+      }, [])
 
-        var nowSec = now.getHours() * 3600 + now.getMinutes() * 60 + now.getSeconds()
-        var today = dayKey(now)
-        var base = fired.day === today ? fired : { day: today, preEnd: false, atEnd: false }
-        var hit = null
-
-        if (n.preEnd === true && base.preEnd !== true) {
-          var lead = oneOf(Number(n.lead), LEADS, 10) * 60
-          if (nowSec >= endSec - lead && nowSec < endSec) {
-            hit = { kind: 'preEnd', text: T('remPreEnd', { t: durTxt(endSec - nowSec, T) }) }
-          }
-        }
-        if (!hit && n.atEnd === true && base.atEnd !== true) {
-          // 到点后 1 小时内补发一次；再晚就不补，免得半夜弹出一条陈年提醒。
-          if (nowSec >= endSec && nowSec - endSec <= 3600) {
-            hit = { kind: 'atEnd', text: T('remAtEnd', { t: cfg.end }) }
-          }
-        }
-        if (!hit) { return }
-
-        var nextFired = {
-          day: today,
-          preEnd: base.preEnd === true || hit.kind === 'preEnd',
-          atEnd: base.atEnd === true || hit.kind === 'atEnd'
-        }
-        writeFired(nextFired)
-        setFired(nextFired)
-        setBanner(hit)
-        systemNotify(T('notifyTitle'), hit.text)
-      }, [tick, fired, cfg, r.status])
+      React.useEffect(function () {
+        var kind = reminderKind(cfg.notify, r)
+        if (!kind) { return }
+        var text = kind === 'preEnd'
+          ? T('remPreEnd', { t: countdownTxt(r.untilEnd, T) })
+          : T('remAtEnd', { t: cfg.end })
+        takeReminder(todayKey, kind).then(function (claimed) {
+          if (!claimed || !reminderMounted.current) { return }
+          setBanner({ kind: kind, text: text })
+          systemNotify(T('notifyTitle'), text, kind)
+        })
+      }, [tick, cfg, T])
 
       // Rebuild the calendar cells only when the panel is visible and the day or overrides change.
       var dots = React.useMemo(function () {
@@ -2794,7 +2892,7 @@ window.__ModuleLoader__.load({
       var chipModel = React.useMemo(function () {
         return chipFields(cfg, r, statusKey, isSample, T)
       }, [cfg, T, statusKey, isSample, r.status, r.netSec, r.incomeIssue,
-        Math.round(r.progress * 100), Math.floor(r.remain / 60),
+        Math.round(r.progress * 100), Math.floor(r.untilEnd / 60),
         money(r.todayEarn), money(r.monthEarn), r.secPay])
       var chip = h(Chip, {
         cfg: cfg, model: chipModel, T: T, anchorRef: chipRef, open: open,
@@ -2837,7 +2935,7 @@ window.__ModuleLoader__.load({
             h('div', { className: 'nt-fill', style: { width: Math.round(Math.min(1, r.progress) * 100) + '%' } })) : null,
           r.netSec ? h('div', { className: 'nt-barnote' },
             h('span', null, T('progress', { p: (r.progress * 100).toFixed(1) })),
-            h('span', null, r.status === 'rest' ? T('stRest') : r.status === 'off' ? T('finished') : T('remain', { t: clockTxt(r.remain) }))
+            h('span', null, r.status === 'rest' ? T('stRest') : r.status === 'off' ? T('finished') : T('remain', { t: clockTxt(Math.ceil(r.untilEnd)) }))
           ) : null,
 
           h(Timeline, { T: T, cfg: cfg, tl: tl, rest: r.status === 'rest', status: r.status }),
@@ -2908,6 +3006,7 @@ window.__ModuleLoader__.load({
           T: T,
           text: banner.text,
           nt: nt,
+          bottom: overlayOffset[0],
           onMeasure: setReminderH,
           onClose: function () { setBanner(null); setReminderH(0) }
         })
@@ -2922,6 +3021,7 @@ window.__ModuleLoader__.load({
           text: toast.text,
           kind: toast.kind,
           nt: nt,
+          bottom: overlayOffset[0],
           extraBottom: toastExtra
         })
         : null
@@ -2956,6 +3056,7 @@ window.__ModuleLoader__.load({
         return h(React.Fragment, null,
           h('button', {
             className: 'nt-dot-restore',
+            ref: chipRef,
             'data-nt': nt,
             type: 'button',
             title: T('showChip'),
@@ -2999,9 +3100,9 @@ window.__ModuleLoader__.load({
         }
         if (typeof ctx.effect === 'function') { ctx.effect(install) } else { install() }
 
-        ctx.slots.inject('conversation.composer.dock', function () {
+        ctx.slots.inject('conversation.input.dock', function () {
           return ctx.slots.register({
-            name: 'conversation.composer.dock',
+            name: 'conversation.input.dock',
             id: 'niuma-timer',
             locale: LOCALE_NS,
             order: 60

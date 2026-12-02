@@ -7,13 +7,18 @@ const source = readFileSync(new URL('../client.js', import.meta.url), 'utf8')
 const marker = '    // ---------- plugin ----------'
 assert(source.includes(marker))
 let stored = null
-const context = {
-  window: { __ModuleLoader__: { load(module) { module.factory(() => ({ createElement() {} })) } } },
-  localStorage: { getItem() { return stored } }
+function loadTimer(globals = {}) {
+  let plugin
+  const context = {
+    window: { __ModuleLoader__: { load(module) { plugin = module.factory(() => ({ createElement() {} })) } } },
+    localStorage: { getItem() { return stored } },
+    ...globals,
+  }
+  vm.runInNewContext(source.replace(marker,
+    '    globalThis.timer = { cloneDefaults, compute, countdownTxt, chipFields, dateKey, money, notificationPermission, overlayBottom, readCfg, reminderCutoff, reminderKind, scheduleSignature, systemNotify, takeReminder, timelineOf, tr, overtimeIsValid, CSS };\n' + marker), context)
+  return { ...context.timer, plugin }
 }
-vm.runInNewContext(source.replace(marker,
-  '    globalThis.timer = { cloneDefaults, compute, dayKey, money, readCfg, scheduleSignature, timelineOf, overtimeIsValid, CSS };\n' + marker), context)
-const { cloneDefaults, compute, dayKey, money, readCfg, scheduleSignature, timelineOf, overtimeIsValid, CSS } = context.timer
+const { cloneDefaults, compute, countdownTxt, chipFields, dateKey, money, overlayBottom, readCfg, reminderCutoff, reminderKind, scheduleSignature, timelineOf, tr, overtimeIsValid, CSS } = loadTimer()
 const monday = (hour, minute = 0) => new Date(2026, 10, 30, hour, minute)
 
 test('lunch boundaries reject a blank duration and lunch starting at closing', () => {
@@ -24,6 +29,35 @@ test('lunch boundaries reject a blank duration and lunch starting at closing', (
   }
   assert.equal(timelineOf({...cfg,breakMin:0,breakStart:''}, monday(14)).planned, 9 * 3600)
   assert.equal(timelineOf(cfg, monday(14)).planned, 8 * 3600)
+})
+
+test('breaks extending beyond the workday report an error without clipping', () => {
+  const cfg = cloneDefaults()
+  const now = monday(17, 55)
+  for (const [breakStart, breakMin] of [['17:30', 120], ['17:30', 300], ['16:00', 180], ['17:00', 61]]) {
+    const draft = { ...cfg, breakStart, breakMin }
+    assert.equal(timelineOf(draft, now).scheduleIssue, 'breakEnd')
+    assert.equal(compute(draft, now).todayEarn, null)
+  }
+  const exact = timelineOf({ ...cfg, breakStart: '17:30', breakMin: 30 }, now)
+  assert.equal(exact.scheduleIssue, '')
+  assert.equal(exact.beSec, exact.endSec)
+  assert.equal(exact.planned, 8.5 * 3600)
+  assert.equal(timelineOf({ ...cfg, breakStart: cfg.start, breakMin: 540 }, now).scheduleIssue, 'net')
+})
+
+test('reminders and toasts follow the capsule above both compact and tall composers', () => {
+  for (const [height, top] of [[780, 648], [780, 498], [600, 408], [800, 766]]) {
+    const anchor = { getBoundingClientRect() { return { top } } }
+    assert.equal(height - overlayBottom(anchor, height), top - 8)
+  }
+  assert.equal(overlayBottom(null, 800), 12)
+})
+
+test('reminder cleanup uses a thirty-day cutoff across month and year boundaries', () => {
+  assert.equal(reminderCutoff('2026-12-02'), '2026-11-02')
+  assert.equal(reminderCutoff('2027-01-10'), '2026-12-11')
+  assert.equal(reminderCutoff('2028-03-01'), '2028-01-31')
 })
 
 test('lunch freezes earnings and a completed day caps at daily pay', () => {
@@ -53,19 +87,152 @@ test('corrupt saved fields are explicit, with valid legacy settings retained', (
 test('overtime expires on rollover, schedule shortening or clock rollback', () => {
   const cfg = cloneDefaults()
   const confirmed = monday(18,10)
-  const entry = { active:true, date:dayKey(confirmed), scheduleSignature:scheduleSignature(cfg,confirmed), confirmedAt:confirmed.toISOString() }
+  const entry = { active:true, date:dateKey(confirmed), scheduleSignature:scheduleSignature(cfg,confirmed), confirmedAt:confirmed.toISOString() }
   assert(overtimeIsValid(entry,cfg,confirmed,compute(cfg,confirmed)))
   for (const [schedule, at] of [[cfg,monday(18)], [cfg,new Date(2026,11,1,18)], [{...cfg,end:'17:00'},confirmed]]) {
     assert.equal(overtimeIsValid(entry,schedule,at,compute(schedule,at)), false)
   }
 })
 
+test('host registers the capsule in the native conversation input dock', () => {
+  const { plugin } = loadTimer()
+  const registrations = []
+  plugin.apply({
+    slots: {
+      inject(name, callback) {
+        assert.equal(name, 'conversation.input.dock')
+        callback()
+      },
+      register(metadata, component) { registrations.push([metadata, component]) },
+    },
+  })
+  assert.equal(registrations.length, 1)
+  assert.equal(registrations[0][0].name, 'conversation.input.dock')
+  assert.equal(registrations[0][0].id, 'niuma-timer')
+  assert.equal(typeof registrations[0][1], 'function')
+})
+
+const wednesday = (hour, minute = 0, second = 0, ms = 0) => new Date(2026, 11, 2, hour, minute, second, ms)
+
+test('wall-clock countdown advances through lunch while remaining work pauses', () => {
+  const cfg = cloneDefaults()
+  for (const [hour, minute, wall, work] of [
+    [8, 30, 570, 480], [10, 0, 480, 420], [12, 0, 360, 300],
+    [12, 30, 330, 300], [13, 0, 300, 300], [14, 0, 240, 240],
+  ]) {
+    const result = compute(cfg, wednesday(hour, minute))
+    assert.equal(result.untilEnd, wall * 60)
+    assert.equal(result.remainingWork, work * 60)
+  }
+  const noBreak = { ...cfg, breakMin: 0 }
+  const nearEnd = compute(noBreak, wednesday(17, 59, 59, 750))
+  assert.equal(nearEnd.untilEnd, 0.25)
+  assert.equal(nearEnd.remainingWork, nearEnd.untilEnd)
+  for (const now of [wednesday(18), wednesday(18, 1)]) {
+    assert.equal(compute(noBreak, now).status, 'off')
+    assert.equal(compute(noBreak, now).untilEnd, 0)
+  }
+})
+
+test('workday overrides and valid schedule determine countdown and reminder availability', () => {
+  const cfg = cloneDefaults()
+  const now = wednesday(17, 55)
+  const notify = { preEnd: true, atEnd: true, lead: 10 }
+  for (const patch of [{ end: '' }, { breakStart: '18:00' }, { overrides: { [dateKey(now)]: 'rest' } }]) {
+    const result = compute({ ...cfg, ...patch }, now)
+    assert.equal(result.untilEnd, null)
+    assert.equal(reminderKind(notify, result), null)
+  }
+  const noSalary = compute({ ...cfg, salary: '' }, now)
+  assert.equal(noSalary.untilEnd, 300)
+  assert.equal(noSalary.todayEarn, null)
+  assert.equal(reminderKind(notify, noSalary), 'preEnd')
+
+  const saturday = new Date(2026, 11, 5, 17, 55)
+  assert.equal(compute(cfg, saturday).untilEnd, null)
+  const swapped = compute({ ...cfg, overrides: { [dateKey(saturday)]: 'work' } }, saturday)
+  assert.equal(reminderKind(notify, swapped), 'preEnd')
+})
+
+test('reminder windows use exact local time and independently enabled types', () => {
+  const cfg = cloneDefaults()
+  const notify = { preEnd: true, atEnd: true, lead: 10 }
+  for (const [time, hit] of [
+    [[17, 49, 59, 999], null], [[17, 50], 'preEnd'], [[17, 59, 59, 999], 'preEnd'],
+    [[18], 'atEnd'], [[19], 'atEnd'], [[19, 0, 0, 1], null], [[19, 0, 1], null],
+  ]) {
+    assert.equal(reminderKind(notify, compute(cfg, wednesday(...time))), hit)
+  }
+  const before = compute(cfg, wednesday(17, 55))
+  const after = compute(cfg, wednesday(18, 2))
+  assert.equal(reminderKind({ ...notify, preEnd: false }, before), null)
+  assert.equal(reminderKind({ ...notify, atEnd: false }, after), null)
+  assert.equal(reminderKind(notify, compute({ ...cfg, end: '17:00' }, wednesday(17, 55))), 'atEnd')
+  const tomorrow = new Date(2026, 11, 3, 0, 5)
+  assert.equal(reminderKind(notify, compute(cfg, tomorrow)), null)
+})
+
+test('playful capsule shows the wall countdown in both languages and with pay hidden', () => {
+  const cfg = { ...cloneDefaults(), mode: 'fun', hideMoney: true }
+  const atLunch = compute(cfg, wednesday(12, 30))
+  for (const [locale, text, short] of [
+    ['zh', '距离解放还有 5 小时 30 分', '不到 1 分钟'],
+    ['en', '5 h 30 m until freedom', 'less than 1 minute'],
+  ]) {
+    const T = (key, vars) => tr(locale, key, vars)
+    const model = chipFields(cfg, atLunch, 'stBreak', false, T)
+    assert.equal(model.items.find(item => item.id === 'remain').label, text)
+    assert.equal(model.items.some(item => item.id === 'amount'), false)
+    assert.equal(countdownTxt(0.1, T), short)
+    assert.equal(chipFields(cfg, compute(cfg, wednesday(18)), 'stOff', false, T)
+      .items.some(item => item.id === 'remain'), false)
+  }
+})
+
+test('unavailable shared storage uses legacy flags and limits repeat alerts in this window', async () => {
+  const warnings = []
+  const legacy = { day: '2026-12-02', preEnd: true, atEnd: false }
+  const { takeReminder } = loadTimer({
+    localStorage: { getItem() { return JSON.stringify(legacy) } },
+    indexedDB: { open() { throw new Error('not available') } },
+    console: { warn(...args) { warnings.push(args) } },
+  })
+  assert.equal(await takeReminder(legacy.day, 'preEnd'), false)
+  assert.deepEqual(await Promise.all([takeReminder(legacy.day, 'atEnd'), takeReminder(legacy.day, 'atEnd')]), [true, false])
+  assert.equal(await takeReminder('2026-12-03', 'preEnd'), true)
+  assert.equal(await takeReminder(legacy.day, 'atEnd'), false)
+  assert.equal(warnings.length, 1)
+})
+
+test('system sends only with permission and uses separate tags for formal and test alerts', () => {
+  const sends = []
+  class Notification {
+    static permission = 'default'
+    constructor(title, options) { sends.push({ title, ...options }) }
+  }
+  const { notificationPermission, systemNotify } = loadTimer({ Notification })
+  for (const [permission, translation] of [['default', 'permissionDefault'], ['denied', 'permissionDenied']]) {
+    Notification.permission = permission
+    assert.equal(notificationPermission(), translation)
+    assert.equal(systemNotify('title', 'body', 'preEnd'), false)
+  }
+  Notification.permission = 'granted'
+  assert.equal(notificationPermission(), 'permissionGranted')
+  assert.equal(loadTimer().notificationPermission(), 'permissionUnavailable')
+  for (const kind of ['preEnd', 'atEnd', 'test']) {
+    assert.equal(systemNotify('title', 'body', kind), true)
+  }
+  assert.deepEqual(sends.map(send => send.tag), ['dsh-niuma-timer-preEnd', 'dsh-niuma-timer-atEnd', 'dsh-niuma-timer-test'])
+  assert.equal(loadTimer().systemNotify('title', 'body', 'test'), false)
+})
+
 test('large estimates use grouped digits rather than scientific notation', () => {
   assert.equal(money(1e21), '1,000,000,000,000,000,000,000.00')
 })
 
-function luminance(hex) {
-  const parts = hex.match(/../g).map(byte => parseInt(byte, 16) / 255)
+function luminance(color) {
+  const rgb = typeof color === 'string' ? color.replace(/^#/, '').match(/../g).map(byte => parseInt(byte, 16)) : color
+  const parts = rgb.map(channel => channel / 255)
   return parts.map(n => n <= 0.04045 ? n / 12.92 : ((n + 0.055) / 1.055) ** 2.4)
     .reduce((total, channel, index) => total + channel * [0.2126,0.7152,0.0722][index], 0)
 }
@@ -82,5 +249,29 @@ test('text and boundary tokens meet audited contrast thresholds', () => {
         assert(ratio >= (fg === 'track' || fg === 'line' ? 3 : 4.5), `${fg} on ${bg}: ${ratio.toFixed(2)}`)
       }
     }
+  }
+})
+
+test('badges and secondary text meet contrast on composited backgrounds', () => {
+  const themes = CSS.split('\n').filter(line => line.includes('--nt-paper:'))
+  const mix = (fg, bg, alpha) => fg.map((channel, i) => channel * alpha + bg[i] * (1 - alpha))
+  const ratio = (fg, bg) => {
+    const [lighter, darker] = [luminance(fg), luminance(bg)].sort((a,b) => b - a)
+    return (lighter + 0.05) / (darker + 0.05)
+  }
+  const opacity = (selector, color) => {
+    const declaration = CSS.split('\n').find(line => line.startsWith(selector + '{'))
+    return Number(declaration.match(new RegExp('background:rgba\\(var\\(--nt-' + color + '-rgb\\),([.0-9]+)'))[1])
+  }
+  for (const theme of themes) {
+    const color = name => theme.match(new RegExp('--nt-' + name + ':(#[0-9A-F]+)'))[1]
+    const rgb = name => theme.match(new RegExp('--nt-' + name + '-rgb:([\\d,]+)'))[1].split(',').map(Number)
+    const panel = theme.match(/--nt-panel-bg:rgba\((\d+),(\d+),(\d+),([.0-9]+)\)/).slice(1).map(Number)
+    const backdrop = rgb('paper')
+    const base = mix(panel.slice(0,3), backdrop, panel[3])
+    for (const badge of ['.nt-pv-badge', '.nt-sect-flag']) {
+      assert(ratio(color('brown'), mix(rgb('gold'), base, opacity(badge, 'gold'))) >= 4.5, badge)
+    }
+    assert(ratio(color('ink-8'), mix(rgb('card'), base, 0.55)) >= 4.5)
   }
 })
