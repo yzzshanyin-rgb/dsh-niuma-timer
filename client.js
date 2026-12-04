@@ -2,7 +2,7 @@
  * dsh-niuma-timer — Client half (browser)
  *
  * 牛马费用计时器 · 手帐风格：输入月薪与上下班时间，实时显示今天已挣多少、
- * 本周/本月累计多少，贴在输入框下方（`conversation.input.dock`）。
+ * 本月累计预估显示在输入框上方（`conversation.input.dock`）。
  *
  * Contract: `{ inject: ['slots'], apply(ctx) }`. The factory is side-effect
  * free; styles are installed inside `apply` through `ctx.effect` so unloading
@@ -668,7 +668,7 @@ window.__ModuleLoader__.load({
 
     function openReminderDB() {
       if (!reminderDB) {
-        reminderDB = new Promise(function (resolve, reject) {
+        var opening = new Promise(function (resolve, reject) {
           var request = indexedDB.open('dsh-niuma-timer.reminders', 1)
           var blocked = false
           request.onupgradeneeded = function () {
@@ -682,9 +682,17 @@ window.__ModuleLoader__.load({
           request.onsuccess = function () {
             var db = request.result
             if (blocked) { db.close(); return }
-            db.onversionchange = function () { db.close(); reminderDB = null }
+            db.onversionchange = function () {
+              db.close()
+              if (reminderDB === opening) { reminderDB = null }
+            }
             resolve(db)
           }
+        })
+        reminderDB = opening
+        opening.catch(function () {
+          // A blocked or transiently unavailable database may open on the next claim.
+          if (reminderDB === opening) { reminderDB = null }
         })
       }
       return reminderDB
@@ -1096,15 +1104,12 @@ window.__ModuleLoader__.load({
          浅色是默认值，深色由 [data-nt="dark"] 覆盖。组件规则里只引用变量，
          不再散落硬编码颜色 —— 换主题只是换一套令牌。深色色值取自 V1.5 需求表 8，
          正文对卡片底色均 >= 4.5:1（WCAG 2.1 AA），控件边界 >= 3:1。 */
-      '.nt-wrap,.nt-layer,.nt-mask,.nt-toast,.nt-reminder,.nt-dot-restore{color-scheme:light;--nt-ink:#332F2A;--nt-ink-2:#4A443B;--nt-ink-3:#6D6558;--nt-ink-4:#716557;--nt-ink-4-rgb:138,130,117;--nt-ink-5:#716557;--nt-ink-6:#716557;--nt-ink-7:#5D564B;--nt-ink-8:#716557;--nt-paper:#FFFDF6;--nt-paper-rgb:255,253,246;--nt-paper-2:#FBF5E8;--nt-paper-2-rgb:251,245,232;--nt-paper-3:#FBF3E0;--nt-card:#FFFDF6;--nt-card-rgb:255,253,246;--nt-hover:#FFF6DF;--nt-track:#94846E;--nt-line:#332F2A;--nt-line-rgb:51,47,42;--nt-gold:#EABF5C;--nt-gold-rgb:234,191,92;--nt-gold-2:#F2D180;--nt-green:#7FA36B;--nt-green-rgb:127,163,107;--nt-green-2:#96B884;--nt-green-ink:#4F6B3E;--nt-green-ink-2:#6E8F5B;--nt-red:#D2605A;--nt-red-rgb:210,96,90;--nt-red-ink:#9C3F3A;--nt-blue:#4C7B8C;--nt-blue-rgb:76,123,140;--nt-blue-ink:#3E6473;--nt-orange:#C4674F;--nt-orange-rgb:196,103,79;--nt-orange-ink:#8A5A2B;--nt-brown:#7A6A3C;--nt-rule-rgb:120,170,195;--nt-shadow-rgb:51,47,42;--nt-scrim:rgba(38,34,29,.3);--nt-panel-bg:rgba(255,253,246,.84);--nt-reminder-bg:rgba(255,253,246,.96);--nt-input-bg:rgba(255,253,246,.9);--nt-focus:#2563eb}',
-      '[data-nt="dark"]{color-scheme:dark;--nt-ink:#F1EADF;--nt-ink-2:#DCD3C5;--nt-ink-3:#BDB4A7;--nt-ink-4:#A69C8D;--nt-ink-4-rgb:166,156,141;--nt-ink-5:#AAA091;--nt-ink-6:#AAA091;--nt-ink-7:#C9C0B1;--nt-ink-8:#A0998B;--nt-paper:#242321;--nt-paper-rgb:36,35,33;--nt-paper-2:#2C2A26;--nt-paper-2-rgb:44,42,38;--nt-paper-3:#2F2C27;--nt-card:#393630;--nt-card-rgb:57,54,48;--nt-hover:#393630;--nt-track:#9D9080;--nt-line:#9D9080;--nt-line-rgb:157,144,128;--nt-gold:#D6AD70;--nt-gold-rgb:214,173,112;--nt-gold-2:#E2C089;--nt-green:#7FA36B;--nt-green-rgb:127,163,107;--nt-green-2:#9CBF86;--nt-green-ink:#AFCB97;--nt-green-ink-2:#9DBD86;--nt-red:#E0776F;--nt-red-rgb:224,119,111;--nt-red-ink:#F0A29A;--nt-blue:#7FB3C6;--nt-blue-rgb:127,179,198;--nt-blue-ink:#93C7D8;--nt-orange:#DB8268;--nt-orange-rgb:219,130,104;--nt-orange-ink:#DDA57C;--nt-brown:#C9B878;--nt-rule-rgb:150,160,170;--nt-shadow-rgb:0,0,0;--nt-scrim:rgba(8,8,7,.62);--nt-panel-bg:rgba(36,35,33,.92);--nt-reminder-bg:rgba(44,42,38,.97);--nt-input-bg:rgba(48,46,42,.9);--nt-focus:#7FB3C6}',
+      '.nt-wrap,.nt-layer,.nt-mask,.nt-toast,.nt-reminder,.nt-dot-restore{color-scheme:light;--nt-ink:#332F2A;--nt-ink-2:#4A443B;--nt-ink-3:#6D6558;--nt-ink-4:#716557;--nt-ink-4-rgb:138,130,117;--nt-ink-5:#716557;--nt-ink-6:#716557;--nt-ink-7:#5D564B;--nt-ink-8:#716557;--nt-paper:#FFFDF6;--nt-paper-rgb:255,253,246;--nt-paper-2:#FBF5E8;--nt-paper-2-rgb:251,245,232;--nt-paper-3:#FBF3E0;--nt-card-rgb:255,253,246;--nt-hover:#FFF6DF;--nt-track:#94846E;--nt-line:#332F2A;--nt-line-rgb:51,47,42;--nt-gold:#EABF5C;--nt-gold-rgb:234,191,92;--nt-gold-2:#F2D180;--nt-green:#7FA36B;--nt-green-rgb:127,163,107;--nt-green-2:#96B884;--nt-green-ink:#4F6B3E;--nt-green-ink-2:#6E8F5B;--nt-red:#D2605A;--nt-red-rgb:210,96,90;--nt-red-ink:#9C3F3A;--nt-blue:#4C7B8C;--nt-blue-rgb:76,123,140;--nt-blue-ink:#3E6473;--nt-orange:#C4674F;--nt-orange-rgb:196,103,79;--nt-orange-ink:#8A5A2B;--nt-brown:#7A6A3C;--nt-rule-rgb:120,170,195;--nt-shadow-rgb:51,47,42;--nt-scrim:rgba(38,34,29,.3);--nt-panel-bg:rgba(255,253,246,.84);--nt-reminder-bg:rgba(255,253,246,.96);--nt-input-bg:rgba(255,253,246,.9);--nt-focus:#2563eb}',
+      '[data-nt="dark"]{color-scheme:dark;--nt-ink:#F1EADF;--nt-ink-2:#DCD3C5;--nt-ink-3:#BDB4A7;--nt-ink-4:#A69C8D;--nt-ink-4-rgb:166,156,141;--nt-ink-5:#AAA091;--nt-ink-6:#AAA091;--nt-ink-7:#C9C0B1;--nt-ink-8:#A0998B;--nt-paper:#242321;--nt-paper-rgb:36,35,33;--nt-paper-2:#2C2A26;--nt-paper-2-rgb:44,42,38;--nt-paper-3:#2F2C27;--nt-card-rgb:57,54,48;--nt-hover:#393630;--nt-track:#9D9080;--nt-line:#9D9080;--nt-line-rgb:157,144,128;--nt-gold:#D6AD70;--nt-gold-rgb:214,173,112;--nt-gold-2:#E2C089;--nt-green:#7FA36B;--nt-green-rgb:127,163,107;--nt-green-2:#9CBF86;--nt-green-ink:#AFCB97;--nt-green-ink-2:#9DBD86;--nt-red:#E0776F;--nt-red-rgb:224,119,111;--nt-red-ink:#F0A29A;--nt-blue:#7FB3C6;--nt-blue-rgb:127,179,198;--nt-blue-ink:#93C7D8;--nt-orange:#DB8268;--nt-orange-rgb:219,130,104;--nt-orange-ink:#DDA57C;--nt-brown:#C9B878;--nt-rule-rgb:150,160,170;--nt-shadow-rgb:0,0,0;--nt-scrim:rgba(8,8,7,.62);--nt-panel-bg:rgba(36,35,33,.92);--nt-reminder-bg:rgba(44,42,38,.97);--nt-input-bg:rgba(48,46,42,.9);--nt-focus:#7FB3C6}',
       /* 深色里硬投影几乎看不见，换成柔和环境阴影保住层次 */
       '[data-nt="dark"] .nt-chip,[data-nt="dark"] .nt-btn,[data-nt="dark"] .nt-modal,[data-nt="dark"] .nt-panel,[data-nt="dark"] .nt-reminder,[data-nt="dark"] .nt-toast{box-shadow:0 8px 22px -10px rgba(0,0,0,.8)}',
       /* 焦点环走令牌：浅色蓝、深色浅青，两者对各自底色都过 3:1 */
-      /* 宿主 dock（[data-composer-dock]）是 display:flex + gap:12px 的一行，原生 activity/usage
-         按钮也是它的直接子节点。这里只让 slot 锚点（display:contents，不参与布局）透出胶囊，
-         胶囊作为 dock 的同级 flex 项：各自按内容占宽、不许互相挤压（flex:0 1 auto + min-width:0），
-         超出余量时整行换行 —— 任一方都不会被裁掉。不改宿主容器的任何属性。 */
+      /* conversation.input.dock places the chip on its own row above the editor. */
       '.nt-wrap{display:flex;flex-direction:column;align-items:center;gap:8px;font-family:"Kaiti SC","Songti SC",system-ui,sans-serif;box-sizing:border-box;flex:0 1 auto;min-width:0;max-width:100%;align-self:center}',
       '.nt-wrap *,.nt-wrap *::before,.nt-wrap *::after{box-sizing:border-box}',
 
@@ -1253,7 +1258,7 @@ window.__ModuleLoader__.load({
       '.nt-note{margin:2px 0 8px;font-size:10.5px;line-height:1.55;color:var(--nt-ink-5)}',
 
       /* 提醒条：浮在胶囊上方，自带关闭按钮；三层 z-index 低于宿主自己的 dialog */
-      '.nt-reminder{position:fixed;right:16px;bottom:max(var(--nt-overlay-bottom,12px),env(safe-area-inset-bottom,0px));z-index:32;display:flex;align-items:center;gap:8px;max-width:320px;padding:7px 9px 8px 11px;font-family:"Kaiti SC","Songti SC",system-ui,sans-serif;font-size:12.5px;line-height:1.45;color:var(--nt-ink);background-color:var(--nt-reminder-bg);background-image:repeating-linear-gradient(to bottom,transparent 0 14px,rgba(var(--nt-rule-rgb),.16) 14px 15px);border:1.6px solid var(--nt-line);border-radius:12px 15px 11px 16px/14px 11px 16px 12px;box-shadow:3px 4px 0 rgba(var(--nt-shadow-rgb),.14),0 14px 30px -14px rgba(var(--nt-shadow-rgb),.4);animation:nt-rem .18s ease-out}',
+      '.nt-reminder{position:fixed;right:16px;bottom:max(var(--nt-overlay-bottom,12px),env(safe-area-inset-bottom,0px));z-index:32;display:flex;align-items:center;gap:8px;box-sizing:border-box;max-width:320px;max-height:calc(100vh - 24px - env(safe-area-inset-bottom,0px));overflow:auto;padding:7px 9px 8px 11px;font-family:"Kaiti SC","Songti SC",system-ui,sans-serif;font-size:12.5px;line-height:1.45;color:var(--nt-ink);background-color:var(--nt-reminder-bg);background-image:repeating-linear-gradient(to bottom,transparent 0 14px,rgba(var(--nt-rule-rgb),.16) 14px 15px);border:1.6px solid var(--nt-line);border-radius:12px 15px 11px 16px/14px 11px 16px 12px;box-shadow:3px 4px 0 rgba(var(--nt-shadow-rgb),.14),0 14px 30px -14px rgba(var(--nt-shadow-rgb),.4);animation:nt-rem .18s ease-out}',
       '@keyframes nt-rem{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}',
       '.nt-reminder-dot{flex:0 0 auto;width:7px;height:7px;border-radius:50%;background:var(--nt-red)}',
       '.nt-reminder-text{flex:1 1 auto;min-width:0}',
@@ -1927,8 +1932,24 @@ window.__ModuleLoader__.load({
     // ---------- 轻提示 ----------
     // 成功与即时变更的统一反馈：2.4 秒自动消失，不阻塞、不抢焦点、同文案不堆叠。
     // portal 到 body，所以胶囊被隐藏时也看得见（「胶囊已隐藏」必须说给用户听）。
+    function useOverlayHeight(text, onMeasure) {
+      var ref = React.useRef(null)
+      React.useLayoutEffect(function () {
+        var el = ref.current
+        function remeasure() { onMeasure(el.offsetHeight) }
+        remeasure()
+        if (typeof ResizeObserver !== 'function') { return }
+        var observer = new ResizeObserver(remeasure)
+        observer.observe(el)
+        return function () { observer.disconnect() }
+      }, [text, onMeasure])
+      return ref
+    }
+
     function Toast(props) {
+      var ref = useOverlayHeight(props.text, props.onMeasure)
       var node = h('div', {
+        ref: ref,
         className: 'nt-toast' + (props.kind === 'err' ? ' err' : ''),
         'data-nt': props.nt,
         style: {
@@ -1950,16 +1971,7 @@ window.__ModuleLoader__.load({
     // 内嵌提示是主路径：不申请任何权限，也不会因为权限被拒而消失。
     // 若浏览器**已经**授予通知权限，则额外发一条系统通知（本插件从不主动申请）。
     function Reminder(props) {
-      var ref = React.useRef(null)
-      React.useLayoutEffect(function () {
-        var el = ref.current
-        function remeasure() { props.onMeasure(el.offsetHeight) }
-        remeasure()
-        if (typeof ResizeObserver !== 'function') { return }
-        var observer = new ResizeObserver(remeasure)
-        observer.observe(el)
-        return function () { observer.disconnect() }
-      }, [props.onMeasure, props.text])
+      var ref = useOverlayHeight(props.text, props.onMeasure)
       var node = h('div', {
         ref: ref, className: 'nt-reminder', 'data-nt': props.nt, role: 'status', 'aria-live': 'polite',
         style: { '--nt-overlay-bottom': props.bottom + 'px' }
@@ -2388,9 +2400,11 @@ window.__ModuleLoader__.load({
       }
     }
 
-    function overlayBottom(anchor, viewportHeight) {
+    function overlayBottom(anchor, viewportHeight, overlayHeight) {
       if (!anchor) { return 12 }
-      return Math.max(12, Math.ceil(viewportHeight - anchor.getBoundingClientRect().top + 8))
+      var preferred = Math.ceil(viewportHeight - anchor.getBoundingClientRect().top + 8)
+      var highest = Math.max(12, viewportHeight - overlayHeight - 12)
+      return clamp(preferred, 12, highest)
     }
 
     function FloatingPanel(props) {
@@ -2536,15 +2550,19 @@ window.__ModuleLoader__.load({
       var remHState = React.useState(0)
       var reminderH = remHState[0]
       var setReminderH = remHState[1]
+      var toastHeight = React.useState(0)
+      var overlayGap = banner && toast ? 12 : 0
+      var toastExtra = banner ? reminderH + overlayGap : 0
+      var overlayHeight = (banner ? reminderH : 0) + (toast ? toastHeight[0] : 0) + overlayGap
       var overlayOffset = React.useState(12)
       var overlayVisible = Boolean(banner || toast)
       React.useLayoutEffect(function () {
         if (!overlayVisible) { return }
         var anchor = chipRef.current
         return watchAnchor(anchor, function () {
-          overlayOffset[1](overlayBottom(anchor, window.innerHeight))
+          overlayOffset[1](overlayBottom(anchor, window.innerHeight, overlayHeight))
         })
-      }, [overlayVisible, cfg.hidden, cfg.place, open])
+      }, [overlayVisible, overlayHeight, cfg.hidden, cfg.place, open])
 
       function showToast(text, kind) {
         if (!text) { return }
@@ -3026,17 +3044,14 @@ window.__ModuleLoader__.load({
         })
         : null
 
-      // 避让：提醒可见时 Toast 抬到「提醒高度 + 间距」之上；提醒消失后自动回原位。
-      var GAP = 12
-      var raised = !!banner
-      var toastExtra = raised ? reminderH + GAP : 0
       var toastNode = toast
         ? h(Toast, {
           text: toast.text,
           kind: toast.kind,
           nt: nt,
           bottom: overlayOffset[0],
-          extraBottom: toastExtra
+          extraBottom: toastExtra,
+          onMeasure: toastHeight[1]
         })
         : null
 

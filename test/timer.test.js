@@ -15,7 +15,7 @@ function loadTimer(globals = {}) {
     ...globals,
   }
   vm.runInNewContext(source.replace(marker,
-    '    globalThis.timer = { cloneDefaults, compute, countdownTxt, chipFields, dateKey, money, notificationPermission, overlayBottom, readCfg, reminderCutoff, reminderKind, scheduleSignature, systemNotify, takeReminder, timelineOf, tr, overtimeIsValid, CSS };\n' + marker), context)
+    '    globalThis.timer = { cloneDefaults, compute, countdownTxt, chipFields, dateKey, money, notificationPermission, openReminderDB, overlayBottom, readCfg, reminderCutoff, reminderKind, scheduleSignature, systemNotify, takeReminder, timelineOf, tr, overtimeIsValid, CSS };\n' + marker), context)
   return { ...context.timer, plugin }
 }
 const { cloneDefaults, compute, countdownTxt, chipFields, dateKey, money, overlayBottom, readCfg, reminderCutoff, reminderKind, scheduleSignature, timelineOf, tr, overtimeIsValid, CSS } = loadTimer()
@@ -49,9 +49,54 @@ test('breaks extending beyond the workday report an error without clipping', () 
 test('reminders and toasts follow the capsule above both compact and tall composers', () => {
   for (const [height, top] of [[780, 648], [780, 498], [600, 408], [800, 766]]) {
     const anchor = { getBoundingClientRect() { return { top } } }
-    assert.equal(height - overlayBottom(anchor, height), top - 8)
+    assert.equal(height - overlayBottom(anchor, height, 32), top - 8)
   }
-  assert.equal(overlayBottom(null, 800), 12)
+  assert.equal(overlayBottom(null, 800, 32), 12)
+})
+
+test('short viewports keep the measured reminder and toast stack on screen', () => {
+  const anchor = { getBoundingClientRect() { return { top: 28 } } }
+  for (const height of [240, 400, 500]) {
+    const reminderHeight = 46
+    const stackHeight = reminderHeight + 12 + 38
+    assert.equal(height - overlayBottom(anchor, height, reminderHeight) - reminderHeight, 12)
+    assert.equal(height - overlayBottom(anchor, height, stackHeight) - stackHeight, 12)
+  }
+})
+
+test('IndexedDB opens again after rejection and closes a late blocked connection', async () => {
+  const requests = []
+  const { openReminderDB } = loadTimer({
+    indexedDB: { open() { const request = {}; requests.push(request); return request } },
+  })
+  const blocked = openReminderDB()
+  assert.equal(openReminderDB(), blocked)
+  requests[0].onblocked()
+  await assert.rejects(blocked, /blocked/)
+
+  const failed = openReminderDB()
+  requests[1].error = new Error('unavailable')
+  requests[1].onerror()
+  await assert.rejects(failed, /unavailable/)
+
+  const retried = openReminderDB()
+  let lateClosed = false
+  requests[0].result = { close() { lateClosed = true } }
+  requests[0].onsuccess()
+  assert.equal(lateClosed, true)
+  let closed = false
+  const connection = { close() { closed = true } }
+  requests[2].result = connection
+  requests[2].onsuccess()
+  assert.equal(await retried, connection)
+  assert.equal(openReminderDB(), retried)
+
+  connection.onversionchange()
+  assert.equal(closed, true)
+  const reopened = openReminderDB()
+  requests[3].result = { close() {} }
+  requests[3].onsuccess()
+  assert.equal(await reopened, requests[3].result)
 })
 
 test('reminder cleanup uses a thirty-day cutoff across month and year boundaries', () => {
