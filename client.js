@@ -154,8 +154,8 @@ window.__ModuleLoader__.load({
         otSession: "加班计时仅在当前会话生效。",
         chipLabel: "今日预估",
         chipToday: '今日 {p}%',
-        chipMonth: "本月预估累计 {v}",
-        title: "今日预估已赚",
+        chipMonth: "本月累计预估 {v}",
+        title: "今日收入预估",
         stWorking: '打工中',
         stBreak: '午休中',
         stOff: "已到计划下班时间",
@@ -174,7 +174,7 @@ window.__ModuleLoader__.load({
         dayPay: "预估日薪",
         hourPay: "预估时薪",
         secPay: "预估秒薪",
-        monthTotal: "本月预估累计",
+        monthTotal: "本月累计预估",
         monthRatio: "本月预估为月薪的 {p}%",
         dots: '工作日打卡',
         edit: '基础设置',
@@ -222,7 +222,7 @@ window.__ModuleLoader__.load({
         fbMoneyShown: '金额显示已恢复',
         fbNotifyOn: '提醒已开启',
         fbNotifyOff: '提醒已关闭',
-        fbChipHidden: '胶囊已隐藏，可在显示设置中恢复',
+        fbChipHidden: '胶囊已隐藏，点击右下角的小圆点恢复',
         fbChipShown: '胶囊已恢复',
         densityLabel: '显示密度',
         densityCompact: '紧凑',
@@ -234,14 +234,14 @@ window.__ModuleLoader__.load({
         fieldsLabel: '显示哪些数字',
         fieldAmount: '今日预估',
         fieldProgress: '今日进度',
-        fieldMonth: '本月预估',
+        fieldMonth: '本月累计预估',
         fieldStatus: '日常状态章',
         fieldRemain: '距计划下班',
         fieldRate: '每秒预估',
         hideMoneyLabel: '隐藏金额',
         hideChipLabel: '隐藏胶囊',
         hideChipHint: '隐藏后右下角会出现一个小圆点，点它回来',
-        showChip: '显示牛马费胶囊',
+        showChip: '恢复牛马费胶囊',
         displayTitle: '显示偏好',
 
         // ---- V1.4 设置分区 / 月历 / 预览 / 引导 / 未保存保护 ----
@@ -369,8 +369,8 @@ window.__ModuleLoader__.load({
         otSession: "Overtime timer is available for this session only.",
         chipLabel: "Est. today",
         chipToday: 'today {p}%',
-        chipMonth: "Est. this month {v}",
-        title: "Estimated earnings today",
+        chipMonth: "Month-to-date est. {v}",
+        title: "Estimated income today",
         stWorking: 'on the clock',
         stBreak: 'lunch break',
         stOff: "Past planned end",
@@ -389,7 +389,7 @@ window.__ModuleLoader__.load({
         dayPay: "Est. day pay",
         hourPay: "Est. hourly pay",
         secPay: "Est. pay per second",
-        monthTotal: "Estimated month total",
+        monthTotal: "Month-to-date estimate",
         monthRatio: "Estimated {p}% of monthly pay",
         dots: 'Workday check-in',
         edit: 'Edit',
@@ -437,7 +437,7 @@ window.__ModuleLoader__.load({
         fbMoneyShown: 'Amounts shown again',
         fbNotifyOn: 'Reminder on',
         fbNotifyOff: 'Reminder off',
-        fbChipHidden: 'Chip hidden. You can restore it in Display.',
+        fbChipHidden: 'Chip hidden. Use the dot in the bottom-right corner to restore it.',
         fbChipShown: 'Chip restored',
         densityLabel: 'Density',
         densityCompact: 'Compact',
@@ -449,14 +449,14 @@ window.__ModuleLoader__.load({
         fieldsLabel: 'Which figures to show',
         fieldAmount: "Today's estimate",
         fieldProgress: "Today's progress",
-        fieldMonth: 'Monthly estimate',
+        fieldMonth: 'Month-to-date estimate',
         fieldStatus: 'Work status badge',
         fieldRemain: 'Time until planned end',
         fieldRate: 'Estimate per second',
         hideMoneyLabel: 'Hide amounts',
         hideChipLabel: 'Hide the chip',
         hideChipHint: 'A small dot stays in the bottom-right corner — click it to bring the chip back',
-        showChip: 'Show the work-yield chip',
+        showChip: 'Restore work-yield chip',
         displayTitle: 'Display',
 
         // ---- V1.4 sections / calendar / preview / onboarding / unsaved guard ----
@@ -1140,9 +1140,11 @@ window.__ModuleLoader__.load({
       '.nt-wrap[data-place="center"]{align-self:center}',
       '.nt-wrap[data-place="right"]{margin-inline-start:auto}',
 
-      /* 一键隐藏后留下的恢复圆点：极小、半透明，悬停浮现 */
-      '.nt-dot-restore{position:fixed;right:14px;bottom:12px;width:22px;height:22px;padding:0;display:flex;align-items:center;justify-content:center;font-size:11px;line-height:1;color:var(--nt-ink-3);background:rgba(var(--nt-paper-2-rgb),.72);border:1.4px dashed rgba(var(--nt-line-rgb),.4);border-radius:50%;cursor:pointer;z-index:29;opacity:.5;transition:opacity .15s ease,transform .15s ease;font-family:"Kaiti SC",system-ui,sans-serif}',
-      '.nt-dot-restore:hover,.nt-dot-restore:focus-visible{opacity:1;transform:scale(1.08);outline:none;border-style:solid}',
+      /* The visible dot is smaller than its touch target. */
+      '.nt-dot-restore{position:fixed;right:max(8px,env(safe-area-inset-right,0px));bottom:max(8px,env(safe-area-inset-bottom,0px));width:44px;height:44px;box-sizing:border-box;appearance:none;padding:0;display:grid;place-items:center;background:transparent;border:0;cursor:pointer;touch-action:manipulation;z-index:29}',
+      '.nt-dot-icon{display:grid;place-items:center;box-sizing:border-box;width:22px;height:22px;font:11px/1 system-ui,sans-serif;color:var(--nt-ink-3);background:rgba(var(--nt-paper-2-rgb),.82);border:1.4px dashed rgba(var(--nt-line-rgb),.6);border-radius:50%;opacity:.78}',
+      '.nt-dot-restore:hover .nt-dot-icon,.nt-dot-restore:focus-visible .nt-dot-icon{opacity:1;border-style:solid}',
+      '.nt-dot-restore:focus-visible{outline:2px solid var(--nt-focus);outline-offset:2px}',
 
       /* 显示设置里的分段控件与开关 */
       '.nt-seg{display:inline-flex;flex:1 1 auto;min-width:0;gap:3px;padding:2px;border:1.4px solid rgba(var(--nt-line-rgb),.4);border-radius:9px;background:rgba(var(--nt-card-rgb),.6)}',
@@ -2512,6 +2514,13 @@ window.__ModuleLoader__.load({
       var showGuide = guideState[0]
       var setShowGuide = guideState[1]
       var chipRef = React.useRef(null)
+      var visibilityFocus = React.useRef(null)
+      React.useLayoutEffect(function () {
+        // Only a local, successfully saved visibility change moves focus.
+        if (visibilityFocus.current !== cfg.hidden) { return }
+        visibilityFocus.current = null
+        if (chipRef.current) { chipRef.current.focus({ preventScroll: true }) }
+      }, [cfg.hidden])
 
       // 外观：跟随系统时监听 prefers-color-scheme 的 change，系统切换无需刷新。
       var sysState = React.useState(systemPrefersDark)
@@ -2825,15 +2834,20 @@ window.__ModuleLoader__.load({
       }
 
       // 显示偏好：即时落盘 + 对应反馈（可逆操作不弹确认）。
+      function changeChipVisibility(hidden) {
+        var merged = mergeCfg(cfg, { hidden: hidden })
+        if (!writeCfg(merged)) { showToast(T('errSave'), 'err'); return }
+        visibilityFocus.current = hidden
+        setOpen(false)
+        setCfg(merged)
+        showToast(T(hidden ? 'fbChipHidden' : 'fbChipShown'))
+      }
+
       function applyDisplay(patch) {
+        if (patch.hidden === true) { changeChipVisibility(true); return }
         var merged = mergeCfg(cfg, patch)
         if (!writeCfg(merged)) { showToast(T('errSave'), 'err'); return }
         setCfg(merged)
-        if (patch.hidden === true) {
-          setOpen(false)
-          showToast(T('fbChipHidden'))
-          return
-        }
         if (Object.prototype.hasOwnProperty.call(patch, 'theme')) {
           showToast(T(patch.theme === 'dark' ? 'fbThemeDark' : patch.theme === 'light' ? 'fbThemeLight' : 'fbThemeAuto'))
         } else if (Object.prototype.hasOwnProperty.call(patch, 'mode')) {
@@ -3061,13 +3075,8 @@ window.__ModuleLoader__.load({
             type: 'button',
             title: T('showChip'),
             'aria-label': T('showChip'),
-            onClick: function () {
-              var merged = mergeCfg(cfg, { hidden: false })
-              if (!writeCfg(merged)) { showToast(T('errSave'), 'err'); return }
-              setCfg(merged)
-              showToast(T('fbChipShown'))
-            }
-          }, '🐮'),
+            onClick: function () { changeChipVisibility(false) }
+          }, h('span', { className: 'nt-dot-icon', 'aria-hidden': 'true' }, '🐮')),
           reminder,
           toastNode,
           guide,

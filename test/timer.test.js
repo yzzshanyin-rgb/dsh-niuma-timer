@@ -189,6 +189,24 @@ test('playful capsule shows the wall countdown in both languages and with pay hi
   }
 })
 
+test('income labels use month-to-date wording and respect hidden amounts', () => {
+  const cfg = cloneDefaults()
+  const result = compute(cfg, wednesday(14))
+  for (const [locale, today, month, short] of [
+    ['zh', '今日收入预估', '本月累计预估', '本月累计预估'],
+    ['en', 'Estimated income today', 'Month-to-date estimate', 'Month-to-date est.'],
+  ]) {
+    const T = (key, vars) => tr(locale, key, vars)
+    assert.equal(T('title'), today)
+    assert.equal(T('monthTotal'), month)
+    assert.equal(T('fieldMonth'), month)
+    const chip = chipFields(cfg, result, 'stWorking', false, T)
+    assert(chip.items.find(item => item.id === 'month').label.startsWith(short + ' ¥'))
+    const hidden = chipFields({ ...cfg, hideMoney: true }, result, 'stWorking', false, T)
+    assert.equal(hidden.items.some(item => ['amount', 'month', 'rate'].includes(item.id)), false)
+  }
+})
+
 test('unavailable shared storage uses legacy flags and limits repeat alerts in this window', async () => {
   const warnings = []
   const legacy = { day: '2026-12-02', preEnd: true, atEnd: false }
