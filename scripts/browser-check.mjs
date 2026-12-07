@@ -8,7 +8,7 @@ const marker = '    // ---------- plugin ----------'
 const source = await readFile(new URL('../client.js', import.meta.url), 'utf8')
 assert(source.includes(marker))
 const fixture = source.replace(marker, `    window.timer = {
-      readLegacyConfig, loadConfig, commitPatch, deliverReminder, updateLedger, clock, subscribeClock
+      readLegacyConfig, loadConfig, commitPatch, deliverReminder, updateLedger, clock, subscribeClock, nextClockTime
     };
 ` + marker)
 
@@ -104,9 +104,18 @@ test('Chromium shares configuration, claims and clock resources across the expec
       return presented
     }, [day, kind])
     const day = '2026-12-07'
+    const nextWake = (page, hour, minute) => page.evaluate(async ([hour, minute]) => {
+      const { cfg } = await timer.loadConfig(false)
+      const now = new Date(2026, 11, 7, hour, minute).getTime()
+      const notify = { preEnd: true, atEnd: true, lead: 10 }
+      return timer.nextClockTime(now, { ...cfg, notify }, false, false, true) - now
+    }, [hour, minute])
+    assert.equal(await nextWake(first, 17, 55), 15000)
     assert.equal((await Promise.all([show(first, day, 'preEnd'), show(second, day, 'preEnd')])).filter(Boolean).length, 1)
     await first.reload()
     assert.equal(await show(first, day, 'preEnd'), false)
+    assert.equal(await nextWake(first, 17, 55), 60000)
+    assert.equal(await nextWake(first, 18, 30), 15000)
     const interrupted = first.evaluate(async day => {
       const candidate = { day, kind: 'atEnd', revision: 1 }
       await timer.deliverReminder(candidate, async () => {
@@ -120,6 +129,7 @@ test('Chromium shares configuration, claims and clock resources across the expec
     await first.evaluate(() => window.finishCheck())
     await interrupted
     assert.equal(await show(second, day, 'atEnd'), true)
+    assert.equal(await nextWake(second, 18, 30), 60000)
 
     const claimed = await first.evaluate(() => {
       const fixed = Date.now()
@@ -143,6 +153,15 @@ test('Chromium shares configuration, claims and clock resources across the expec
       const corrupt = await load(page)
       assert.equal(corrupt.state, 'corrupt')
       assert.equal(corrupt.raw, raw)
+      assert.equal(corrupt.revision, 1)
+      assert.equal(corrupt.authoritative, true)
+      const reloaded = await page.evaluate(async () => {
+        const getItem = Storage.prototype.getItem
+        Storage.prototype.getItem = function () { throw new Error('legacy key must not be read again') }
+        try { return await timer.loadConfig(true) }
+        finally { Storage.prototype.getItem = getItem }
+      })
+      assert.deepEqual(reloaded, corrupt)
       assert.equal((await save(page, corrupt, { theme: 'dark' })).status, 'blocked')
       assert.equal(await page.evaluate(() => localStorage.getItem('dsh-niuma-timer.v1')), raw)
 
@@ -156,6 +175,50 @@ test('Chromium shares configuration, claims and clock resources across the expec
       assert.equal((await load(page)).state, 'empty')
       assert.equal((await load(page)).revision, reset.current.revision)
     } finally { await recovery.close() }
+
+    const migrationCases = [
+      { raw: null, state: 'empty', theme: 'auto' },
+      { raw: JSON.stringify({ salary: 12000, onboard: 'skipped', theme: 'dark' }), state: 'empty', theme: 'dark' },
+      { raw: JSON.stringify({ salary: -1, start: '09:00', end: '18:00', theme: 'dark' }), state: 'invalid', theme: 'dark' }
+    ]
+    for (const fixture of migrationCases) {
+      const context = await browser.newContext()
+      try {
+        const page = await context.newPage()
+        await page.goto('http://127.0.0.1:' + server.address().port)
+        const snapshots = await page.evaluate(async raw => {
+          const key = 'dsh-niuma-timer.v1'
+          if (raw !== null) { localStorage.setItem(key, raw) }
+          const getItem = Storage.prototype.getItem
+          let reads = 0
+          try {
+            Storage.prototype.getItem = function (name) {
+              if (name === key) { reads++ }
+              return getItem.call(this, name)
+            }
+            const initial = await timer.loadConfig(true)
+            const second = await timer.loadConfig(true)
+            const stores = await new Promise((resolve, reject) => {
+              const request = indexedDB.open('dsh-niuma-timer.data')
+              request.onerror = () => reject(request.error)
+              request.onsuccess = () => {
+                const db = request.result
+                resolve(Array.from(db.objectStoreNames))
+                db.close()
+              }
+            })
+            return { initial, second, reads, stores }
+          } finally { Storage.prototype.getItem = getItem }
+        }, fixture.raw)
+        assert.equal(snapshots.initial.state, fixture.state)
+        assert.equal(snapshots.initial.revision, 1)
+        assert.equal(snapshots.initial.cfg.salary, '')
+        assert.equal(snapshots.initial.cfg.theme, fixture.theme)
+        assert.deepEqual(snapshots.second, snapshots.initial)
+        assert.equal(snapshots.reads, 1)
+        assert.deepEqual(snapshots.stores, ['config', 'meta'])
+      } finally { await context.close() }
+    }
 
     const counts = await first.evaluate(() => {
       const active = new Set()

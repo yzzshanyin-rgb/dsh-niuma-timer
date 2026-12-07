@@ -190,7 +190,7 @@ DeepSeek Harness（DSH）插件，在会话输入框上方显示基于计划工�
 
 ## 数据存放
 
-配置保存在浏览器 IndexedDB 数据库 `dsh-niuma-timer.data` 的 `config/current`。升级前请关闭同一 profile 的所有旧版窗口。首次读取会把有效的旧设置迁移到新数据库，保留旧 `dsh-niuma-timer.v1` 原值，后续只写新库。设置按字段合并，日历以单个日期为单位。修改同一字段时，详情会列出冲突，用户可加载最新值或明确确认保留自己的修改。
+配置保存在浏览器 IndexedDB 数据库 `dsh-niuma-timer.data` 的 `config/current`。升级前请关闭同一 profile 的所有旧版窗口。首次读取会把有效的旧设置和未设置状态迁入新数据库。无法解析或含无效字段时，记录待修复状态并保留原文供修复与导出。旧 `dsh-niuma-timer.v1` 原值会保留，后续设置只写新库。设置按字段合并，日历以单个日期为单位。修改同一字段时，详情会列出冲突，用户可加载最新值或明确确认保留自己的修改。
 
 首次运行或跳过引导时，胶囊显示「未设置」。演示金额可在详情单独预览。损坏的配置可在详情重试、进入基础设置或导出原始值。备份可能含明文薪资，下载前需要确认。若需回滚，停用新版并关闭所有新版窗口，备份新数据库和旧键，将新配置的旧版兼容字段导回 `dsh-niuma-timer.v1`，再安装指定的旧版。无法确认字段映射时保留两份数据。主动加班计时使用独立键 `dsh-niuma-timer.overtime.v1`，保存本地日期、排班标识和确认起点。
 
@@ -237,6 +237,14 @@ tarball="$(npm pack --silent)" &&
 npm test
 npm run check:version
 npm pack --dry-run
+```
+
+完整回归与 GitHub CI 使用同一个入口，包含包内容检查和真实 Chromium 的存储测试。
+
+```bash
+npm install --no-save --package-lock=false playwright@1.62.1
+npx playwright install chromium
+npm run test:all
 ```
 
 本地验收记录（2026-11-30，macOS 27.0.1，DSH 0.2.2-rc.5）

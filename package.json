@@ -67,6 +67,7 @@
   "scripts": {
     "check:version": "node scripts/check-version.js",
     "prepack": "node scripts/check-version.js --quiet",
-    "test": "node --test"
+    "test": "node --test",
+    "test:all": "npm test && node --test scripts/package-check.mjs scripts/browser-check.mjs"
   }
 }

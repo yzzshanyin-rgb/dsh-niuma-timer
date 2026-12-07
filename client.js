@@ -663,6 +663,10 @@ window.__ModuleLoader__.load({
       var raw
       try { raw = localStorage.getItem(STORE_KEY) }
       catch (e) { return { cfg: blankConfig(), state: 'unavailable', revision: 0 } }
+      return parseLegacyConfig(raw)
+    }
+
+    function parseLegacyConfig(raw) {
       if (raw === null) { return { cfg: blankConfig(), state: 'empty', revision: 0, raw: null } }
       try {
         var saved = JSON.parse(raw)
@@ -720,7 +724,6 @@ window.__ModuleLoader__.load({
     var configDB = database(DATA_DB, function (db) {
       db.createObjectStore('config')
       db.createObjectStore('meta')
-      db.createObjectStore('overtime')
     })
 
     function openConfigTransaction(db, mode, operate) {
@@ -749,14 +752,25 @@ window.__ModuleLoader__.load({
               }
             } else if (previous && previous.state === 'reset') {
               current = { cfg: blankConfig(), state: 'empty', revision: previous.revision, authoritative: true }
+            } else if (previous && previous.state === 'needs-repair') {
+              current = parseLegacyConfig(previous.raw)
+              current.revision = previous.revision
+              current.authoritative = true
             } else {
               current = readLegacyConfig()
             }
             function save(cfg, state) {
               var revision = current.revision + 1
+              var marker = { state: state, sourceVersion: 1, revision: revision }
+              if (state === 'needs-repair') {
+                // Preserve the original value for export and repair without treating it as valid config.
+                marker.raw = current.raw
+                meta.put(marker, 'migration')
+                return Object.assign({}, current, { revision: revision, authoritative: true })
+              }
               if (state === 'reset') { store.delete('current') }
               else { store.put({ schemaVersion: 2, revision: revision, updatedAt: clock.now(), payload: cfg }, 'current') }
-              meta.put({ state: state, sourceVersion: 1, revision: revision }, 'migration')
+              meta.put(marker, 'migration')
               return Object.assign(configSnapshot(cfg, revision, state === 'reset' ? null : JSON.stringify(cfg)), { authoritative: true })
             }
             result = operate(current, save)
@@ -768,8 +782,9 @@ window.__ModuleLoader__.load({
     async function loadConfig(migrate) {
       var db = await configDB.open()
       return openConfigTransaction(db, migrate ? 'readwrite' : 'readonly', function (current, save) {
-        if (migrate && !current.authoritative && current.state === 'valid') { return save(current.cfg, 'migrated') }
-        return current
+        if (!migrate || current.authoritative || current.state === 'unavailable') { return current }
+        var state = current.state === 'invalid' || current.state === 'corrupt' ? 'needs-repair' : 'migrated'
+        return save(current.cfg, state)
       })
     }
 
@@ -799,7 +814,7 @@ window.__ModuleLoader__.load({
         if (changedSource && current.raw !== baseValues.raw && (recovery || current.state === 'corrupt' || baseValues.state === 'invalid')) {
           conflicts.push('config')
         }
-        if (recovery === 'reset' && current.revision !== baseRev) { conflicts.push('config') }
+        if (recovery && current.revision !== baseRev && !conflicts.includes('config')) { conflicts.push('config') }
         if (conflicts.length) { return { status: 'conflict', current: current, fields: conflicts } }
         if (current.state === 'unavailable' || current.state === 'corrupt' && !recovery ||
             current.state === 'invalid' && !recovery) { return { status: 'blocked', current: current } }
@@ -937,7 +952,8 @@ window.__ModuleLoader__.load({
         } catch (e) {
           shared = false
           storageStatus(false)
-          claimed = !localReminders.has(key) && readLegacyFired(day)[kind] !== true
+          if (readLegacyFired(day)[kind] === true) { localReminders.add(key); return }
+          claimed = !localReminders.has(key)
         }
         if (!claimed) { return }
         var latest = await readCandidate()
@@ -1519,6 +1535,8 @@ window.__ModuleLoader__.load({
       '.nt-cal-d.today{box-shadow:inset 0 0 0 1.5px var(--nt-blue)}',
       '.nt-cal-d[aria-pressed="true"]{outline:2px solid var(--nt-blue);outline-offset:-1px}',
       '.nt-cal-d:focus-visible{outline:2px solid var(--nt-focus);outline-offset:-1px}',
+      '.nt-config-conflict{padding:6px;border-radius:4px}',
+      '.nt-config-conflict:focus{outline:2px solid var(--nt-focus);outline-offset:-2px}',
       '.nt-cal-d:focus-visible,.nt-btn:focus-visible,.nt-cal-btn:focus-visible,.nt-cal-heading:focus-visible{outline:2px solid var(--nt-blue);outline-offset:2px}',
       '.nt-modal.nt-setup{max-width:460px}',
       '.nt-basis[open]+.nt-estimate-note{display:none}',
@@ -2753,7 +2771,13 @@ window.__ModuleLoader__.load({
         next = Math.min(next, Math.floor(now / 1000) * 1000 + 1000)
       }
       // A competing tab may have released its claim or the short lease may have expired.
-      if (reminderKind(cfg.notify, { untilEnd: Math.max(0, timeline.endSec - timeline.nowSec), pastEnd: timeline.nowSec - timeline.endSec })) { next = Math.min(next, now + 15000) }
+      var kind = reminderKind(cfg.notify, {
+        untilEnd: Math.max(0, timeline.endSec - timeline.nowSec),
+        pastEnd: timeline.nowSec - timeline.endSec
+      })
+      if (kind && !localReminders.has(dateKey(date) + ':' + kind)) {
+        next = Math.min(next, now + 15000)
+      }
       return next
     }
 
@@ -2893,6 +2917,10 @@ window.__ModuleLoader__.load({
       var newer = newerState[0], setNewer = newerState[1]
       var conflictState = React.useState(null)
       var conflict = conflictState[0], setConflict = conflictState[1]
+      var conflictRef = React.useRef(null)
+      React.useLayoutEffect(function () {
+        if (conflict && open && conflictRef.current) { conflictRef.current.focus() }
+      }, [conflict, open])
       var retryWrite = React.useRef(null)
       var busy = React.useRef(false)
       var openedRef = React.useRef(false)
@@ -3118,7 +3146,7 @@ window.__ModuleLoader__.load({
         var version = mountVersion.current
         function live() { return mounted.current && version === mountVersion.current }
         function storageStatus(healthy) { if (live()) { ledgerHealthy[1](healthy) } }
-        if (!candidate) {
+        if (!candidate || localReminders.has(candidate.day + ':' + candidate.kind)) {
           if (pendingLedgerSync.size && (lastReminderCheck.current?.at ?? 0) + 15000 <= at) {
             lastReminderCheck.current = { at: at }
             syncPendingLedger(dateKey(new Date(at)), storageStatus)
@@ -3144,7 +3172,9 @@ window.__ModuleLoader__.load({
           setBanner({ kind: actual.kind, text: text })
           systemNotify(T('notifyTitle'), text, actual.kind)
           return true
-        }, storageStatus)
+        }, storageStatus).then(function () {
+          if (live() && localReminders.has(candidate.day + ':' + candidate.kind)) { planClock(clock.now()) }
+        })
       }
 
       // Rebuild the calendar cells only when the panel is visible and the day or overrides change.
@@ -3379,7 +3409,7 @@ window.__ModuleLoader__.load({
             snapshot.state === 'invalid' || snapshot.state === 'corrupt'
               ? h('button', { className: 'nt-btn', type: 'button', onClick: resetConfiguration }, T('cfgReset')) : null),
           conflict ? h('div', { role: 'alert', className: 'nt-config-conflict', tabIndex: -1,
-            ref: function (node) { if (node && !node.contains(document.activeElement)) { node.focus() } } },
+            ref: conflictRef },
             h('p', null, T('cfgConflict'), ' ', fieldNames(conflict.fields)),
             h('div', { className: 'nt-actions' },
               h('button', { className: 'nt-btn', type: 'button', onClick: function () {
