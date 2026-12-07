@@ -15,10 +15,10 @@ function loadTimer(globals = {}) {
     ...globals,
   }
   vm.runInNewContext(source.replace(marker,
-    '    globalThis.timer = { cloneDefaults, compute, countdownTxt, chipFields, dateKey, money, notificationPermission, openReminderDB, overlayBottom, readCfg, reminderCutoff, reminderKind, scheduleSignature, systemNotify, takeReminder, timelineOf, tr, overtimeIsValid, CSS };\n' + marker), context)
+    '    globalThis.timer = { cloneDefaults, compute, countdownTxt, chipFields, dateKey, money, notificationPermission, openReminderDB, overlayBottom, readLegacyConfig, validDateKey, validateDraft, nextClockTime, reminderCutoff, reminderKind, scheduleSignature, systemNotify, deliverReminder, timelineOf, tr, overtimeIsValid, CSS };\n' + marker), context)
   return { ...context.timer, plugin }
 }
-const { cloneDefaults, compute, countdownTxt, chipFields, dateKey, money, overlayBottom, readCfg, reminderCutoff, reminderKind, scheduleSignature, timelineOf, tr, overtimeIsValid, CSS } = loadTimer()
+const { cloneDefaults, compute, countdownTxt, chipFields, dateKey, money, overlayBottom, readLegacyConfig, validDateKey, validateDraft, nextClockTime, reminderCutoff, reminderKind, scheduleSignature, timelineOf, tr, overtimeIsValid, CSS } = loadTimer()
 const monday = (hour, minute = 0) => new Date(2026, 10, 30, hour, minute)
 
 test('lunch boundaries reject a blank duration and lunch starting at closing', () => {
@@ -116,14 +116,16 @@ test('lunch freezes earnings and a completed day caps at daily pay', () => {
 
 test('corrupt saved fields are explicit, with valid legacy settings retained', () => {
   stored = JSON.stringify({ salary:-1, start:12, end:'18:00', breakMin:'', theme:'dark' })
-  const cfg = readCfg()
+  const { cfg, state } = readLegacyConfig()
+  assert.equal(state, 'invalid')
   assert.equal(cfg.salary, '')
   assert.equal(cfg.start, '')
   assert.equal(cfg.breakMin, '')
   assert.equal(cfg.end, '18:00')
   assert.equal(cfg.theme, 'dark')
   stored = JSON.stringify({ salary:'12000', start:'09:00', end:'18:00' })
-  const legacy = readCfg()
+  const legacy = readLegacyConfig().cfg
+  assert.equal(legacy.onboard, 'done')
   assert.equal(legacy.salary, 12000)
   assert.equal(legacy.breakMin, 60)
   assert.equal(compute(legacy, monday(14)).progress, 0.5)
@@ -143,6 +145,7 @@ test('host registers the capsule in the native conversation input dock', () => {
   const { plugin } = loadTimer()
   const registrations = []
   plugin.apply({
+    effect(install) { install() },
     slots: {
       inject(name, callback) {
         assert.equal(name, 'conversation.input.dock')
@@ -252,19 +255,56 @@ test('income labels use month-to-date wording and respect hidden amounts', () =>
   }
 })
 
-test('unavailable shared storage uses legacy flags and limits repeat alerts in this window', async () => {
-  const warnings = []
+test('unavailable shared ledger honors legacy records and limits repeat alerts in this window', async () => {
   const legacy = { day: '2026-12-02', preEnd: true, atEnd: false }
-  const { takeReminder } = loadTimer({
+  const { deliverReminder } = loadTimer({
     localStorage: { getItem() { return JSON.stringify(legacy) } },
     indexedDB: { open() { throw new Error('not available') } },
-    console: { warn(...args) { warnings.push(args) } },
   })
-  assert.equal(await takeReminder(legacy.day, 'preEnd'), false)
-  assert.deepEqual(await Promise.all([takeReminder(legacy.day, 'atEnd'), takeReminder(legacy.day, 'atEnd')]), [true, false])
-  assert.equal(await takeReminder('2026-12-03', 'preEnd'), true)
-  assert.equal(await takeReminder(legacy.day, 'atEnd'), false)
-  assert.equal(warnings.length, 1)
+  const presented = []
+  const status = []
+  function trigger(kind) {
+    const candidate = { day: legacy.day, kind, revision: 1 }
+    return deliverReminder(candidate, () => candidate, () => presented.push(kind), healthy => status.push(healthy))
+  }
+  await trigger('preEnd')
+  await Promise.all([trigger('atEnd'), trigger('atEnd')])
+  await trigger('atEnd')
+  assert.deepEqual(presented, ['atEnd'])
+  assert(status.length >= 2 && status.every(healthy => healthy === false))
+})
+
+test('configuration health distinguishes absent, corrupted and inaccessible data', () => {
+  for (const [raw, state] of [[null, 'empty'], ['', 'corrupt'], ['{', 'corrupt'], ['[]', 'corrupt'],
+    [JSON.stringify({ salary: 12000, start: '09:00', end: '18:00', overrides: { '2026-02-29': 'work' } }), 'invalid']]) {
+    assert.equal(loadTimer({ localStorage: { getItem: () => raw } }).readLegacyConfig().state, state)
+  }
+  assert.equal(loadTimer({ localStorage: { getItem() { throw new Error('blocked') } } }).readLegacyConfig().state, 'unavailable')
+  assert.equal(validDateKey('2028-02-29'), true)
+  assert.equal(validDateKey('2028-04-31'), false)
+  for (const salary of [0, 10000000.01, '10.001', Infinity]) {
+    assert.equal(validateDraft({ ...cloneDefaults(), salary }), 'salary')
+  }
+  assert.equal(validateDraft({ ...cloneDefaults(), salary: '0.01' }), '')
+  assert.equal(validateDraft({ ...cloneDefaults(), start: '9:00' }), 'time')
+  assert.equal(validateDraft({ ...cloneDefaults(), breakMin: 20.5 }), 'breakMin')
+})
+
+test('unset chip suppresses every sample amount and shows a setup entry', () => {
+  const cfg = cloneDefaults()
+  const model = chipFields(cfg, compute(cfg, wednesday(16)), 'stWorking', true, key => tr('en', key))
+  assert.equal(model.items[0].label, 'Not set up · Set pay')
+  assert(!JSON.stringify(model).includes('¥'))
+})
+
+test('clock keeps second ticks in the foreground and wakes for the first reminder boundary', () => {
+  const cfg = { ...cloneDefaults(), notify: { preEnd: true, atEnd: true, lead: 10 } }
+  const at = wednesday(17, 49, 59, 400).getTime()
+  assert.equal(nextClockTime(at, cfg, false, false, true), wednesday(17, 50).getTime())
+  const midday = wednesday(12, 30, 11, 350).getTime()
+  assert.equal(nextClockTime(midday, cfg, true, true, true), wednesday(12, 30, 12).getTime())
+  assert.equal(nextClockTime(midday, cfg, false, true, true), wednesday(12, 31).getTime())
+  assert.equal(nextClockTime(midday, cfg, true, true, false), wednesday(12, 31).getTime())
 })
 
 test('system sends only with permission and uses separate tags for formal and test alerts', () => {

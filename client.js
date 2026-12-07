@@ -7,12 +7,14 @@
  * Contract: `{ inject: ['slots'], apply(ctx) }`. The factory is side-effect
  * free; styles are installed inside `apply` through `ctx.effect` so unloading
  * the plugin removes them. React comes from the shell's module table, no other
- * Harness client package is imported. State lives in the page's localStorage.
+ * Harness client package is imported. Settings live in IndexedDB with the legacy localStorage value retained for recovery.
  */
 window.__ModuleLoader__.load({
   id: 'dsh-niuma-timer',
   factory(require) {
-    var React = require('react')
+    var React
+    try { React = require('react') } catch (e) { /* Host does not expose React. */ }
+    React = React || {}
     var h = React.createElement
     // `react-dom` is a public seed module of the web client. The expanded panel is
     // portalled to <body> so it can float above the composer without taking any
@@ -187,7 +189,26 @@ window.__ModuleLoader__.load({
         workdaysLabel: '当月工作日（自动统计）',
         save: '存下来',
         saved: '存好了',
-        errSalary: '月薪得大于 0',
+        cfgSetup: '未设置 · 设置工资',
+        cfgSample: '查看示例预览',
+        cfgSession: '仅本次会话预览，示例金额与排班不会保存。',
+        cfgInvalid: '部分配置需要修复。有效字段已保留，正式预估和提醒暂不可用。',
+        cfgCorrupt: '无法读取配置，原始数据已保留。',
+        storageUnavailable: '本地存储不可用。当前内容仅供查看，设置暂无法保存。',
+        cfgRetry: '重试读取',
+        cfgRetrySave: '重试保存',
+        cfgRetryConfirm: '确认重试上一次未保存的修改？',
+        cfgBackup: '导出原始备份',
+        cfgBackupConfirm: '原始备份可能包含明文薪资。确认下载到本机？',
+        cfgReset: '重置设置',
+        cfgReplace: '确认放弃当前配置？如需保留，请先导出原始备份。',
+        cfgNewer: '另一个窗口保存了新版本。你的草稿仍保留。',
+        cfgConflict: '以下设置已在另一个窗口更改：',
+        cfgLoadLatest: '加载最新',
+        cfgKeepMine: '保留我的修改',
+        cfgConfirmOverwrite: '确认将你的修改应用到刚看到的版本？',
+        remLocalOnly: '共享提醒账本暂不可用，当前仅本窗口去重。',
+        errSalary: '月薪须大于 0、不超过 10,000,000 元，最多两位小数',
         errTime: '上下班时间要填完整（例如 09:00）',
         errOrder: '下班时间要晚于上班时间',
         errBreak: '午休开始要在上下班之间',
@@ -402,7 +423,26 @@ window.__ModuleLoader__.load({
         workdaysLabel: 'Workdays (auto)',
         save: 'Save',
         saved: 'Saved',
-        errSalary: 'Monthly pay must be above 0',
+        cfgSetup: 'Not set up · Set pay',
+        cfgSample: 'Open sample preview',
+        cfgSession: 'This preview is for this session only. Sample pay and hours will not be saved.',
+        cfgInvalid: 'Some settings need repair. Valid fields are retained. Estimates and scheduled reminders are paused.',
+        cfgCorrupt: 'Settings could not be read. The original data has been retained.',
+        storageUnavailable: 'Local storage is unavailable. You can view settings but cannot save them right now.',
+        cfgRetry: 'Retry reading settings',
+        cfgRetrySave: 'Retry save',
+        cfgRetryConfirm: 'Retry the previous unsaved changes?',
+        cfgBackup: 'Export original backup',
+        cfgBackupConfirm: 'The backup may contain pay in plain text. Download it to this device?',
+        cfgReset: 'Reset settings',
+        cfgReplace: 'Discard the current settings? Export the original backup first if you need a copy.',
+        cfgNewer: 'Another window saved newer settings. Your draft has been kept.',
+        cfgConflict: 'Another window changed these settings:',
+        cfgLoadLatest: 'Load latest',
+        cfgKeepMine: 'Keep my changes',
+        cfgConfirmOverwrite: 'Apply your changes to the version you just reviewed?',
+        remLocalOnly: 'Shared reminder storage is unavailable. Reminders are deduplicated only in this window.',
+        errSalary: 'Enter monthly pay above zero and up to CNY 10,000,000, with up to two decimal places',
         errTime: 'Fill in both start and end times (for example 09:00)',
         errOrder: 'End time must be after start time',
         errBreak: 'Break must start between start and end',
@@ -557,77 +597,224 @@ window.__ModuleLoader__.load({
       return allowed.indexOf(value) >= 0 ? value : fallback
     }
 
-    function readCfg() {
-      var out = cloneDefaults()
-      try {
-        var raw = localStorage.getItem(STORE_KEY)
-        if (raw) {
-          var saved = JSON.parse(raw)
-          if (!saved || typeof saved !== 'object' || Array.isArray(saved)) { return out }
-          out.salary = validSalary(saved.salary) ? Number(saved.salary) : ''
-          out.start = validTime(saved.start) ? saved.start.trim() : ''
-          out.end = validTime(saved.end) ? saved.end.trim() : ''
-          if (Object.prototype.hasOwnProperty.call(saved, 'breakStart')) {
-            out.breakStart = validTime(saved.breakStart) ? saved.breakStart.trim() : ''
-          }
-          if (Object.prototype.hasOwnProperty.call(saved, 'breakMin')) {
-            out.breakMin = validBreakDuration(saved.breakMin) ? Number(saved.breakMin) : ''
-          }
-          out.mode = saved.mode
-          out.place = saved.place
-          out.density = saved.density
-          out.theme = saved.theme
-          out.hideMoney = saved.hideMoney
-          out.hidden = saved.hidden
-          out.onboard = saved.onboard
-          if (saved.fields && typeof saved.fields === 'object') {
-            for (var f in out.fields) {
-              if (typeof saved.fields[f] === 'boolean') { out.fields[f] = saved.fields[f] }
-            }
-          }
-          if (saved.notify && typeof saved.notify === 'object') {
-            out.notify.preEnd = saved.notify.preEnd === true
-            out.notify.atEnd = saved.notify.atEnd === true
-            out.notify.overtime = saved.notify.overtime === true
-            out.notify.lead = oneOf(Number(saved.notify.lead), LEADS, 10)
-          }
-          out.overrides = readOverrides(saved.overrides)
-        }
-      } catch (e) { /* keep defaults */ }
-      // 枚举值做一次白名单校正：旧版本存下的或手改坏的值不该让界面崩掉。
-      out.mode = oneOf(out.mode, MODES, 'full')
-      out.place = oneOf(out.place, PLACES, 'center')
-      out.density = oneOf(out.density, DENSITIES, 'cozy')
-      out.theme = oneOf(out.theme, THEMES, 'auto')
-      out.hideMoney = out.hideMoney === true
-      out.hidden = out.hidden === true
-      out.onboard = oneOf(out.onboard, ONBOARD, 'none')
-      return out
+    var DATA_DB = 'dsh-niuma-timer.data'
+    var DATA_SIGNAL = DATA_DB + '.revision'
+    var clock = { now: function () { return Date.now() } }
+
+    function blankConfig() {
+      return Object.assign(cloneDefaults(), { salary: '' })
     }
 
-    /**
-     * 工作日覆盖表：只接受 'YYYY-MM-DD' 键与 'work' / 'rest' 值。
-     * 坏数据一律丢掉 —— 「没有覆盖记录」必须回落到星期默认规则，
-     * 绝不能因为读不懂就把整天误判成休息。
-     */
-    var OV_KEY_RE = /^\d{4}-\d{2}-\d{2}$/
+    function isObject(value) {
+      return !!value && typeof value === 'object' && !Array.isArray(value)
+    }
+
+    var configEnums = { mode: MODES, place: PLACES, density: DENSITIES, theme: THEMES, onboard: ONBOARD }
+
+    function configSnapshot(saved, revision, raw) {
+      var cfg = blankConfig()
+      var issues = []
+      Object.keys(cfg).forEach(function (key) {
+        if (!Object.prototype.hasOwnProperty.call(saved, key)) { return }
+        var value = saved[key]
+        if (key === 'salary') {
+          cfg.salary = validSalary(value) ? Number(value) : ''
+          if (!validSalary(value) && !(value === '' && saved.onboard !== 'done')) { issues.push(key) }
+        } else if (key === 'breakMin') {
+          cfg[key] = validBreakDuration(value) ? Number(value) : ''
+          if (cfg[key] === '') { issues.push(key) }
+        } else if (key === 'start' || key === 'end' || key === 'breakStart') {
+          cfg[key] = validTime(value) || key === 'breakStart' && value === '' ? value : ''
+          if (cfg[key] !== value) { issues.push(key) }
+        } else if (key === 'overrides') {
+          cfg.overrides = readOverrides(value)
+          if (!isObject(value) || Object.keys(cfg.overrides).length !== Object.keys(value).length) { issues.push(key) }
+        } else if (key === 'fields' || key === 'notify') {
+          if (!isObject(value)) { issues.push(key); return }
+          Object.keys(cfg[key]).forEach(function (field) {
+            if (!Object.prototype.hasOwnProperty.call(value, field)) { return }
+            var item = value[field]
+            if (field === 'lead' ? LEADS.includes(Number(item)) : typeof item === 'boolean') {
+              cfg[key][field] = field === 'lead' ? Number(item) : item
+            } else { issues.push(key + '.' + field) }
+          })
+        } else if (configEnums[key] ? configEnums[key].includes(value) : typeof value === 'boolean') {
+          cfg[key] = value
+        } else { issues.push(key) }
+      })
+
+      if (revision === 0 && saved.onboard !== 'skipped') {
+        // Legacy users with valid saved schedules predate the onboarding marker.
+        if (!Object.prototype.hasOwnProperty.call(saved, 'start')) { cfg.start = '' }
+        if (!Object.prototype.hasOwnProperty.call(saved, 'end')) { cfg.end = '' }
+        cfg.onboard = 'done'
+      }
+      if (cfg.onboard === 'skipped') { cfg.salary = '' }
+      var scheduleIssue = cfg.onboard === 'done' ? validateDraft(cfg) : ''
+      if (scheduleIssue) {
+        var field = draftErrorField(scheduleIssue, timelineOf(cfg, new Date(clock.now())))
+        if (!issues.includes(field)) { issues.push(field) }
+      }
+      var state = issues.length ? 'invalid' : cfg.onboard === 'done' ? 'valid' : 'empty'
+      return { cfg: cfg, state: state, revision: revision, issues: issues, raw: raw }
+    }
+
+    function readLegacyConfig() {
+      var raw
+      try { raw = localStorage.getItem(STORE_KEY) }
+      catch (e) { return { cfg: blankConfig(), state: 'unavailable', revision: 0 } }
+      if (raw === null) { return { cfg: blankConfig(), state: 'empty', revision: 0, raw: null } }
+      try {
+        var saved = JSON.parse(raw)
+        if (isObject(saved)) { return configSnapshot(saved, 0, raw) }
+      } catch (e) { /* Preserve the original value for recovery. */ }
+      return { cfg: blankConfig(), state: 'corrupt', revision: 0, raw: raw }
+    }
+
+    function validDateKey(key) {
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(key) || key.slice(0, 4) === '0000') { return false }
+      var date = new Date(key + 'T00:00:00.000Z')
+      return Number.isFinite(date.getTime()) && date.toISOString().slice(0, 10) === key
+    }
 
     function readOverrides(raw) {
       var out = {}
-      if (!raw || typeof raw !== 'object') { return out }
-      for (var k in raw) {
-        if (!OV_KEY_RE.test(k)) { continue }
-        if (OV_KINDS.indexOf(raw[k]) >= 0) { out[k] = raw[k] }
-      }
+      if (!isObject(raw)) { return out }
+      Object.keys(raw).forEach(function (key) {
+        if (validDateKey(key) && OV_KINDS.includes(raw[key])) { out[key] = raw[key] }
+      })
       return out
     }
 
-    /** 写盘并返回是否真的写成功：写不进去时界面必须说「没保存」，不能假装成功。 */
-    function writeCfg(cfg) {
-      try {
-        localStorage.setItem(STORE_KEY, JSON.stringify(cfg))
-        return true
-      } catch (e) { return false }
+    function database(name, createStores) {
+      var opening
+      return {
+        open: function () {
+          if (opening) { return opening }
+          var requestPromise = new Promise(function (resolve, reject) {
+            var request = indexedDB.open(name, 1)
+            var blocked = false
+            request.onupgradeneeded = function () { createStores(request.result) }
+            request.onerror = function () { reject(request.error) }
+            request.onblocked = function () { blocked = true; reject(new Error('IndexedDB upgrade blocked')) }
+            request.onsuccess = function () {
+              var db = request.result
+              if (blocked) { db.close(); return }
+              function clear() { if (opening === requestPromise) { opening = null } }
+              db.onclose = clear
+              db.onversionchange = function () { db.close(); clear() }
+              resolve(db)
+            }
+          })
+          opening = requestPromise
+          requestPromise.catch(function () { if (opening === requestPromise) { opening = null } })
+          return requestPromise
+        },
+        close: function () {
+          if (opening) { opening.then(function (db) { db.close() }, function () {}) }
+          opening = null
+        }
+      }
+    }
+
+    var configDB = database(DATA_DB, function (db) {
+      db.createObjectStore('config')
+      db.createObjectStore('meta')
+      db.createObjectStore('overtime')
+    })
+
+    function openConfigTransaction(db, mode, operate) {
+      return new Promise(function (resolve, reject) {
+        var tx = db.transaction(['config', 'meta'], mode)
+        var store = tx.objectStore('config')
+        var meta = tx.objectStore('meta')
+        var record = store.get('current')
+        var migration = meta.get('migration')
+        var result
+        var failure
+        tx.oncomplete = function () { resolve(result) }
+        tx.onabort = function () { reject(failure || tx.error || new Error('Configuration transaction aborted')) }
+        migration.onsuccess = function () {
+          try {
+            var value = record.result
+            var previous = migration.result
+            var current
+            if (value !== undefined) {
+              if (!isObject(value) || value.schemaVersion !== 2 || !Number.isSafeInteger(value.revision) ||
+                  value.revision < 1 || !isObject(value.payload)) {
+                current = { cfg: blankConfig(), state: 'corrupt', revision: 0, raw: JSON.stringify(value), authoritative: true }
+              } else {
+                current = configSnapshot(value.payload, value.revision, JSON.stringify(value.payload))
+                current.authoritative = true
+              }
+            } else if (previous && previous.state === 'reset') {
+              current = { cfg: blankConfig(), state: 'empty', revision: previous.revision, authoritative: true }
+            } else {
+              current = readLegacyConfig()
+            }
+            function save(cfg, state) {
+              var revision = current.revision + 1
+              if (state === 'reset') { store.delete('current') }
+              else { store.put({ schemaVersion: 2, revision: revision, updatedAt: clock.now(), payload: cfg }, 'current') }
+              meta.put({ state: state, sourceVersion: 1, revision: revision }, 'migration')
+              return Object.assign(configSnapshot(cfg, revision, state === 'reset' ? null : JSON.stringify(cfg)), { authoritative: true })
+            }
+            result = operate(current, save)
+          } catch (error) { failure = error; tx.abort() }
+        }
+      })
+    }
+
+    async function loadConfig(migrate) {
+      var db = await configDB.open()
+      return openConfigTransaction(db, migrate ? 'readwrite' : 'readonly', function (current, save) {
+        if (migrate && !current.authoritative && current.state === 'valid') { return save(current.cfg, 'migrated') }
+        return current
+      })
+    }
+
+    function patchEntries(patch) {
+      return Object.keys(patch).flatMap(function (key) {
+        if (key === 'overrides' || key === 'fields' || key === 'notify') {
+          return Object.keys(patch[key]).map(function (field) { return [key, field, patch[key][field]] })
+        }
+        return [[key, null, patch[key]]]
+      })
+    }
+
+    function patchValue(cfg, key, field) {
+      return field === null ? cfg[key] : (cfg[key][field] ?? null)
+    }
+
+    async function commitPatch(patch, baseRev, baseValues, recovery) {
+      var db = await configDB.open()
+      return openConfigTransaction(db, 'readwrite', function (current, save) {
+        var entries = patchEntries(patch)
+        var changedSource = current.state === 'corrupt' || baseValues.state === 'corrupt' ||
+          current.revision === 0 && baseRev === 0
+        var conflicts = entries.filter(function ([key, field, wanted]) {
+          var latest = patchValue(current.cfg, key, field)
+          return latest !== patchValue(baseValues.cfg, key, field) && latest !== wanted
+        }).map(function ([key, field]) { return field === null ? key : key + '.' + field })
+        if (changedSource && current.raw !== baseValues.raw && (recovery || current.state === 'corrupt' || baseValues.state === 'invalid')) {
+          conflicts.push('config')
+        }
+        if (recovery === 'reset' && current.revision !== baseRev) { conflicts.push('config') }
+        if (conflicts.length) { return { status: 'conflict', current: current, fields: conflicts } }
+        if (current.state === 'unavailable' || current.state === 'corrupt' && !recovery ||
+            current.state === 'invalid' && !recovery) { return { status: 'blocked', current: current } }
+        if (recovery === 'reset') { return { status: 'saved', current: save(blankConfig(), 'reset') } }
+        var next = mergeCfg(current.cfg, patch)
+        var checked = configSnapshot(next, 1)
+        if (checked.state === 'invalid' || next.onboard === 'done' && validateDraft(next)) {
+          return { status: 'invalid', current: current }
+        }
+        var changed = entries.some(function ([key, field]) {
+          return patchValue(next, key, field) !== patchValue(current.cfg, key, field)
+        })
+        if (current.authoritative && !changed && !recovery) { return { status: 'saved', current: current } }
+        return { status: 'saved', current: save(next, 'migrated') }
+      })
     }
 
     // ---------- 外观主题 ----------
@@ -649,9 +836,15 @@ window.__ModuleLoader__.load({
     // The old daily record is still read when upgrading a running profile.
     var FIRE_KEY = 'dsh-niuma-timer.fired.v1'
     var FIRE_STORE = 'fired'
-    var reminderDB
-    var checkedReminders = new Set()
-    var warnedAboutReminderStorage = false
+    var reminderDatabase = database('dsh-niuma-timer.reminders', function (db) {
+      db.createObjectStore(FIRE_STORE)
+    })
+    var openReminderDB = reminderDatabase.open
+    var ongoingReminders = new Set()
+    var localReminders = new Set()
+    var pendingLedgerSync = new Set()
+    var ledgerSyncInProgress = false
+    var reminderSequence = 0
 
     function reminderCutoff(day) {
       var parts = day.split('-').map(Number)
@@ -666,81 +859,106 @@ window.__ModuleLoader__.load({
       return {}
     }
 
-    function openReminderDB() {
-      if (!reminderDB) {
-        var opening = new Promise(function (resolve, reject) {
-          var request = indexedDB.open('dsh-niuma-timer.reminders', 1)
-          var blocked = false
-          request.onupgradeneeded = function () {
-            request.result.createObjectStore(FIRE_STORE)
-          }
-          request.onerror = function () { reject(request.error) }
-          request.onblocked = function () {
-            blocked = true
-            reject(new Error('Reminder database upgrade is blocked'))
-          }
-          request.onsuccess = function () {
-            var db = request.result
-            if (blocked) { db.close(); return }
-            db.onversionchange = function () {
-              db.close()
-              if (reminderDB === opening) { reminderDB = null }
-            }
-            resolve(db)
-          }
-        })
-        reminderDB = opening
-        opening.catch(function () {
-          // A blocked or transiently unavailable database may open on the next claim.
-          if (reminderDB === opening) { reminderDB = null }
-        })
-      }
-      return reminderDB
-    }
-
-    function claimReminder(db, day, kind, legacy) {
+    async function updateLedger(day, kind, token, operation, revision) {
+      var db = await openReminderDB()
       return new Promise(function (resolve, reject) {
-        var transaction = db.transaction(FIRE_STORE, 'readwrite')
-        var store = transaction.objectStore(FIRE_STORE)
+        var tx = db.transaction(FIRE_STORE, 'readwrite')
+        var store = tx.objectStore(FIRE_STORE)
         var key = [day, kind]
-        var claimed = false
+        var accepted = false
+        tx.oncomplete = function () { resolve(accepted) }
+        tx.onabort = function () { reject(tx.error || new Error('Reminder transaction aborted')) }
 
-        transaction.oncomplete = function () { resolve(claimed) }
-        transaction.onabort = function () { reject(transaction.error) }
-
-        // Compound keys starting with the cutoff date sort after [cutoff].
-        store.delete(IDBKeyRange.upperBound([reminderCutoff(day)], true))
+        var cutoff = reminderCutoff(day)
+        store.delete(IDBKeyRange.upperBound([cutoff], true))
+        var legacy = readLegacyFired(day)
         if (legacy.preEnd === true) { store.put(true, [day, 'preEnd']) }
         if (legacy.atEnd === true) { store.put(true, [day, 'atEnd']) }
-        // IndexedDB serializes write transactions on this store across windows.
-        var existing = store.get(key)
-        existing.onsuccess = function () {
-          if (existing.result !== undefined) { return }
-          store.add(true, key)
-          claimed = true
+        pendingLedgerSync.forEach(function (entry) {
+          if (entry.slice(0, 10) >= cutoff) { store.put(true, entry.split(':')) }
+        })
+        var request = store.get(key)
+        request.onsuccess = function () {
+          var value = request.result
+          var now = clock.now()
+          var held = value && value.state === 'claimed' && value.token === token
+          if (operation === 'claim' && (value === true || value?.state === 'presented')) {
+            accepted = 'presented'
+          } else if (operation === 'claim' && !(value?.state === 'claimed' && value.leaseUntil > now)) {
+            store.put({ state: 'claimed', token: token, claimedAt: now, leaseUntil: now + 15000, revision: revision }, key)
+            accepted = true
+          } else if (operation === 'release' && held) {
+            store.delete(key)
+            accepted = true
+          } else if (operation === 'present' && held && value.leaseUntil > now) {
+            store.put(Object.assign({}, value, { state: 'presented', presentedAt: now }), key)
+            accepted = true
+          }
         }
       })
     }
 
-    async function takeReminder(day, kind) {
-      var key = day + ':' + kind
-      if (checkedReminders.has(key)) { return false }
-      // Also suppress overlapping ticks while a claim is in progress.
-      checkedReminders.add(key)
-      var cutoff = reminderCutoff(day)
-      checkedReminders.forEach(function (checked) {
-        if (checked.slice(0, 10) < cutoff) { checkedReminders.delete(checked) }
-      })
-      var legacy = readLegacyFired(day)
+    async function syncPendingLedger(day, storageStatus) {
+      if (!pendingLedgerSync.size || ledgerSyncInProgress) { return }
+      ledgerSyncInProgress = true
+      var pending = Array.from(pendingLedgerSync)
       try {
-        var db = await openReminderDB()
-        return await claimReminder(db, day, kind, legacy)
-      } catch (error) {
-        if (!warnedAboutReminderStorage) {
-          warnedAboutReminderStorage = true
-          console.warn('[dsh-niuma-timer] Shared reminder storage unavailable. Reminders are deduplicated in this window.', error)
+        await updateLedger(day, 'atEnd', null, 'sync')
+        pending.forEach(function (key) { pendingLedgerSync.delete(key) })
+        storageStatus(true)
+      } catch (e) {
+        storageStatus(false)
+      } finally {
+        ledgerSyncInProgress = false
+      }
+    }
+
+    async function deliverReminder(candidate, readCandidate, present, storageStatus) {
+      var day = candidate.day
+      var kind = candidate.kind
+      var key = day + ':' + kind
+      if (ongoingReminders.has(key) || localReminders.has(key) && !pendingLedgerSync.size) { return }
+      ongoingReminders.add(key)
+      var cutoff = reminderCutoff(day)
+      localReminders.forEach(function (entry) { if (entry < cutoff) { localReminders.delete(entry) } })
+      var token = globalThis.crypto?.randomUUID?.() || Math.random().toString(36) + ':' + (++reminderSequence)
+      var shared = true
+      var claimed = false
+      var synced = Array.from(pendingLedgerSync)
+      function matches(latest) {
+        return latest && latest.day === day && latest.kind === kind && latest.revision === candidate.revision
+      }
+      try {
+        try {
+          claimed = await updateLedger(day, kind, token, 'claim', candidate.revision)
+          synced.forEach(function (entry) { pendingLedgerSync.delete(entry) })
+          storageStatus(true)
+          if (claimed === 'presented') { localReminders.add(key); return }
+        } catch (e) {
+          shared = false
+          storageStatus(false)
+          claimed = !localReminders.has(key) && readLegacyFired(day)[kind] !== true
         }
-        return legacy[kind] !== true
+        if (!claimed) { return }
+        var latest = await readCandidate()
+        if (!matches(latest)) {
+          if (shared) { await updateLedger(day, kind, token, 'release') }
+          return
+        }
+        if (shared && !await updateLedger(day, kind, token, 'present')) { return }
+        if (shared) { localReminders.add(key) }
+        latest = await readCandidate()
+        if (matches(latest) && present(latest)) {
+          localReminders.add(key)
+          if (!shared) { pendingLedgerSync.add(key) }
+        }
+      } catch (error) {
+        if (shared && claimed) {
+          await updateLedger(day, kind, token, 'release').catch(function () {})
+        }
+        storageStatus(false)
+      } finally {
+        ongoingReminders.delete(key)
       }
     }
 
@@ -758,11 +976,11 @@ window.__ModuleLoader__.load({
         }
       }
       for (var key in patch) {
-        if (!(key in next)) { continue }
+        if (!Object.prototype.hasOwnProperty.call(next, key)) { continue }
         var pv = patch[key]
         if (pv && typeof pv === 'object' && next[key] && typeof next[key] === 'object') {
           for (var nk in pv) {
-            if (!(nk in next[key])) { continue }
+            if (!Object.prototype.hasOwnProperty.call(next[key], nk)) { continue }
             var cur = next[key][nk]
             if (typeof cur === 'boolean') { next[key][nk] = pv[nk] === true }
             else if (typeof cur === 'number') { next[key][nk] = Number(pv[nk]) || 0 }
@@ -780,7 +998,7 @@ window.__ModuleLoader__.load({
         for (ok in ovSrc) { ovNext[ok] = ovSrc[ok] }
         var ovPatch = patch.overrides && typeof patch.overrides === 'object' ? patch.overrides : {}
         for (ok in ovPatch) {
-          if (!OV_KEY_RE.test(ok)) { continue }
+          if (!validDateKey(ok)) { continue }
           if (OV_KINDS.indexOf(ovPatch[ok]) >= 0) { ovNext[ok] = ovPatch[ok] }
           else { delete ovNext[ok] }
         }
@@ -883,7 +1101,7 @@ window.__ModuleLoader__.load({
 
     /** 未做任何覆盖时的默认工作日数，仅用于设置页的说明文案。 */
     function validTime(v) {
-      return typeof v === 'string' && /^(?:[01]?\d|2[0-3]):[0-5]\d$/.test(v.trim())
+      return typeof v === 'string' && /^(?:[01]\d|2[0-3]):[0-5]\d$/.test(v)
     }
 
     function hmTxt(sec) {
@@ -893,7 +1111,7 @@ window.__ModuleLoader__.load({
 
     function validBreakDuration(value) {
       return (typeof value === 'number' || typeof value === 'string' && value.trim() !== '') &&
-        Number.isFinite(Number(value)) && Number(value) >= 0
+        Number.isSafeInteger(Number(value)) && Number(value) >= 0
     }
 
     function timelineOf(cfg, now) {
@@ -1066,13 +1284,13 @@ window.__ModuleLoader__.load({
 
     function validSalary(value) {
       return (typeof value === 'number' || typeof value === 'string') &&
-        Number.isFinite(Number(value)) && Number(value) > 0
+        /^\d+(?:\.\d{1,2})?$/.test(String(value)) && Number(value) > 0 && Number(value) <= 10000000
     }
 
     /** 返回错误码（对应 i18n 键与需要聚焦的输入框），空串表示通过。 */
     function validateDraft(d) {
       if (!validSalary(d.salary)) { return 'salary' }
-      return timelineOf(d, new Date()).scheduleIssue
+      return timelineOf(d, new Date(clock.now())).scheduleIssue
     }
 
     var ERR_KEY = { salary: 'errSalary', time: 'errTime', order: 'errOrder', break: 'errBreak', breakEnd: 'errBreakEnd', breakMin: 'errBreakMin', net: 'errNet' }
@@ -1081,17 +1299,6 @@ window.__ModuleLoader__.load({
     function draftErrorField(code, timeline) {
       if (code === 'time') { return timeline.hasStart ? 'end' : 'start' }
       return ERR_FOCUS[code]
-    }
-
-    // 已有本地配置时直接进入主界面，配置异常可以在基础设置中修正。
-    function hasSavedConfig() {
-      try {
-        var raw = window.localStorage.getItem(STORE_KEY)
-        if (!raw) { return false }
-        var o = JSON.parse(raw)
-        if (!o || typeof o !== 'object' || Array.isArray(o)) { return false }
-        return true
-      } catch (e) { return false }
     }
 
     // ---------- styles ----------
@@ -1404,10 +1611,10 @@ window.__ModuleLoader__.load({
       }
 
       return h(React.Fragment, null,
-        h('div', { className: 'nt-row' }, field('salary', 'salaryLabel', 'number', 100, 1)),
+        h('div', { className: 'nt-row' }, field('salary', 'salaryLabel', 'number', 0.01, 0.01)),
         h('div', { className: 'nt-row2' }, field('start', 'startLabel', 'time'), field('end', 'endLabel', 'time')),
         h('div', { className: 'nt-row2' }, field('breakStart', 'breakStartLabel', 'time'),
-          field('breakMin', 'breakMinLabel', 'number', 5, 0)))
+          field('breakMin', 'breakMinLabel', 'number', 1, 0)))
     }
 
     function Settings(props) {
@@ -1492,7 +1699,11 @@ window.__ModuleLoader__.load({
         items.push({ id: id, label: label, className: className, content: content || label })
       }
       if (cfg.mode === 'fun') { add('icon', '', '', '🐮') }
-      if (isSample) { add('sample', T('obSampleBadge'), 'nt-sample') }
+      if (isSample) {
+        add('setup', T('cfgSetup'))
+        add('placeholder', '—', 'nt-chip-progress')
+        return { items: items, fixedCount: items.length }
+      }
       if (result.status === 'off') { add('end', T(statusKey), 'nt-chip-badge grey') }
       var fixedCount = items.length
 
@@ -2099,8 +2310,8 @@ window.__ModuleLoader__.load({
         resetSelection()
       }
 
-      function apply(keys, kind) {
-        if (!props.onSet(keys, kind)) {
+      async function apply(keys, kind) {
+        if (!await props.onSet(keys, kind)) {
           setFailed(true)
           return false
         }
@@ -2304,8 +2515,7 @@ window.__ModuleLoader__.load({
     }
 
     // ---------- 首次使用引导 ----------
-    // 只在「本地没有有效配置」且没走过引导时出现。完成写 done，稍后写 skipped；
-    // skipped 之后界面会一直带着「示例数据」标记，直到用户真的保存过一次。
+    // 完成设置后才启用正式预估；稍后设置会保留未设置状态。
     function Onboard(props) {
       var T = props.T
       var cfg = props.cfg
@@ -2329,13 +2539,13 @@ window.__ModuleLoader__.load({
         setFailed(false)
       }
 
-      function save(e) {
+      async function save(e) {
         e.preventDefault()
         if (code) {
           document.getElementById('nt-setup-' + field).focus()
           return
         }
-        setFailed(!props.onFinish({
+        setFailed(!await props.onFinish({
           salary: Number(draft.salary), start: draft.start, end: draft.end,
           breakStart: draft.breakStart, breakMin: Number(draft.breakMin)
         }))
@@ -2352,7 +2562,7 @@ window.__ModuleLoader__.load({
           failed ? h('p', { className: 'nt-err', role: 'alert' }, T('errSave')) : null,
           h('div', { className: 'nt-modal-foot' },
             h('button', { className: 'nt-btn', type: 'button',
-              onClick: function () { setFailed(!props.onSkip()) } }, T('obLater')),
+              onClick: async function () { setFailed(!await props.onSkip()) } }, T('obLater')),
             h('button', { className: 'nt-btn primary', type: 'submit' }, T('obFinish')))))
       return ReactDOM ? ReactDOM.createPortal(node, document.body) : node
     }
@@ -2368,18 +2578,24 @@ window.__ModuleLoader__.load({
       var narrow = vw <= 620
       var width = narrow ? (vw - LAYER_PAD * 2) : clamp(Math.min(Math.max(box.width, 400), PANEL_MAX_W, vw - LAYER_PAD * 2), 280, PANEL_MAX_W)
       var left = narrow ? LAYER_PAD : clamp(box.left + (box.width - width) / 2, LAYER_PAD, Math.max(LAYER_PAD, vw - width - LAYER_PAD))
-      var top = Math.max(box.top - 8, 40)
+      var height = Math.min(window.innerHeight, window.visualViewport?.height || Infinity)
+      var top = clamp(Math.max(box.top - 8, Math.min(220, height - 12)), 12, height - 12)
       out.left = Math.round(left) + 'px'
       out.width = Math.round(width) + 'px'
       out.top = Math.round(top) + 'px'
-      out['max-h'] = Math.max(160, Math.round(top - TOP_GAP)) + 'px'
+      out['max-h'] = Math.max(24, Math.round(top - TOP_GAP)) + 'px'
       out.pointer = Math.round(clamp(box.left + box.width / 2 - left, 22, width - 22)) + 'px'
       return out
     }
 
     function watchAnchor(anchor, remeasure) {
       remeasure()
-      var observer = anchor && typeof ResizeObserver === 'function' ? new ResizeObserver(remeasure) : null
+      var frame = null
+      function enqueue() {
+        if (frame !== null) { return }
+        frame = window.requestAnimationFrame(function () { frame = null; remeasure() })
+      }
+      var observer = anchor && typeof ResizeObserver === 'function' ? new ResizeObserver(enqueue) : null
       if (observer) {
         observer.observe(anchor)
         var parent = layoutContainer(anchor)
@@ -2391,12 +2607,15 @@ window.__ModuleLoader__.load({
           if (editor) { observer.observe(editor) }
         }
       }
-      window.addEventListener('resize', remeasure)
-      window.addEventListener('scroll', remeasure, true)
+      window.addEventListener('resize', enqueue)
+      window.addEventListener('scroll', enqueue, true)
+      window.visualViewport?.addEventListener('resize', enqueue)
       return function () {
         if (observer) { observer.disconnect() }
-        window.removeEventListener('resize', remeasure)
-        window.removeEventListener('scroll', remeasure, true)
+        if (frame !== null) { window.cancelAnimationFrame(frame) }
+        window.removeEventListener('resize', enqueue)
+        window.removeEventListener('scroll', enqueue, true)
+        window.visualViewport?.removeEventListener('resize', enqueue)
       }
     }
 
@@ -2433,7 +2652,7 @@ window.__ModuleLoader__.load({
 
       React.useEffect(function () {
         if (props.modalOpen) { return }
-        function onKey(e) { if (e.key === 'Escape') { onClose() } }
+        function onKey(e) { if (e.key === 'Escape' && card.current?.contains(e.target)) { onClose() } }
         function onDown(e) {
           var node = card.current
           if (node && e.target instanceof Node && node.contains(e.target)) { return }
@@ -2475,10 +2694,76 @@ window.__ModuleLoader__.load({
       return layer
     }
 
+    var clockSubscribers = new Set()
+    var clockTimer = null
+
+    function planClock(now) {
+      clearTimeout(clockTimer)
+      clockTimer = null
+      if (!clockSubscribers.size) { return }
+      var next = Infinity
+      clockSubscribers.forEach(function (entry) { next = Math.min(next, entry.next(now)) })
+      clockTimer = setTimeout(refreshClock, Math.max(1, next - now))
+    }
+
+    function refreshClock() {
+      var now = clock.now()
+      clockSubscribers.forEach(function (entry) { entry.refresh(now) })
+      planClock(now)
+    }
+
+    function subscribeClock(entry) {
+      if (!clockSubscribers.size) {
+        document.addEventListener('visibilitychange', refreshClock)
+        window.addEventListener('focus', refreshClock)
+        window.addEventListener('pageshow', refreshClock)
+      }
+      clockSubscribers.add(entry)
+      planClock(clock.now())
+      return function () {
+        clockSubscribers.delete(entry)
+        if (!clockSubscribers.size) {
+          document.removeEventListener('visibilitychange', refreshClock)
+          window.removeEventListener('focus', refreshClock)
+          window.removeEventListener('pageshow', refreshClock)
+        }
+        planClock(clock.now())
+      }
+    }
+
+    function nextClockTime(now, cfg, visible, live, trusted) {
+      var date = new Date(now)
+      var midnight = new Date(date.getFullYear(), date.getMonth(), date.getDate() + 1).getTime()
+      // An absolute minute-boundary wake also detects device clock and timezone changes.
+      var next = Math.min(midnight, Math.floor(now / 60000) * 60000 + 60000)
+      if (!trusted || getDayType(cfg.overrides, date) === 'rest') { return next }
+      var timeline = timelineOf(cfg, date)
+      if (timeline.scheduleIssue) { return next }
+      var today = new Date(date.getFullYear(), date.getMonth(), date.getDate())
+      var boundaries = [timeline.startSec, timeline.bsSec, timeline.beSec, timeline.endSec]
+      if (cfg.notify.preEnd) { boundaries.push(timeline.endSec - cfg.notify.lead * 60) }
+      if (cfg.notify.atEnd) { boundaries.push(timeline.endSec + 3600) }
+      boundaries.forEach(function (seconds) {
+        if (seconds == null || seconds < 0 || seconds >= 86400) { return }
+        var at = new Date(today)
+        at.setHours(0, 0, seconds, 0)
+        if (at.getTime() > now) { next = Math.min(next, at.getTime()) }
+      })
+      if (visible && live && timeline.nowSec >= timeline.startSec && timeline.nowSec < timeline.endSec) {
+        next = Math.min(next, Math.floor(now / 1000) * 1000 + 1000)
+      }
+      // A competing tab may have released its claim or the short lease may have expired.
+      if (reminderKind(cfg.notify, { untilEnd: Math.max(0, timeline.endSec - timeline.nowSec), pastEnd: timeline.nowSec - timeline.endSec })) { next = Math.min(next, now + 15000) }
+      return next
+    }
+
     function NiumaTimer() {
-      var cfgState = React.useState(readCfg)
-      var cfg = cfgState[0]
-      var setCfg = cfgState[1]
+      var cfgState = React.useState(function () {
+        return { cfg: blankConfig(), state: 'empty', revision: 0 }
+      })
+      var snapshot = cfgState[0], setSnapshot = cfgState[1]
+      var cfg = snapshot.cfg
+      var trusted = snapshot.state === 'valid'
       var openState = React.useState(false)
       var open = openState[0]
       var setOpen = openState[1]
@@ -2494,7 +2779,7 @@ window.__ModuleLoader__.load({
       var bannerState = React.useState(null)
       var banner = bannerState[0]
       var setBanner = bannerState[1]
-      var tickState = React.useState(function () { return Date.now() })
+      var tickState = React.useState(function () { return clock.now() })
       var tick = tickState[0]
       var setTick = tickState[1]
       var overtimeState = React.useState(readOvertime)
@@ -2505,9 +2790,14 @@ window.__ModuleLoader__.load({
       var setSessionOnly = sessionState[1]
       // 草稿放在这里而不是 Settings 里面：切分区、关面板都不会丢，
       // 「继续编辑」才能真的回到原处；「放弃修改」只要重设草稿即可。
-      var draftState = React.useState(function () { return draftOf(readCfg()) })
+      var draftState = React.useState(function () { return draftOf(cfg) })
       var draft = draftState[0]
-      var setDraft = draftState[1]
+      var draftRef = React.useRef(draft)
+      function setDraft(update) {
+        var next = typeof update === 'function' ? update(draftRef.current) : update
+        draftRef.current = next
+        draftState[1](next)
+      }
       var errState = React.useState('')
       var errMsg = errState[0]
       var setErr = errState[1]
@@ -2520,11 +2810,7 @@ window.__ModuleLoader__.load({
       var pendState = React.useState('none')
       var pending = pendState[0]
       var setPending = pendState[1]
-      // 首次引导只在挂载时判一次：之后保存/跳过都会把它关掉，不会反复弹。
-      var guideState = React.useState(function () {
-        var c = readCfg()
-        return c.onboard === 'none' && !hasSavedConfig()
-      })
+      var guideState = React.useState(false)
       var showGuide = guideState[0]
       var setShowGuide = guideState[1]
       var chipRef = React.useRef(null)
@@ -2594,26 +2880,53 @@ window.__ModuleLoader__.load({
         return function () { if (toastTimer.current) { clearTimeout(toastTimer.current) } }
       }, [])
 
+      var mounted = React.useRef(false)
+      var mountVersion = React.useRef(0)
+      var channel = React.useRef(null)
+      var snapshotRef = React.useRef(snapshot)
+      var draftBase = React.useRef(snapshot)
+      var readyState = React.useState(false)
+      var ready = readyState[0], setReady = readyState[1]
+      var problemState = React.useState('')
+      var problem = problemState[0], setProblem = problemState[1]
+      var newerState = React.useState(false)
+      var newer = newerState[0], setNewer = newerState[1]
+      var conflictState = React.useState(null)
+      var conflict = conflictState[0], setConflict = conflictState[1]
+      var retryWrite = React.useRef(null)
+      var busy = React.useRef(false)
+      var openedRef = React.useRef(false)
+
+      var reminderTick = React.useRef(function () {})
+      var clockPolicy = React.useRef(null)
+      var visibleFields = CHIP_FIELDS[cfg.mode]
+      var liveClock = open || !cfg.hidden && (
+        !cfg.hideMoney && (cfg.fields.amount || visibleFields.includes('month') && cfg.fields.month) ||
+        visibleFields.includes('progress') && cfg.fields.progress
+      )
+      clockPolicy.current = {
+        cfg: cfg, live: liveClock, trusted: trusted && ready,
+        visible: !cfg.hidden || open
+      }
+
       React.useEffect(function () {
-        function refresh() {
-          setTick(Date.now())
-          // Keep the theme current on hosts that miss prefers-color-scheme change events.
-          setSysDark(systemPrefersDark())
-        }
-        function onVisibility() {
-          if (document.visibilityState === 'visible') { refresh() }
-        }
-        var timer = setInterval(refresh, open ? 500 : 1000)
-        document.addEventListener('visibilitychange', onVisibility)
-        window.addEventListener('focus', refresh)
-        window.addEventListener('pageshow', refresh)
-        return function () {
-          clearInterval(timer)
-          document.removeEventListener('visibilitychange', onVisibility)
-          window.removeEventListener('focus', refresh)
-          window.removeEventListener('pageshow', refresh)
-        }
-      }, [open])
+        return subscribeClock({
+          next: function (at) {
+            var policy = clockPolicy.current
+            return nextClockTime(at, policy.cfg, document.visibilityState === 'visible' && policy.visible, policy.live, policy.trusted)
+          },
+          refresh: function (at) {
+            if (document.visibilityState === 'visible') { setTick(at) }
+            reminderTick.current()
+          }
+        })
+      }, [])
+
+      React.useEffect(function () {
+        planClock(clock.now())
+        if (document.visibilityState === 'visible') { setTick(clock.now()) }
+        reminderTick.current()
+      }, [cfg, ready, open])
 
       var localeState = React.useState(readLocale)
       var locale = localeState[0]
@@ -2636,14 +2949,15 @@ window.__ModuleLoader__.load({
       }, [locale])
 
       var now = new Date(tick)
-      var tl = timelineOf(cfg, now)
+      var estimateConfig = trusted ? cfg : Object.assign({}, cfg, { salary: '', start: '', end: '' })
+      var tl = timelineOf(estimateConfig, now)
       var todayKey = dateKey(now)
       var calendar = React.useMemo(function () {
         return { total: monthWorkdays(now, cfg.overrides), elapsed: workdaysBeforeToday(now, cfg.overrides) }
       }, [todayKey, cfg.overrides])
-      var r = compute(cfg, now, tl, calendar)
-      var active = overtimeIsValid(overtime, cfg, now, r)
-      var statusKey = active ? 'stOvertime' : {
+      var r = compute(estimateConfig, now, tl, calendar)
+      var active = trusted && overtimeIsValid(overtime, cfg, now, r)
+      var statusKey = !trusted ? 'tlNoSchedule' : active ? 'stOvertime' : {
         working: 'stWorking', break: 'stBreak', off: 'stOff', idle: 'stIdle',
         rest: 'stRest', invalid: 'tlNoSchedule'
       }[r.status]
@@ -2665,33 +2979,96 @@ window.__ModuleLoader__.load({
         : null
 
       React.useEffect(function () {
-        if (overtime != null && !active) {
+        if (ready && trusted && overtime != null && !active) {
           writeOvertime(null, overtime)
           setOvertime(null)
           setSessionOnly(false)
         }
-      }, [overtime, active])
+      }, [overtime, active, ready, trusted])
+
+      function acceptConfig(saved, keepDraft) {
+        var previous = snapshotRef.current
+        if (saved.revision < previous.revision && saved.state !== 'corrupt') { return }
+        var edited = !sameDraft(draftRef.current, draftOf(draftBase.current.cfg))
+        if (!edited && !keepDraft) {
+          draftBase.current = saved
+          setDraft(draftOf(saved.cfg))
+        } else if (saved.revision !== draftBase.current.revision) {
+          setNewer(true)
+        }
+        snapshotRef.current = saved
+        setSnapshot(saved)
+        setProblem(saved.state === 'unavailable' ? 'storageUnavailable' : '')
+        if (saved.state !== 'empty' || saved.cfg.onboard === 'skipped') { setShowGuide(false) }
+      }
+
+      async function refreshConfig() {
+        var version = mountVersion.current
+        function live() { return mounted.current && version === mountVersion.current }
+        try {
+          var saved = await loadConfig(true)
+          if (!live()) { return }
+          if (saved.state === 'unavailable') {
+            setProblem('storageUnavailable')
+            setShowGuide(false)
+          } else {
+            acceptConfig(saved)
+            setShowGuide(saved.state === 'empty' && saved.cfg.onboard === 'none' && !openedRef.current)
+          }
+        } catch (e) {
+          if (live()) {
+            if (snapshotRef.current.revision === 0 && snapshotRef.current.raw === undefined) {
+              var legacy = readLegacyConfig()
+              if (legacy.state !== 'unavailable') { acceptConfig(legacy) }
+            }
+            setProblem('storageUnavailable')
+            setShowGuide(false)
+          }
+        } finally {
+          if (live()) { setReady(true) }
+        }
+      }
 
       React.useEffect(function () {
-        function onStorage(e) {
-          if (e.key === OVERTIME_KEY || e.key === null) {
+        mounted.current = true
+        mountVersion.current++
+        try {
+          if (typeof BroadcastChannel === 'function') {
+            channel.current = new BroadcastChannel(DATA_SIGNAL)
+            channel.current.onmessage = refreshConfig
+          }
+        } catch (e) { /* Focus and storage events also refresh the authoritative record. */ }
+        function onStorage(event) {
+          if (event.key === OVERTIME_KEY || event.key === null) {
             setOvertime(readOvertime())
             setSessionOnly(false)
           }
-          if (e.key === STORE_KEY || e.key === null) {
-            var saved = readCfg()
-            setDraft(function (previous) {
-              return sameDraft(previous, draftOf(cfg)) ? draftOf(saved) : previous
-            })
-            setCfg(saved)
-          }
+          if (event.key === DATA_SIGNAL || event.key === null) { refreshConfig() }
         }
         window.addEventListener('storage', onStorage)
-        return function () { window.removeEventListener('storage', onStorage) }
-      }, [cfg])
+        window.addEventListener('focus', refreshConfig)
+        window.addEventListener('pageshow', refreshConfig)
+        refreshConfig()
+        return function () {
+          mounted.current = false
+          window.removeEventListener('storage', onStorage)
+          window.removeEventListener('focus', refreshConfig)
+          window.removeEventListener('pageshow', refreshConfig)
+          if (channel.current) { channel.current.close(); channel.current = null }
+        }
+      }, [])
+
+      function announceRevision(revision) {
+        if (channel.current) {
+          try { channel.current.postMessage(revision) } catch (e) { /* storage event fallback */ }
+        }
+        try { localStorage.setItem(DATA_SIGNAL, JSON.stringify([revision, clock.now()])) }
+        catch (e) { /* Focus and pageshow still reload the record. */ }
+      }
 
       function toggleOvertime() {
-        var clicked = new Date()
+        if (!trusted || !ready || problem) { return }
+        var clicked = new Date(clock.now())
         var result = compute(cfg, clicked)
         setTick(clicked.getTime())
         if (overtimeIsValid(overtime, cfg, clicked, result)) {
@@ -2713,7 +3090,7 @@ window.__ModuleLoader__.load({
         }
       }
 
-      var overtimeControls = r.status === 'off' ? h('div', { className: 'nt-actions' },
+      var overtimeControls = trusted && ready && !problem && r.status === 'off' ? h('div', { className: 'nt-actions' },
         active ? h('span', { className: 'nt-note' }, T('otConfirmed', {
           n: Math.floor((tick - Date.parse(overtime.confirmedAt)) / 60000)
         }), sessionOnly ? ' ' + T('otSession') : '') : null,
@@ -2721,24 +3098,54 @@ window.__ModuleLoader__.load({
           T(active ? 'otStop' : 'otStart'))
       ) : null
 
-      var reminderMounted = React.useRef(false)
-      React.useEffect(function () {
-        reminderMounted.current = true
-        return function () { reminderMounted.current = false }
-      }, [])
+      var ledgerHealthy = React.useState(true)
+      function reminderCandidate(saved, at) {
+        if (!mounted.current || saved.state !== 'valid' || !saved.authoritative ||
+            !saved.cfg.notify.preEnd && !saved.cfg.notify.atEnd) { return null }
+        var date = new Date(at)
+        if (getDayType(saved.cfg.overrides, date) === 'rest') { return null }
+        var timeline = timelineOf(saved.cfg, date)
+        if (timeline.scheduleIssue) { return null }
+        var result = { untilEnd: Math.max(0, timeline.endSec - timeline.nowSec), pastEnd: timeline.nowSec - timeline.endSec }
+        var kind = reminderKind(saved.cfg.notify, result)
+        return kind ? { day: dateKey(date), kind: kind, revision: saved.revision, cfg: saved.cfg, result: result } : null
+      }
 
-      React.useEffect(function () {
-        var kind = reminderKind(cfg.notify, r)
-        if (!kind) { return }
-        var text = kind === 'preEnd'
-          ? T('remPreEnd', { t: countdownTxt(r.untilEnd, T) })
-          : T('remAtEnd', { t: cfg.end })
-        takeReminder(todayKey, kind).then(function (claimed) {
-          if (!claimed || !reminderMounted.current) { return }
-          setBanner({ kind: kind, text: text })
-          systemNotify(T('notifyTitle'), text, kind)
-        })
-      }, [tick, cfg, T])
+      var lastReminderCheck = React.useRef(null)
+      reminderTick.current = function () {
+        var at = clock.now()
+        var candidate = ready && reminderCandidate(snapshotRef.current, at)
+        var version = mountVersion.current
+        function live() { return mounted.current && version === mountVersion.current }
+        function storageStatus(healthy) { if (live()) { ledgerHealthy[1](healthy) } }
+        if (!candidate) {
+          if (pendingLedgerSync.size && (lastReminderCheck.current?.at ?? 0) + 15000 <= at) {
+            lastReminderCheck.current = { at: at }
+            syncPendingLedger(dateKey(new Date(at)), storageStatus)
+          }
+          return
+        }
+        var previous = lastReminderCheck.current
+        if (previous && previous.day === candidate.day && previous.kind === candidate.kind &&
+            previous.revision === candidate.revision && at >= previous.at && at - previous.at < 15000) { return }
+        candidate.at = at
+        lastReminderCheck.current = candidate
+        deliverReminder(candidate, async function () {
+          if (!live()) { return null }
+          var latest = await loadConfig(false)
+          return live() ? reminderCandidate(latest, clock.now()) : null
+        }, function (latest) {
+          if (!live() || snapshotRef.current.revision > latest.revision) { return false }
+          var actual = reminderCandidate({ state: 'valid', authoritative: true, cfg: latest.cfg, revision: latest.revision }, clock.now())
+          if (!actual || actual.day !== latest.day || actual.kind !== latest.kind) { return false }
+          var text = actual.kind === 'preEnd'
+            ? T('remPreEnd', { t: countdownTxt(actual.result.untilEnd, T) })
+            : T('remAtEnd', { t: actual.cfg.end })
+          setBanner({ kind: actual.kind, text: text })
+          systemNotify(T('notifyTitle'), text, actual.kind)
+          return true
+        }, storageStatus)
+      }
 
       // Rebuild the calendar cells only when the panel is visible and the day or overrides change.
       var dots = React.useMemo(function () {
@@ -2768,8 +3175,8 @@ window.__ModuleLoader__.load({
         setFocusRequest({ field: field })
       }
 
-      var dirty = !sameDraft(draft, draftOf(cfg))
-      var isSample = showGuide || cfg.onboard === 'skipped'
+      var dirty = !sameDraft(draft, draftOf(draftBase.current.cfg))
+      var isSample = !trusted
 
       function applySection(section) {
         setAskLeave(false)
@@ -2798,39 +3205,71 @@ window.__ModuleLoader__.load({
         } catch (e) { /* 聚焦只是锦上添花 */ }
       }
 
+      async function saveChange(patch, base, recovery, onSaved) {
+        if (!ready || busy.current) { return false }
+        retryWrite.current = null
+        busy.current = true
+        try {
+          var result = await commitPatch(patch, base.revision, base, recovery)
+          if (!mounted.current) { return false }
+          if (result.status === 'conflict') {
+            acceptConfig(result.current, true)
+            setShowGuide(false)
+            openedRef.current = true
+            setOpen(true)
+            setConflict({ fields: result.fields, current: result.current, patch: patch, recovery: recovery, onSaved: onSaved })
+            return false
+          }
+          if (result.status !== 'saved') {
+            acceptConfig(result.current, true)
+            setProblem(result.status === 'invalid' ? 'cfgInvalid' : 'errSave')
+            return false
+          }
+          acceptConfig(result.current)
+          announceRevision(result.current.revision)
+          setConflict(null)
+          if (onSaved) { onSaved(result.current) }
+          return true
+        } catch (e) {
+          if (mounted.current) {
+            retryWrite.current = { patch: patch, base: base, recovery: recovery, onSaved: onSaved }
+            setProblem('errSave')
+          }
+          return false
+        } finally {
+          busy.current = false
+        }
+      }
+
       function saveDraft() {
         var code = validateDraft(draft)
         if (code) {
           setErr(T(ERR_KEY[code]))
           setSavedFlag(false)
           focusField(draftErrorField(code, timelineOf(draft, now)))
-          return false
+          return Promise.resolve(false)
         }
-        var merged = mergeCfg(cfg, {
-          salary: Number(draft.salary),
-          start: draft.start,
-          end: draft.end,
-          breakStart: draft.breakStart,
-          breakMin: Math.max(0, Number(draft.breakMin) || 0),
-          onboard: 'done'
-        })
-        // 写入失败：保留草稿与输入，就地报错，绝不显示「已保存」。
-        if (!writeCfg(merged)) {
-          setErr(T('errSave'))
-          setSavedFlag(false)
-          return false
+        var base = draftBase.current
+        var patch = setupValues(draft)
+        if (base.state === 'valid') {
+          Object.keys(patch).forEach(function (key) { if (patch[key] === base.cfg[key]) { delete patch[key] } })
         }
-        setCfg(merged)
-        setDraft(draftOf(merged))
-        setErr('')
-        setSavedFlag(true)
-        setShowGuide(false)
-        showToast(T('fbSaved'))
-        return true
+        if ((snapshot.state === 'corrupt' || snapshot.state === 'invalid') && !window.confirm(T('cfgReplace'))) { return Promise.resolve(false) }
+        return saveChange(patch, base, snapshot.state === 'invalid' || snapshot.state === 'corrupt' ? 'repair' : null,
+          function (saved) {
+            draftBase.current = saved
+            setDraft(function (latest) { return sameDraft(latest, draft) ? draftOf(saved.cfg) : latest })
+            setNewer(false)
+            setErr('')
+            setSavedFlag(true)
+            showToast(T('fbSaved'))
+          })
       }
 
       function discardDraft() {
-        setDraft(draftOf(cfg))
+        draftBase.current = snapshotRef.current
+        setDraft(draftOf(snapshotRef.current.cfg))
+        setNewer(false)
         setErr('')
         setSavedFlag(false)
       }
@@ -2840,78 +3279,121 @@ window.__ModuleLoader__.load({
         setSavedFlag(false)
       }
 
-      // 日历改动一次保存，基础设置草稿仍独立。
       function setDayTypes(keys, kind) {
-        var overrides = {}
-        keys.forEach(function (key) { overrides[key] = kind })
-        var merged = mergeCfg(cfg, { overrides: overrides })
-        if (!writeCfg(merged)) { return false }
-        setCfg(merged)
-        showToast(T('calendarSaved', { n: keys.length }))
-        return true
+        var overrides = Object.fromEntries(keys.map(function (key) { return [key, kind] }))
+        return saveChange({ overrides: overrides }, snapshot, null,
+          function () { showToast(T('calendarSaved', { n: keys.length })) })
       }
 
-      // 显示偏好：即时落盘 + 对应反馈（可逆操作不弹确认）。
       function changeChipVisibility(hidden) {
-        var merged = mergeCfg(cfg, { hidden: hidden })
-        if (!writeCfg(merged)) { showToast(T('errSave'), 'err'); return }
-        visibilityFocus.current = hidden
-        setOpen(false)
-        setCfg(merged)
-        showToast(T(hidden ? 'fbChipHidden' : 'fbChipShown'))
+        return saveChange({ hidden: hidden }, snapshot, null, function () {
+          visibilityFocus.current = hidden
+          setOpen(false)
+          showToast(T(hidden ? 'fbChipHidden' : 'fbChipShown'))
+        })
       }
 
       function applyDisplay(patch) {
-        if (patch.hidden === true) { changeChipVisibility(true); return }
-        var merged = mergeCfg(cfg, patch)
-        if (!writeCfg(merged)) { showToast(T('errSave'), 'err'); return }
-        setCfg(merged)
-        if (Object.prototype.hasOwnProperty.call(patch, 'theme')) {
-          showToast(T(patch.theme === 'dark' ? 'fbThemeDark' : patch.theme === 'light' ? 'fbThemeLight' : 'fbThemeAuto'))
-        } else if (Object.prototype.hasOwnProperty.call(patch, 'mode')) {
-          showToast(T(patch.mode === 'mini' ? 'fbModeMini' : patch.mode === 'fun' ? 'fbModeFun' : 'fbModeFull'))
-        } else if (Object.prototype.hasOwnProperty.call(patch, 'hideMoney')) {
-          showToast(T(patch.hideMoney === true ? 'fbMoneyHidden' : 'fbMoneyShown'))
-        }
+        if (patch.hidden === true) { return changeChipVisibility(true) }
+        return saveChange(patch, snapshot, null, function () {
+          if ('theme' in patch) {
+            showToast(T(patch.theme === 'dark' ? 'fbThemeDark' : patch.theme === 'light' ? 'fbThemeLight' : 'fbThemeAuto'))
+          } else if ('mode' in patch) {
+            showToast(T(patch.mode === 'mini' ? 'fbModeMini' : patch.mode === 'fun' ? 'fbModeFun' : 'fbModeFull'))
+          } else if ('hideMoney' in patch) {
+            showToast(T(patch.hideMoney ? 'fbMoneyHidden' : 'fbMoneyShown'))
+          }
+        })
       }
 
-      // 下班保护：只改提醒策略，同样即时落盘；开关有反馈，提前量靠选中态自证。
       function applyNotify(patch) {
-        var merged = mergeCfg(cfg, patch)
-        if (!writeCfg(merged)) { showToast(T('errSave'), 'err'); return }
-        setCfg(merged)
-        var n = patch.notify || {}
-        var hit = null
-        if (Object.prototype.hasOwnProperty.call(n, 'preEnd')) { hit = 'preEnd' }
-        else if (Object.prototype.hasOwnProperty.call(n, 'atEnd')) { hit = 'atEnd' }
-        else if (Object.prototype.hasOwnProperty.call(n, 'overtime')) { hit = 'overtime' }
-        if (hit) { showToast(T(n[hit] === true ? 'fbNotifyOn' : 'fbNotifyOff')) }
+        return saveChange(patch, snapshot, null, function () {
+          var notify = patch.notify || {}
+          var flag = ['preEnd', 'atEnd', 'overtime'].find(function (key) { return key in notify })
+          if (flag) { showToast(T(notify[flag] ? 'fbNotifyOn' : 'fbNotifyOff')) }
+        })
       }
 
-      // REQ-01：正式配置与引导完成标记都以「写盘成功」为提交前提。
-      // 失败时不动 cfg、不关引导、草稿原样保留，用户可直接重试。
+      function setupValues(values) {
+        return { salary: Number(values.salary), start: values.start, end: values.end,
+          breakStart: values.breakStart, breakMin: Number(values.breakMin), onboard: 'done' }
+      }
+
       function finishGuide(values) {
-        var merged = mergeCfg(cfg, values)
-        merged.onboard = 'done'
-        if (!writeCfg(merged)) { return false }
-        setCfg(merged)
-        setDraft(draftOf(merged))
-        setShowGuide(false)
-        return true
+        return saveChange(setupValues(values), snapshot, null, function () { setShowGuide(false) })
       }
 
-      // 「稍后设置」：写 skipped，界面持续挂「示例数据」标记，直到真的保存过一次。
-      // 「稍后设置」同理：写不进去就不能记成已跳过，引导保持打开。
       function skipGuide() {
-        var merged = mergeCfg(cfg, {})
-        merged.onboard = 'skipped'
-        if (!writeCfg(merged)) { return false }
-        setCfg(merged)
-        setShowGuide(false)
-        return true
+        return saveChange({ onboard: 'skipped' }, snapshot, null, function () { setShowGuide(false) })
       }
 
-      function toggle() { if (open) { close() } else { setOpen(true) } }
+      function downloadRaw() {
+        if (snapshot.raw == null || !window.confirm(T('cfgBackupConfirm'))) { return }
+        var url = URL.createObjectURL(new Blob([snapshot.raw], { type: 'application/json' }))
+        var link = document.createElement('a')
+        link.href = url
+        link.download = 'niuma-timer-config-backup.json'
+        document.body.appendChild(link)
+        link.click()
+        link.remove()
+        URL.revokeObjectURL(url)
+      }
+
+      async function resetConfiguration() {
+        if (!window.confirm(T('cfgReplace'))) { return }
+        await saveChange({}, snapshot, 'reset', function () {
+          discardDraft()
+          setShowGuide(false)
+        })
+      }
+
+      var configFieldNames = {
+        salary: 'salaryLabel', start: 'startLabel', end: 'endLabel', breakStart: 'breakStartLabel',
+        breakMin: 'breakMinLabel', overrides: 'workdaysLabel', mode: 'displayTitle',
+        notify: 'notifyTitle', fields: 'displayTitle', theme: 'displayTitle',
+        hidden: 'displayTitle', place: 'displayTitle', density: 'displayTitle', hideMoney: 'displayTitle'
+      }
+      function fieldNames(fields) {
+        return Array.from(new Set(fields.map(function (field) {
+          if (field.startsWith('overrides.')) { return field.slice('overrides.'.length) }
+          return T(configFieldNames[field.split('.')[0]] || 'sectBasic')
+        }))).join(', ')
+      }
+
+      var recoveryControls = (problem || snapshot.state === 'corrupt' || snapshot.state === 'invalid' || newer || conflict)
+        ? h('div', { className: 'nt-pv nt-config-status' },
+          problem ? h('p', { className: 'nt-err', role: 'alert' }, T(problem)) : null,
+          snapshot.state === 'corrupt' || snapshot.state === 'invalid'
+            ? h('p', { className: 'nt-pv-warn', role: 'status' }, T(snapshot.state === 'corrupt' ? 'cfgCorrupt' : 'cfgInvalid'),
+              snapshot.issues?.length ? ' ' + fieldNames(snapshot.issues) : '') : null,
+          newer ? h('p', { role: 'status' }, T('cfgNewer')) : null,
+          h('div', { className: 'nt-actions' },
+            h('button', { className: 'nt-btn', type: 'button', onClick: refreshConfig }, T('cfgRetry')),
+            problem && retryWrite.current ? h('button', { className: 'nt-btn', type: 'button', onClick: async function () {
+              var intent = retryWrite.current
+              if (!intent || !window.confirm(T('cfgRetryConfirm'))) { return }
+              await saveChange(intent.patch, intent.base, intent.recovery, intent.onSaved)
+            } }, T('cfgRetrySave')) : null,
+            h('button', { className: 'nt-btn', type: 'button', onClick: repairEstimate }, T('fixSettings')),
+            snapshot.raw != null ? h('button', { className: 'nt-btn', type: 'button', onClick: downloadRaw }, T('cfgBackup')) : null,
+            snapshot.state === 'invalid' || snapshot.state === 'corrupt'
+              ? h('button', { className: 'nt-btn', type: 'button', onClick: resetConfiguration }, T('cfgReset')) : null),
+          conflict ? h('div', { role: 'alert', className: 'nt-config-conflict', tabIndex: -1,
+            ref: function (node) { if (node && !node.contains(document.activeElement)) { node.focus() } } },
+            h('p', null, T('cfgConflict'), ' ', fieldNames(conflict.fields)),
+            h('div', { className: 'nt-actions' },
+              h('button', { className: 'nt-btn', type: 'button', onClick: function () {
+                discardDraft(); setConflict(null)
+              } }, T('cfgLoadLatest')),
+              h('button', { className: 'nt-btn primary', type: 'button', onClick: function () {
+                if (window.confirm(T('cfgConfirmOverwrite'))) {
+                  saveChange(conflict.patch, conflict.current, conflict.recovery, conflict.onSaved)
+                }
+              } }, T('cfgKeepMine')),
+              h('button', { className: 'nt-btn', type: 'button', onClick: function () { setConflict(null) } }, T('calendarAbort')))) : null)
+        : null
+
+      function toggle() { if (open) { close() } else { openedRef.current = true; setOpen(true) } }
       function close() { goto('close') }
 
       function onKeyDown(e) {
@@ -2945,10 +3427,18 @@ window.__ModuleLoader__.load({
         h('div', { className: 'nt-body' },
           h('div', { className: 'nt-head' },
             h('span', { className: 'nt-title' }, T('title')),
-            isSample ? h('span', { className: 'nt-sample' }, T('obSampleBadge')) : null,
-            h('span', { className: stampClass }, T(statusKey))
+            isSample ? h('span', { className: 'nt-sample' }, T('cfgSetup')) : null,
+            h('span', { className: stampClass }, T(statusKey)),
+            h('button', { className: 'nt-btn', type: 'button', onClick: close, 'aria-label': T('close') }, '×')
           ),
 
+          recoveryControls,
+          !ledgerHealthy[0] ? h('p', { className: 'nt-err', role: 'status' }, T('remLocalOnly')) : null,
+          isSample ? h('details', { className: 'nt-pv' },
+            h('summary', null, T('cfgSample')),
+            h('p', { className: 'nt-note' }, T('cfgSession')),
+            h(Preview, { T: T, cfg: cloneDefaults(), draft: draftOf(cloneDefaults()), now: now, hideMoney: moneyHidden, isSample: true }))
+            : null,
           // 金额区：隐藏时只留统一占位符，不给任何真实数字，也不在提示里复述。
           moneyHidden
             ? h('div', { className: 'nt-amount nt-amount-hid' }, h('span', { className: 'val' }, '•••'))
@@ -2960,7 +3450,7 @@ window.__ModuleLoader__.load({
             ? h('div', { className: 'nt-rate' }, capped ? T('capped') : T('perSec', { v: money(r.secPay, 4) }))
             : null,
           h('div', { className: 'nt-sub' }, subLine),
-          h(EstimateBasis, { T: T, result: r, salary: cfg.salary, hideMoney: moneyHidden, onRepair: repairEstimate }),
+          h(EstimateBasis, { T: T, result: r, salary: trusted ? cfg.salary : '', hideMoney: moneyHidden, onRepair: repairEstimate }),
           h('p', { className: 'nt-note nt-estimate-note' }, T('estimateNote'), ' ', T('recalcNote')),
 
           r.netSec ? h('div', { className: 'nt-bar' },
@@ -3073,8 +3563,8 @@ window.__ModuleLoader__.load({
           nt: nt,
           onStay: function () { setAskLeave(false); setPending('none') },
           onDiscard: function () { discardDraft(); applySection(pending) },
-          onSave: function () {
-            if (saveDraft()) { applySection(pending) }
+          onSave: async function () {
+            if (await saveDraft()) { applySection(pending) }
             else { setAskLeave(false); setPending('none') }
           }
         })
@@ -3102,17 +3592,28 @@ window.__ModuleLoader__.load({
       return h('div', { className: 'nt-wrap', 'data-place': cfg.place, 'data-nt': nt }, chip, body, reminder, toastNode, guide, leave)
     }
 
+    var PluginBoundary = React.Component ? class extends React.Component {
+      static getDerivedStateFromError() { return { failed: true } }
+      render() { return this.state?.failed ? null : this.props.children }
+    } : null
+
     // ---------- plugin ----------
     return {
       inject: ['slots', 'locale'],
       apply(ctx) {
         localeService = ctx.locale || null
-        if (localeService) {
+        if (!React || typeof React.createElement !== 'function' || !ctx.slots?.inject || !ctx.slots?.register || !ctx.effect) { return }
+        configDB.close()
+        reminderDatabase.close()
+        ctx.effect(function () {
+          return function () { configDB.close(); reminderDatabase.close() }
+        })
+        if (localeService?.register && localeService?.bind && localeService?.subscribe && localeService?.getLocale) {
           var dictionaries = { zh: STR.zh, en: STR.en, ja: STR.en, es: STR.en,
             fr: STR.en, de: STR.en, ru: STR.en, pt: STR.en }
           ctx.effect(function () { return localeService.register(LOCALE_NS, dictionaries) })
           translate = localeService.bind(LOCALE_NS)
-        }
+        } else { localeService = null; translate = null }
 
         var install = function () {
           if (typeof document === 'undefined') { return function () {} }
@@ -3122,7 +3623,7 @@ window.__ModuleLoader__.load({
           document.head.appendChild(el)
           return function () { el.remove() }
         }
-        if (typeof ctx.effect === 'function') { ctx.effect(install) } else { install() }
+        ctx.effect(install)
 
         ctx.slots.inject('conversation.input.dock', function () {
           return ctx.slots.register({
@@ -3130,7 +3631,9 @@ window.__ModuleLoader__.load({
             id: 'niuma-timer',
             locale: LOCALE_NS,
             order: 60
-          }, NiumaTimer)
+          }, function TimerSlot() {
+            return React.Component ? h(PluginBoundary, null, h(NiumaTimer)) : h(NiumaTimer)
+          })
         })
       }
     }

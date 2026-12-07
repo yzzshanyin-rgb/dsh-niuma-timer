@@ -12,4 +12,8 @@ jobs:
           node-version: 22
       - run: node --check client.js
       - run: npm test
-      - run: npm pack --dry-run
+      - run: npm run check:version
+      - run: node --test scripts/package-check.mjs
+      - run: npm install --no-save --package-lock=false playwright@1.62.1
+      - run: npx playwright install --with-deps chromium
+      - run: node --test scripts/browser-check.mjs

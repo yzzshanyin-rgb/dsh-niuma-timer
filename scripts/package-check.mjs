@@ -1,0 +1,17 @@
+import assert from 'node:assert/strict'
+import { execFileSync } from 'node:child_process'
+import { readFileSync } from 'node:fs'
+import { test } from 'node:test'
+
+test('packed client, docs, patch and assets match the declared package allowlist', () => {
+  const cwd = new URL('../', import.meta.url)
+  const pkg = JSON.parse(readFileSync(new URL('package.json', cwd)))
+  const [pack] = JSON.parse(execFileSync('npm', ['pack', '--dry-run', '--json', '--ignore-scripts'], { cwd }))
+  const allowed = pkg.files.flatMap(item => item === 'locale/*.json' ? ['locale/en.json', 'locale/zh.json'] : [item])
+  assert.equal(pack.version, pkg.version)
+  assert.deepEqual(pack.files.map(file => file.path).sort(), [...allowed, 'package.json'].sort())
+  for (const entry of ['./client', './icon', '.']) {
+    assert(allowed.includes(pkg.exports[entry].slice(2)))
+  }
+  assert(allowed.includes(pkg.dsh.bundle.patch.slice(2)))
+})
