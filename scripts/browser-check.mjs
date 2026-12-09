@@ -8,7 +8,7 @@ const marker = '    // ---------- plugin ----------'
 const source = await readFile(new URL('../client.js', import.meta.url), 'utf8')
 assert(source.includes(marker))
 const fixture = source.replace(marker, `    window.timer = {
-      readLegacyConfig, loadConfig, commitPatch, deliverReminder, updateLedger, clock, subscribeClock, nextClockTime
+      readLegacyConfig, loadConfig, commitPatch, deliverReminder, updateLedger, clock, subscribeClock, nextClockTime, localReminders, pendingLedgerSync
     };
 ` + marker)
 
@@ -108,7 +108,7 @@ test('Chromium shares configuration, claims and clock resources across the expec
       const { cfg } = await timer.loadConfig(false)
       const now = new Date(2026, 11, 7, hour, minute).getTime()
       const notify = { preEnd: true, atEnd: true, lead: 10 }
-      return timer.nextClockTime(now, { ...cfg, notify }, false, false, true) - now
+      return timer.nextClockTime(now, { ...cfg, notify }, false, false, true, timer.localReminders) - now
     }, [hour, minute])
     assert.equal(await nextWake(first, 17, 55), 15000)
     assert.equal((await Promise.all([show(first, day, 'preEnd'), show(second, day, 'preEnd')])).filter(Boolean).length, 1)
@@ -219,6 +219,29 @@ test('Chromium shares configuration, claims and clock resources across the expec
         assert.deepEqual(snapshots.stores, ['config', 'meta'])
       } finally { await context.close() }
     }
+
+    const kept = await first.evaluate(() => {
+      const oldKey = '2026-12-08:atEnd'
+      const cutoffKey = '2026-12-09:preEnd'
+      for (const ledger of [timer.localReminders, timer.pendingLedgerSync]) {
+        ledger.clear()
+        ledger.add(oldKey)
+        ledger.add(cutoffKey)
+      }
+      let now = new Date(2027, 0, 7, 23, 59).getTime()
+      timer.clock.now = () => now
+      const stop = timer.subscribeClock({ next: at => at + 60000, refresh() {} })
+      const before = timer.localReminders.has(oldKey) && timer.pendingLedgerSync.has(oldKey)
+      now = new Date(2027, 0, 8, 0, 0).getTime()
+      window.dispatchEvent(new Event('pageshow'))
+      stop()
+      return { before, presented: [...timer.localReminders], pending: [...timer.pendingLedgerSync] }
+    })
+    assert.deepEqual(kept, {
+      before: true,
+      presented: ['2026-12-09:preEnd'],
+      pending: ['2026-12-09:preEnd']
+    })
 
     const counts = await first.evaluate(() => {
       const active = new Set()

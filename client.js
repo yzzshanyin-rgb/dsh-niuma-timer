@@ -860,10 +860,23 @@ window.__ModuleLoader__.load({
     var pendingLedgerSync = new Set()
     var ledgerSyncInProgress = false
     var reminderSequence = 0
+    var lastReminderPruneDay
 
     function reminderCutoff(day) {
       var parts = day.split('-').map(Number)
       return dateKey(new Date(parts[0], parts[1] - 1, parts[2] - 30))
+    }
+
+    function pruneReminderMemory(day) {
+      if (day === lastReminderPruneDay) { return }
+      lastReminderPruneDay = day
+      var cutoff = reminderCutoff(day)
+      var ledgers = [localReminders, pendingLedgerSync]
+      ledgers.forEach(function (ledger) {
+        ledger.forEach(function (key) {
+          if (key < cutoff) { ledger.delete(key) }
+        })
+      })
     }
 
     function readLegacyFired(day) {
@@ -934,8 +947,6 @@ window.__ModuleLoader__.load({
       var key = day + ':' + kind
       if (ongoingReminders.has(key) || localReminders.has(key) && !pendingLedgerSync.size) { return }
       ongoingReminders.add(key)
-      var cutoff = reminderCutoff(day)
-      localReminders.forEach(function (entry) { if (entry < cutoff) { localReminders.delete(entry) } })
       var token = globalThis.crypto?.randomUUID?.() || Math.random().toString(36) + ':' + (++reminderSequence)
       var shared = true
       var claimed = false
@@ -2719,6 +2730,7 @@ window.__ModuleLoader__.load({
       clearTimeout(clockTimer)
       clockTimer = null
       if (!clockSubscribers.size) { return }
+      pruneReminderMemory(dateKey(new Date(now)))
       var next = Infinity
       clockSubscribers.forEach(function (entry) { next = Math.min(next, entry.next(now)) })
       clockTimer = setTimeout(refreshClock, Math.max(1, next - now))
@@ -2749,7 +2761,7 @@ window.__ModuleLoader__.load({
       }
     }
 
-    function nextClockTime(now, cfg, visible, live, trusted) {
+    function nextClockTime(now, cfg, visible, live, trusted, presented) {
       var date = new Date(now)
       var midnight = new Date(date.getFullYear(), date.getMonth(), date.getDate() + 1).getTime()
       // An absolute minute-boundary wake also detects device clock and timezone changes.
@@ -2775,7 +2787,7 @@ window.__ModuleLoader__.load({
         untilEnd: Math.max(0, timeline.endSec - timeline.nowSec),
         pastEnd: timeline.nowSec - timeline.endSec
       })
-      if (kind && !localReminders.has(dateKey(date) + ':' + kind)) {
+      if (kind && !presented.has(dateKey(date) + ':' + kind)) {
         next = Math.min(next, now + 15000)
       }
       return next
@@ -2941,7 +2953,8 @@ window.__ModuleLoader__.load({
         return subscribeClock({
           next: function (at) {
             var policy = clockPolicy.current
-            return nextClockTime(at, policy.cfg, document.visibilityState === 'visible' && policy.visible, policy.live, policy.trusted)
+            var visible = document.visibilityState === 'visible' && policy.visible
+            return nextClockTime(at, policy.cfg, visible, policy.live, policy.trusted, localReminders)
           },
           refresh: function (at) {
             if (document.visibilityState === 'visible') { setTick(at) }

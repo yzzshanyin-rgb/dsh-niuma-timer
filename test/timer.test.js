@@ -299,12 +299,25 @@ test('unset chip suppresses every sample amount and shows a setup entry', () => 
 
 test('clock keeps second ticks in the foreground and wakes for the first reminder boundary', () => {
   const cfg = { ...cloneDefaults(), notify: { preEnd: true, atEnd: true, lead: 10 } }
+  const presented = new Set()
   const at = wednesday(17, 49, 59, 400).getTime()
-  assert.equal(nextClockTime(at, cfg, false, false, true), wednesday(17, 50).getTime())
+  assert.equal(nextClockTime(at, cfg, false, false, true, presented), wednesday(17, 50).getTime())
   const midday = wednesday(12, 30, 11, 350).getTime()
-  assert.equal(nextClockTime(midday, cfg, true, true, true), wednesday(12, 30, 12).getTime())
-  assert.equal(nextClockTime(midday, cfg, false, true, true), wednesday(12, 31).getTime())
-  assert.equal(nextClockTime(midday, cfg, true, true, false), wednesday(12, 31).getTime())
+  assert.equal(nextClockTime(midday, cfg, true, true, true, presented), wednesday(12, 30, 12).getTime())
+  assert.equal(nextClockTime(midday, cfg, false, true, true, presented), wednesday(12, 31).getTime())
+  assert.equal(nextClockTime(midday, cfg, true, true, false, presented), wednesday(12, 31).getTime())
+})
+
+test('clock skips a presented reminder only for the same date and kind', () => {
+  const cfg = { ...cloneDefaults(), notify: { preEnd: true, atEnd: true, lead: 10 } }
+  const at = wednesday(17, 55).getTime()
+  const next = (time, presented) => nextClockTime(time, cfg, false, false, true, presented) - time
+  const presented = new Set(['2026-12-01:preEnd'])
+  assert.equal(next(at, presented), 15000)
+  presented.add('2026-12-02:preEnd')
+  assert.equal(next(at, presented), 60000)
+  assert.equal(next(wednesday(18, 30).getTime(), presented), 15000)
+  assert.equal(next(at, new Set()), 15000)
 })
 
 test('system sends only with permission and uses separate tags for formal and test alerts', () => {

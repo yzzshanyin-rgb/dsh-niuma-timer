@@ -2,7 +2,7 @@
 
 DeepSeek Harness（DSH）插件，在会话输入框上方显示基于计划工时的收入预估，并提供工作日日历、今日时间轴、下班提醒与主动加班计时。
 
-当前版本 `1.9.0`
+当前版本 `1.9.1`
 
 [安装与排查](#安装)
 
@@ -194,7 +194,7 @@ DeepSeek Harness（DSH）插件，在会话输入框上方显示基于计划工�
 
 首次运行或跳过引导时，胶囊显示「未设置」。演示金额可在详情单独预览。损坏的配置可在详情重试、进入基础设置或导出原始值。备份可能含明文薪资，下载前需要确认。若需回滚，停用新版并关闭所有新版窗口，备份新数据库和旧键，将新配置的旧版兼容字段导回 `dsh-niuma-timer.v1`，再安装指定的旧版。无法确认字段映射时保留两份数据。主动加班计时使用独立键 `dsh-niuma-timer.overtime.v1`，保存本地日期、排班标识和确认起点。
 
-正式提醒记录保存在 IndexedDB 数据库 `dsh-niuma-timer.reminders` 的 `fired` 存储区，以本地日期和提醒类型作为复合键。同一 DSH profile 中共用浏览器存储的窗口共享账本。升级时读取旧 `localStorage` 提醒标记（`dsh-niuma-timer.fired.v1`），处理正式提醒时清理超过 30 天的记录。提醒先认领，有效期为 15 秒，显示前再次核对最新设置和当前时间。共享账本故障会降级为本窗口去重。系统通知依赖现有权限，插件只确认尝试发出。配置、计时和提醒记录都留在本地。
+正式提醒记录保存在 IndexedDB 数据库 `dsh-niuma-timer.reminders` 的 `fired` 存储区，以本地日期和提醒类型作为复合键。同一 DSH profile 中共用浏览器存储的窗口共享账本。升级时读取旧 `localStorage` 提醒标记（`dsh-niuma-timer.fired.v1`），处理正式提醒时清理 IndexedDB 中超过 30 天的记录。窗口内的去重和待补写记录在本地日期切换时清理。提醒先认领，有效期为 15 秒，显示前再次核对最新设置和当前时间。共享账本故障会降级为本窗口去重。系统通知依赖现有权限，插件只确认尝试发出。配置、计时和提醒记录都留在本地。
 
 
 ## 安装
@@ -234,12 +234,12 @@ tarball="$(npm pack --silent)" &&
 `assets/icon-180.png` 是供插件市场从 GitHub 读取的卡片图标。安装包使用 `icon.svg`。
 
 ```bash
-npm test
+npm run test:unit
 npm run check:version
 npm pack --dry-run
 ```
 
-完整回归与 GitHub CI 使用同一个入口，包含包内容检查和真实 Chromium 的存储测试。
+`npm run test:unit` 运行单测和包内容检查，无需安装 Playwright。完整回归和 GitHub CI 还会运行 Chromium 的真实存储测试。
 
 ```bash
 npm install --no-save --package-lock=false playwright@1.62.1
