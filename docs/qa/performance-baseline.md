@@ -19,15 +19,20 @@
 
 ## 阶段状态
 
-正式性能门槛为 **BLOCKED**。当前记录是前台 3 秒、堆观测 5 秒的探测，不能代替 10 分钟前台、10 分钟实际后台及 30 分钟堆观察。无头 Chromium 把切至另一标签页后的原测试页继续标为可见，按后台场景记录为 BLOCKED。原生长任务阈值、长期泄漏与 CPU 预算仍需用正式采样验证。
+正式性能门槛为 **BLOCKED**。已归档的首次探测在无头 Chromium 中保持页面可见，前台只有 3 秒，堆观测只有 5 秒。正式验收需要每种情景分别做 3 轮，每轮包含 10 分钟前台、10 分钟实际后台和 30 分钟堆观察，共约 7.5 小时采样。长期内存、CPU 预算、设置交互、生命周期保留堆和长任务归因仍需核对。
+
+后续通过 Chrome 独立用户配置启动有窗口浏览器，再用 Playwright 1.62.1 的 CDP 默认上下文连接，关闭 Playwright 的默认覆盖项。关闭插件的三轮准备检查均观察到同窗标签切换的 `visible → hidden → visible`，也记录到了实际后台样本。一次前台采样中途变为 `hidden`，被标记为 BLOCKED。该次尝试在 1.9.1 第一轮未恢复到可见状态。独立运行最终版 `preflight` 时，关闭插件的第一轮进入真实后台，但未恢复到可见状态，因此提前退出。记录见 [top1-performance-headed-probe.jsonl](top1-performance-headed-probe.jsonl)。
 
 ## 复测命令
 
-准备两个独立 tarball，使用项目已有的 Playwright 开发环境。向脚本传入实际 DSH CLI 和 Chromium 可执行路径。建议在能验证标签页真实转入后台的隔离机器运行。
+准备两个经过校验的 tarball、支持 `connectOverCDP(..., { noDefaults: true })` 的 Playwright，以及可以固定供电和窗口状态的独立桌面机器。向脚本传入实际 DSH CLI 和 Chromium 可执行路径。先运行 `preflight`，核对三种配置均出现同窗标签的真实可见性变化。
 
 ```sh
+DSH_CLI=/path/to/dsh CHROMIUM_EXECUTABLE=/path/to/chromium NIUMA_PERF_HEADED=1 \
+  node scripts/top1-perf.mjs /path/to/1.9.1.tgz /path/to/1.9.2.tgz preflight
+
 DSH_CLI=/path/to/dsh CHROMIUM_EXECUTABLE=/path/to/chromium NIUMA_PERF_HEADED=1 \
   node scripts/top1-perf.mjs /path/to/1.9.1.tgz /path/to/1.9.2.tgz full > top1-full.jsonl
 ```
 
-正式模式每轮依序等待 600 秒前台、600 秒后台、1800 秒 GC 后堆观察。若页面未真正转后台，脚本记录 BLOCKED。运行期间固定供电和其他负载。长期运行、原生挂载循环以及探测中无法归因的长任务须结合结果核对，不能用零采样或探测结果判 PASS。
+正式模式使用有窗口的独立浏览器。运行期间保持机器唤醒，避免切换应用、锁屏或覆盖测试窗口，并固定供电和其他负载。若页面未转换到所需状态或采样中途改变可见性，脚本保留诊断并以非零状态退出。最终验收还需要结合真实宿主的设置交互、30 次原生挂载/卸载后的保留堆及长任务归因逐项核对。

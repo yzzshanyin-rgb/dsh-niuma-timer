@@ -1,0 +1,18 @@
+{"mode":"smoke","kind":"core-ms","version":"1.9.1","initialize":{"count":300,"median":0.007332999999988488,"p95":0.08933300000001054},"compute":{"count":3000,"median":0.019917000000020835,"p95":0.058334000000002106}}
+{"mode":"smoke","kind":"core-ms","version":"1.9.2","initialize":{"count":300,"median":0.007791999999994914,"p95":0.06954200000001265},"compute":{"count":3000,"median":0.018916999999987638,"p95":0.04920899999999051}}
+{"mode":"smoke","kind":"visibility-preflight","label":"plugin-off","run":1,"foreground":true,"background":true,"restored":true,"status":"PASS"}
+{"mode":"smoke","kind":"host","label":"plugin-off","run":1,"phase":"foreground","elapsedMs":3003.84375,"rendererCpuPercent":0.32108860522455607,"heapBytes":31318556,"pluginClockWakes":0,"longTasksMs":[]}
+{"mode":"smoke","kind":"host","label":"plugin-off","run":1,"phase":"background","elapsedMs":3007.1182500000014,"rendererCpuPercent":0.2531992215470741,"heapBytes":31340072,"pluginClockWakes":0,"longTasksMs":[]}
+{"mode":"smoke","kind":"heap-after-gc","label":"plugin-off","run":1,"observedMs":5000,"samples":[24810244,24810244,24810244,24810244]}
+{"mode":"smoke","kind":"visibility-preflight","label":"plugin-off","run":2,"foreground":true,"background":true,"restored":true,"status":"PASS"}
+{"mode":"smoke","kind":"host","label":"plugin-off","run":2,"phase":"foreground","status":"BLOCKED","reason":"Chromium visibility changed or did not match the measured phase","startVisibility":"visible","endVisibility":"hidden","transitions":1}
+{"mode":"smoke","kind":"host","label":"plugin-off","run":2,"phase":"background","elapsedMs":3006.2484170000025,"rendererCpuPercent":0.04780044097067704,"heapBytes":29421428,"pluginClockWakes":0,"longTasksMs":[]}
+{"mode":"smoke","kind":"heap-after-gc","label":"plugin-off","run":2,"observedMs":5000,"samples":[24962932,24950852,24954556,25021584]}
+{"mode":"smoke","kind":"visibility-preflight","label":"plugin-off","run":3,"foreground":true,"background":true,"restored":true,"status":"PASS"}
+{"mode":"smoke","kind":"host","label":"plugin-off","run":3,"phase":"foreground","elapsedMs":3003.2119159999966,"rendererCpuPercent":0.23651344622595083,"heapBytes":29404508,"pluginClockWakes":0,"longTasksMs":[]}
+{"mode":"smoke","kind":"host","label":"plugin-off","run":3,"phase":"background","elapsedMs":3005.4761660000004,"rendererCpuPercent":0.022093005012371127,"heapBytes":29437792,"pluginClockWakes":0,"longTasksMs":[]}
+{"mode":"smoke","kind":"heap-after-gc","label":"plugin-off","run":3,"observedMs":5000,"samples":[24963624,24963624,24963688,24963688]}
+{"mode":"smoke","kind":"visibility-preflight","label":"baseline","run":1,"foreground":true,"background":true,"restored":false,"status":"BLOCKED"}
+{"mode":"preflight","kind":"core-ms","version":"1.9.1","initialize":{"count":300,"median":0.007125000000002046,"p95":0.07379099999999994},"compute":{"count":3000,"median":0.019457999999985987,"p95":0.032083000000000084}}
+{"mode":"preflight","kind":"core-ms","version":"1.9.2","initialize":{"count":300,"median":0.007709000000005517,"p95":0.0716250000000116},"compute":{"count":3000,"median":0.019333000000017364,"p95":0.06312500000001364}}
+{"mode":"preflight","kind":"visibility-preflight","label":"plugin-off","run":1,"foreground":true,"background":true,"restored":false,"status":"BLOCKED"}

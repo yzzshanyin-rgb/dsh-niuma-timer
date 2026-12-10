@@ -20,3 +20,12 @@ Desktop renderer Chromium 152.0.7977.130
 DSH Desktop 0.2.2-rc.5: candidate upgrades original slot, old settings visible, detail closes and editor accepts input
 Desktop renderer Chromium 152.0.7977.130
 DSH Desktop 0.2.2-rc.5: removal restores plain native slot and input
+
+2026-12-10 follow-up / macOS 27.0.1 arm64 / Desktop 0.2.2-rc.5
+Desktop Chromium 152.0.7977.130
+PASS native Electron renderer zoom, detail and input [ 1, 1.25, 1.5 ]
+PASS native Desktop language changed from Chinese to English, capsule labels changed
+PASS native Desktop language restored Chinese with localized capsule
+PASS Desktop native composer / synthetic localhost SSE {"enabled":true,"prompt":"TOP1 fixture send while enabled"}
+PASS Desktop native composer / synthetic localhost SSE {"enabled":false,"prompt":"TOP1 fixture send while disabled"}
+PASS Desktop native composer / synthetic localhost SSE {"enabled":true,"prompt":"TOP1 fixture send after re-enable"}
