@@ -13,6 +13,7 @@ var DEFAULTS = {
   onboard: 'none',
   // ---- 迷你仪表盘显示设置 ----
   mode: 'full',        // 'mini' | 'full' | 'fun'
+  historyEnabled: false,
   hideMoney: false,    // 隐藏所有金额，只留工作进度
   hidden: false,       // 一键隐藏胶囊（留一个极小的恢复点）
   place: 'center',     // 'left' | 'center' | 'right'

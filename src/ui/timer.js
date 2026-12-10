@@ -5,10 +5,11 @@ import { getDayType, monthWorkdays, workdaysBeforeToday } from '../core/calendar
 import { blankConfig, CHIP_FIELDS, cloneDefaults, draftErrorField, draftOf, ERR_KEY, sameDraft, validSalary, validateDraft } from '../core/config.js'
 import { dateKey } from '../core/date.js'
 import { compute } from '../core/income.js'
-import { overtimeIsValid } from '../core/overtime.js'
+import { assessActivity, eligibleOvertime } from '../core/overtime-history.js'
 import { nextClockTime, reminderKind } from '../core/reminder.js'
 import { timelineOf } from '../core/schedule.js'
 import { resolveTheme, systemPrefersDark } from '../host/theme.js'
+import { HISTORY_SIGNAL } from '../services/history-db.js'
 import { OVERTIME_SIGNAL } from '../services/overtime-service.js'
 import { DATA_SIGNAL } from '../services/storage.js'
 import { clockTxt, countdownTxt, currency, describeConflict, durTxt, money } from './format.js'
@@ -19,10 +20,12 @@ import { createDiagnostics } from './components/diagnostics.js'
 import { createEstimate } from './components/estimate.js'
 import { createOverlays } from './components/overlays.js'
 import { createSettings } from './components/settings.js'
+import { createHistoryPanel } from './components/history.js'
+import { createOvertimeControls } from './components/overtime.js'
 
 export function createTimer(host, services) {
   const { React, h, readLocale, subscribeLocale, translate, systemNotify } = host
-  const { clock, store, overtime, reminders } = services
+  const { clock, store, overtime, reminders, history } = services
   const { loadConfig, commitPatch, readLegacyConfig } = store
   const { changeOvertime } = overtime
   const { deliverReminder, localReminders, pendingLedgerSync, syncPendingLedger } = reminders
@@ -33,6 +36,8 @@ export function createTimer(host, services) {
   const { Settings, ScheduleFields, DisplaySettings, NotifySettings, Day } = createSettings(host, Chip, Preview)
   const { FloatingPanel, LeaveConfirm, Onboard, Reminder, Toast } = createOverlays(host, layoutDiagnostics, Preview, ScheduleFields)
   const useLatestCallback = createLatestCallback(React)
+  const HistoryPanel = createHistoryPanel(host,history,overtime)
+  const OvertimeControls = createOvertimeControls(host)
 
   function NiumaTimer() {
     var report = layoutDiagnostics()
@@ -54,6 +59,14 @@ export function createTimer(host, services) {
     var notifyState = React.useState(false)
     var showNotify = notifyState[0]
     var setShowNotify = notifyState[1]
+    const [showHistory,setShowHistory] = React.useState(false)
+    const [historyRevision,setHistoryRevision] = React.useState(0)
+    const [historyError,setHistoryError] = React.useState(false)
+    const historySchedule = React.useRef({ next:Infinity })
+    const historyTick = React.useRef(() => {})
+    const clockSample = React.useRef(null)
+    const overtimeIntent = React.useRef(null)
+    const [overtimeBusy,setOvertimeBusy] = React.useState(false)
     var bannerState = React.useState(null)
     var banner = bannerState[0]
     var setBanner = bannerState[1]
@@ -195,11 +208,12 @@ export function createTimer(host, services) {
         next: function (at) {
           var policy = clockPolicy.current
           var visible = document.visibilityState === 'visible' && policy.visible
-          return nextClockTime(at, policy.cfg, visible, policy.live, policy.trusted, localReminders)
+          return Math.min(historySchedule.current.next, nextClockTime(at, policy.cfg, visible, policy.live, policy.trusted, localReminders))
         },
         refresh: function (at) {
           if (document.visibilityState === 'visible') { setTick(at) }
           reminderTick.current()
+          historyTick.current(at)
         }
       })
     }, [])
@@ -232,8 +246,10 @@ export function createTimer(host, services) {
       return { total: monthWorkdays(now, cfg.overrides), elapsed: workdaysBeforeToday(now, cfg.overrides) }
     }, [todayKey, cfg.overrides, estimateConfig.schedule, serviceDate, timeZone])
     var r = compute(estimateConfig, now, tl, calendar)
-    var active = trusted && overtimeIsValid(overtime, cfg, now, r)
-    var statusKey = !trusted ? 'tlNoSchedule' : active ? 'stOvertime' : {
+    var active = Boolean(overtime)
+    const canStart = React.useMemo(() => Boolean(trusted && eligibleOvertime(cfg,tick)),
+      [trusted,cfg,todayKey,r.status,tl.previous?.serviceDate,timeZone])
+    var statusKey = active ? 'stOvertime' : !trusted ? 'tlNoSchedule' : {
       working: 'stWorking', break: tl.serviceDate && !tl.simple ? 'scheduleIntervalBreak' : 'stBreak', off: 'stOff', idle: 'stIdle',
       rest: 'stRest', invalid: 'tlNoSchedule'
     }[r.status]
@@ -255,8 +271,25 @@ export function createTimer(host, services) {
       : null
 
     React.useEffect(function () {
-      if (ready && trusted) { refreshOvertime() }
-    }, [todayKey, snapshot.revision, ready, trusted, active])
+      if (ready) {
+        refreshOvertime()
+        refreshHistory()
+      }
+    }, [todayKey, snapshot.revision, ready, timeZone])
+
+    React.useEffect(function () {
+      if (!overtime || overtime.state !== 'active' || document.visibilityState !== 'visible') {
+        clockSample.current = null
+        return
+      }
+      const perf = performance.now()
+      const last = clockSample.current
+      clockSample.current = { tick, perf, id:overtime.id }
+      const elapsed = last && perf-last.perf
+      const drift = Boolean(last?.id === overtime.id && elapsed <= 120000 &&
+        Math.abs(tick-last.tick-elapsed) >= 300000)
+      if (assessActivity(overtime,cfg,tick,drift)==='needsConfirmation') refreshOvertime(drift)
+    }, [tick,overtime,cfg])
 
     function acceptConfig(saved, keepDraft) {
       var previous = snapshotRef.current
@@ -309,24 +342,35 @@ export function createTimer(host, services) {
           channel.current = new BroadcastChannel(DATA_SIGNAL)
           channel.current.onmessage = function (event) {
             if (event.data === OVERTIME_SIGNAL) { refreshOvertime() }
+            else if (event.data === HISTORY_SIGNAL) { refreshConfig(); setHistoryRevision(value=>value+1) }
             else { refreshConfig() }
           }
         }
       } catch (e) { /* Focus and storage events also refresh the authoritative record. */ }
       function onStorage(event) {
         if (event.key === OVERTIME_SIGNAL || event.key === null) { refreshOvertime() }
-        if (event.key === DATA_SIGNAL || event.key === null) { refreshConfig() }
+        if (event.key === DATA_SIGNAL || event.key === HISTORY_SIGNAL || event.key === null) { refreshConfig() }
+        if (event.key === HISTORY_SIGNAL || event.key === null) setHistoryRevision(value=>value+1)
       }
-      function onResume() { refreshConfig(); refreshOvertime() }
+      function resetClockSample() { clockSample.current = null }
+      function onResume() {
+        clockSample.current = null
+        setHistoryRevision(value=>value+1)
+        refreshConfig()
+        refreshOvertime()
+        refreshHistory()
+      }
       window.addEventListener('storage', onStorage)
       window.addEventListener('focus', onResume)
       window.addEventListener('pageshow', onResume)
+      document.addEventListener('visibilitychange', resetClockSample)
       refreshConfig()
       return function () {
         mounted.current = false
         window.removeEventListener('storage', onStorage)
         window.removeEventListener('focus', onResume)
         window.removeEventListener('pageshow', onResume)
+        document.removeEventListener('visibilitychange', resetClockSample)
         if (channel.current) { channel.current.close(); channel.current = null }
       }
     }, [])
@@ -339,57 +383,103 @@ export function createTimer(host, services) {
       catch (e) { /* Focus and pageshow still reload the record. */ }
     }
 
-    function acceptOvertime(result) {
-      overtimeState[1](function (previous) {
-        return !previous || result.record.revision > previous.revision ? result.record : previous
-      })
-      if (result.status !== 'saved') { return }
-      try { channel.current?.postMessage(OVERTIME_SIGNAL) } catch (e) { /* Storage event fallback. */ }
-      try { localStorage.setItem(OVERTIME_SIGNAL, String(result.record.revision)) }
-      catch (e) { /* Resume reads the authoritative record. */ }
+    function announceHistory() {
+      setHistoryRevision(value=>value+1)
+      try { channel.current?.postMessage(HISTORY_SIGNAL) } catch {}
+      try { localStorage.setItem(HISTORY_SIGNAL, String(clock.now())) } catch {}
     }
 
-    async function refreshOvertime() {
-      if (!mounted.current || snapshotRef.current.state !== 'valid') { return }
-      var version = mountVersion.current
+    const historyChanged = useLatestCallback(function () {
+      announceHistory()
+      refreshConfig()
+      refreshOvertime()
+      refreshHistory()
+    })
+
+    async function refreshHistory() {
+      const plan = historySchedule.current
+      if (!mounted.current || plan.pending) return
+      plan.pending = true
+      // While a transaction is pending the shared clock must use its normal cadence.
+      plan.next = Infinity
+      const version = mountVersion.current
+      const live = () => mounted.current && version===mountVersion.current
       try {
-        var result = await changeOvertime('recover')
-        if (mounted.current && version === mountVersion.current) { acceptOvertime(result) }
-      } catch (e) {
-        if (mounted.current && version === mountVersion.current) { overtimeError[1]('otSaveFailed') }
+        let result = await history.reconcile(plan.generation)
+        if (result.status==='conflict' && live()) result = await history.reconcile()
+        if (!live()) return
+        plan.generation = result.generation
+        setHistoryError(false)
+        const next = new Date(clock.now())
+        next.setHours(24,0,0,0)
+        plan.next = Math.min(result.nextAtMs ?? Infinity, snapshotRef.current.cfg.historyEnabled ? next.getTime() : Infinity)
+        if (result.changed) announceHistory()
+      } catch {
+        if (live() && (snapshotRef.current.cfg.historyEnabled || showHistory)) setHistoryError(true)
+        if (live() && snapshotRef.current.cfg.historyEnabled) plan.next = clock.now()+60000
+      } finally {
+        plan.pending = false
+        if (live()) planClock(clock.now())
+      }
+    }
+    historyTick.current = at => { if (at >= historySchedule.current.next) refreshHistory() }
+
+    function acceptOvertime(result) {
+      overtimeState[1](previous => !previous || result.record.revision > previous.revision ? result.record : previous)
+      if (result.status !== 'saved') return
+      try { channel.current?.postMessage(OVERTIME_SIGNAL) } catch {}
+      try { localStorage.setItem(OVERTIME_SIGNAL, String(result.record.revision)) } catch {}
+    }
+
+    async function refreshOvertime(drift = false) {
+      if (!mounted.current || overtimePending.current) return
+      const version = mountVersion.current
+      try {
+        const result = await changeOvertime('recover',undefined,undefined,{ clockDrift:drift })
+        if (mounted.current && version===mountVersion.current) acceptOvertime(result)
+      } catch {
+        if (mounted.current && version===mountVersion.current) overtimeError[1]('otSaveFailed')
       }
     }
 
-    async function toggleOvertime() {
-      if (overtimePending.current) { return }
-      var action = active ? 'stop' : 'start'
-      var clicked = clock.now()
-      var version = mountVersion.current
-      function live() { return mounted.current && version === mountVersion.current }
-      overtimePending.current = true
+    const mutateOvertime = useLatestCallback(async function (action, options) {
+      if (overtimePending.current) return false
+      const version = mountVersion.current
+      const live=()=>mounted.current && version===mountVersion.current
+      const id = overtime?.id
+      const prior = overtimeIntent.current
+      const operationId = prior && prior.action===action && prior.id===id ? prior.operationId : services.overtime.operationId()
+      if (!operationId) { overtimeError[1]('otSaveFailed'); return false }
+      overtimeIntent.current={ action,id,operationId }
+      overtimePending.current=true
+      setOvertimeBusy(true)
       try {
-        var known = overtimeRecord?.revision ? overtimeRecord : (await changeOvertime('recover')).record
-        var result = await changeOvertime(action, known.revision, clicked)
-        if (!live()) { return }
+        const known = overtimeRecord?.revision ? overtimeRecord : (await changeOvertime('recover')).record
+        const result = await changeOvertime(action,known.revision,undefined,{ ...options,id,operationId })
+        if (!live()) return false
         acceptOvertime(result)
         setTick(clock.now())
-        var error = result.status === 'conflict' ? 'otConflict' : result.status === 'blocked' ? 'otSaveFailed' : ''
-        overtimeError[1](error)
-        if (result.status === 'saved') { showToast(T(action === 'stop' ? 'otStopped' : 'otStarted')) }
-      } catch (e) {
-        if (live()) { overtimeError[1]('otSaveFailed') }
-      } finally { overtimePending.current = false }
-    }
+        const done = result.status==='saved' && (action==='start' ? Boolean(result.record.entry) : !result.record.entry) ||
+          result.status==='unchanged'
+        overtimeError[1](done ? '' : result.status==='conflict' ? 'otConflict' :
+          result.status==='invalid' ? 'hisInvalidTimes' : 'otSaveFailed')
+        if (done) {
+          overtimeIntent.current=null
+          if (result.status==='saved') showToast(T(action==='start' ? 'otStarted' : 'otStopped'))
+          if (action!=='start') announceHistory()
+        }
+        return done
+      } catch {
+        if (live()) overtimeError[1]('otSaveFailed')
+        return false
+      } finally {
+        overtimePending.current=false
+        if (live()) setOvertimeBusy(false)
+      }
+    })
 
-    var overtimeControls = trusted && ready && !problem && r.status === 'off' && !r.incomeIssue ? h('div', { className: 'nt-actions' },
-      active ? h('span', { className: 'nt-note' }, T('otConfirmed', {
-        n: Math.floor((tick - Date.parse(overtime.confirmedAt)) / 60000)
-      })) : null,
-      overtimeError[0] ? h('span', { className: 'nt-err', role: 'alert' }, T(overtimeError[0])) : null,
-      overtimeError[0] === 'otSaveFailed' ? h(DiagnosticCopy, { T: T, code: 'OVERTIME_WRITE', storage: 'unavailable' }) : null,
-      h('button', { key: active ? 'stop' : 'start', className: 'nt-btn', type: 'button', onClick: toggleOvertime },
-        T(active ? 'otStop' : 'otStart'))
-    ) : null
+    const overtimeControls = ready ? h(OvertimeControls,{ T,activity:overtime,tick,now:clock.now,
+      canStart:canStart && !problem,busy:overtimeBusy,error:overtimeError[0],mutate:mutateOvertime }) : null
 
     function boundary(at, serviceDate) {
       const label = formatBoundary(at, serviceDate)
@@ -496,6 +586,7 @@ export function createTimer(host, services) {
       setFocusRequest(null)
       setShowDisplay(section === 'display')
       setShowNotify(section === 'notify')
+      setShowHistory(section === 'history')
       if (section === 'close') { setOpen(false) }
     }
 
@@ -840,7 +931,8 @@ export function createTimer(host, services) {
           h('span', { className: 'nt-foot-actions' },
             secBtn(T('edit'), 'form', showForm),
             secBtn(T('displayTitle'), 'display', showDisplay),
-            secBtn(T('notifyTitle'), 'notify', showNotify))
+            secBtn(T('notifyTitle'), 'notify', showNotify),
+            secBtn(T('hisTitle'), 'history', showHistory))
         ),
 
         showForm ? h(Settings, {
@@ -874,7 +966,12 @@ export function createTimer(host, services) {
           cfg: cfg,
           T: T,
           onChange: applyNotify
-        }) : null
+        }) : null,
+        showHistory ? h(HistoryPanel,{ T,today:todayKey,hideMoney:moneyHidden,
+          refresh:historyRevision + ':' + snapshot.revision,notify:historyChanged }) : null,
+        historyError ? h('div',null,h('p',{ className:'nt-err',role:'status' },T('hisStorage')),
+          h(DiagnosticCopy,{ T,code:'HISTORY_WRITE',storage:'unavailable' })) : null,
+        overtimeError[0]==='otSaveFailed' ? h(DiagnosticCopy,{ T,code:'OVERTIME_WRITE',storage:'unavailable' }) : null
       )
     )
 

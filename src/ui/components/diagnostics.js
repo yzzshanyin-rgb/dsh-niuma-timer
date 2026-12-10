@@ -4,7 +4,7 @@ export function createDiagnostics({ React, h, ReactDOM }, version, environment =
   var DiagnosticContext = React.createContext ? React.createContext(null) : null
 
   function diagnosticData(code, storage, retries) {
-    var errorCodes = ['RENDER_FAILED', 'LAYOUT_OBSERVER', 'CONFIG_UNAVAILABLE', 'CONFIG_UNSUPPORTED', 'OVERTIME_WRITE', 'REMINDER_LOCAL']
+    var errorCodes = ['RENDER_FAILED', 'LAYOUT_OBSERVER', 'CONFIG_UNAVAILABLE', 'CONFIG_UNSUPPORTED', 'OVERTIME_WRITE', 'REMINDER_LOCAL', 'HISTORY_WRITE']
     return {
       pluginVersion: version,
       hostVersion: null,

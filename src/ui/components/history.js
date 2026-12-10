@@ -1,0 +1,177 @@
+import { addDays, validDateKey } from '../../core/date.js'
+import { overtimeLimit } from '../../core/overtime-history.js'
+import { currency, durTxt } from '../format.js'
+import { wallTime, zonedInput } from '../history-time.js'
+
+function shiftMonth(month, delta) {
+  const [y,m] = month.split('-').map(Number)
+  const date = new Date(0)
+  date.setUTCFullYear(y,m-1+delta,1)
+  return date.toISOString().slice(0,7)
+}
+
+export function createHistoryPanel({React,h}, history, overtime) {
+  const memo = typeof React.memo === 'function' ? React.memo : component => component
+
+  function Record({T, row, generation, onChange}) {
+    const [draft,setDraft] = React.useState(null)
+    const [error,setError] = React.useState('')
+    const [pending,setPending] = React.useState(false)
+    const currentStart = zonedInput(row.startedAtMs,row.zoneId)
+    const currentEnd = zonedInput(row.endedAtMs,row.zoneId)
+    const draftButton = React.useRef(null)
+    React.useLayoutEffect(() => { if (draft) draftButton.current?.focus() }, [Boolean(draft)])
+    async function submit(action) {
+      if (pending) return
+      const intent = action === 'update' ? draft : { revision:row.revision, generation }
+      const input = { id:row.id, expectedRevision:intent.revision, generation:intent.generation }
+      if (action === 'delete' && !window.confirm(T('hisConfirmDeleteOvertime'))) return
+      if (action === 'update') {
+        input.startedAtMs = wallTime(draft.start,row.zoneId,draft.originalStart)
+        input.endedAtMs = wallTime(draft.end,row.zoneId,draft.originalEnd)
+        if (input.startedAtMs === null || input.endedAtMs === null) { setError('hisInvalidTimes'); return }
+        if (input.endedAtMs-input.startedAtMs > overtimeLimit) {
+          if (!window.confirm(T('hisConfirmLong'))) return
+          input.allowLong = true
+        }
+      }
+      setPending(true)
+      try {
+        const response = await (action === 'update' ? overtime.updateRecord(input) : overtime.deleteRecord(input))
+        if (response.status === 'saved') {
+          setDraft(null)
+          setError('')
+          onChange()
+        } else {
+          setError(response.status === 'conflict' ? 'hisConflict' : 'hisInvalidTimes')
+          if (response.status === 'conflict') onChange()
+        }
+      } catch { setError('hisStorage') }
+      finally { setPending(false) }
+    }
+    return h('li', { className:'nt-his-record' },
+      h('p', null, currentStart.replace('T',' ') + ' – ' + currentEnd.replace('T',' '), ' · ', row.zoneId,
+        ' · ', durTxt(row.durationSeconds,T)),
+      draft ? h('div',{className:'nt-his-fields'},
+        h('label',null,T('hisStartTime'),' ',h('input',{ ref:draftButton,type:'datetime-local',step:1,value:draft.start,
+          onChange:e=>setDraft({ ...draft,start:e.target.value }) })),
+        h('label',null,T('hisEndTime'),' ',h('input',{ type:'datetime-local',step:1,value:draft.end,
+          onChange:e=>setDraft({ ...draft,end:e.target.value }) })),
+        h('button',{type:'button',className:'nt-btn primary',disabled:pending,onClick:()=>submit('update')},T('save')),
+        h('button',{type:'button',className:'nt-btn',onClick:()=>{setDraft(null);setError('')}},T('calendarAbort'))) :
+        h('button',{type:'button',className:'nt-btn',onClick:()=>setDraft({
+          start:currentStart,end:currentEnd,revision:row.revision,generation,
+          originalStart:row.startedAtMs,originalEnd:row.endedAtMs,
+        })},T('hisCorrect')),
+      h('button',{type:'button',className:'nt-btn',disabled:pending,onClick:()=>submit('delete')},T('hisDeleteOvertime')),
+      error ? h('p',{className:'nt-err',role:'alert'},T(error)) : null)
+  }
+
+  const HistoryPanel = memo(function HistoryPanel({T,today,hideMoney,refresh,notify}) {
+    const [month,setMonth] = React.useState(today.slice(0,7))
+    const [monthData,setMonthData] = React.useState(null)
+    const [selected,setSelected] = React.useState('')
+    const [detail,setDetail] = React.useState(null)
+    const [error,setError] = React.useState('')
+    const [pending,setPending] = React.useState(false)
+    const [reload,setReload] = React.useState(0)
+    const selectedRef = React.useRef('')
+    const safeMoney = (value,state) => !state ? T('hisMissing') : hideMoney ? T('hisHidden') :
+      Number.isFinite(value) ? currency(value/100) : T('hisHidden')
+    const update = React.useCallback(() => {
+      setReload(n=>n+1)
+      notify()
+    },[notify])
+
+    React.useEffect(() => {
+      let live = true
+      history.listMonth(month).then(data => {
+        if (live) setMonthData(data)
+      },() => { if (live) setError('hisStorage') })
+      return () => { live=false }
+    },[month,refresh,reload,hideMoney])
+    React.useEffect(() => {
+      if (!selected) return
+      let live = true
+      history.getDay(selected).then(data => {
+        if (live) setDetail(data)
+      },() => { if (live) setError('hisStorage') })
+      return () => { live=false }
+    },[selected,refresh,reload,hideMoney])
+
+    function changeMonth(delta) {
+      const value=shiftMonth(month,delta)
+      if (!validDateKey(value+'-01')) return
+      setMonth(value)
+      setSelected('')
+      selectedRef.current=''
+      setDetail(null)
+      setMonthData(null)
+    }
+    function select(date) {
+      selectedRef.current=date
+      setSelected(date)
+      setDetail(null)
+    }
+    async function more() {
+      try {
+        const result=await history.getDay(selected,detail.next)
+        if (selectedRef.current===selected && result.generation===detail.generation) {
+          setDetail(current => ({ ...result,overtime:[...current.overtime,...result.overtime] }))
+        }
+      } catch { setError('hisStorage') }
+    }
+    async function write(action) {
+      if (pending || !monthData) return
+      if (action === 'clear' && !window.confirm(T('hisConfirmClear'))) return
+      if (action === 'day' && !window.confirm(T('hisConfirmDeleteDay',{ date:selected }))) return
+      setPending(true)
+      setError('')
+      try {
+        const result=action==='clear' ? await history.clear(monthData.generation) : action==='day'
+          ? await history.deleteDay(selected,detail.daily.revision,detail.generation)
+          : await history.setEnabled(!monthData.enabled,monthData.configRevision,monthData.generation)
+        if (result.status==='saved') update()
+        else {
+          setError(result.status==='conflict' ? 'hisConflict' : 'hisStorage')
+          if (result.status==='conflict') setReload(n=>n+1)
+        }
+      } catch { setError('hisStorage') }
+      finally { setPending(false) }
+    }
+    const visual = (kind,value,state) => !state ? T('hisMissing') : kind==='rest' ? T('stRest') : durTxt(value,T)
+    const daily=detail?.daily
+    return h('section',{className:'nt-his','aria-label':T('hisTitle')},
+      h('p',{className:'nt-note'},T('hisPrivacy')),
+      h('button',{className:'nt-btn',type:'button',disabled:!monthData||pending,role:'switch',
+        'aria-checked':monthData?.enabled===true,onClick:()=>write('toggle')},T('hisCollect')),
+      monthData ? h('p',{className:'nt-note','aria-live':'polite'},T(monthData.enabled ? 'hisEnabled' : 'hisDisabled')) : null,
+      h('div',{className:'nt-cal-bar'},
+        h('button',{className:'nt-cal-btn',type:'button','aria-label':T('calendarPrev'),onClick:()=>changeMonth(-1)},'‹'),
+        h('strong',{'aria-live':'polite'},month),
+        h('button',{className:'nt-cal-btn',type:'button','aria-label':T('calendarNext'),onClick:()=>changeMonth(1)},'›')),
+      error ? h('div',null,h('p',{className:'nt-err',role:'alert'},T(error)),
+        h('button',{className:'nt-cal-btn',type:'button',onClick:()=>{setError('');setReload(n=>n+1)}},T('cfgRetry'))) : null,
+      monthData && !monthData.rows.some(row=>row.state||row.overtimeCount) ? h('p',{className:'nt-note'},T('hisEmpty')) : null,
+      monthData ? h('table',{className:'nt-his-table'},
+        h('thead',null,h('tr',null,...['hisDate','hisPlanned','hisEstimate','hisConfirmed'].map(key=>h('th',{scope:'col',key},T(key))))),
+        h('tbody',null,monthData.rows.map(row=>h('tr',{key:row.date},
+          h('td',null,h('button',{className:'nt-cal-btn',type:'button','aria-pressed':row.date===selected,
+            'aria-label':row.date,onClick:()=>select(row.date)},row.date.slice(5))),
+          h('td',null,visual(row.dayType,row.plannedSeconds,row.state)),
+          h('td',null,safeMoney(row.estimatedIncomeMinor,row.state)),
+          h('td',null,row.overtimeCount ? durTxt(row.overtimeSeconds,T) : T('hisMissing')))))) : null,
+      selected && detail ? h('div',{className:'nt-pv nt-his-day'},
+        h('h3',null,selected),
+        h('p',null,daily ? T(daily.state==='draft' ? 'hisDraft' : 'hisFinalized') : T('hisMissing')),
+        daily ? h('p',null,visual(daily.dayType,daily.plannedSeconds,daily.state),' · ',safeMoney(daily.estimatedIncomeMinor,daily.state),
+          ' · ',daily.zoneId) : null,
+        daily?.intervals?.length ? h('ul',null,daily.intervals.map(interval=>h('li',{key:interval.startAtMs},
+          zonedInput(interval.startAtMs,daily.zoneId).replace('T',' ')+' – '+zonedInput(interval.endAtMs,daily.zoneId).replace('T',' ')))) : null,
+        daily ? h('button',{className:'nt-btn',type:'button',disabled:pending,onClick:()=>write('day')},T('hisDeleteDay')) : null,
+        h('ul',null,detail.overtime.map(row=>h(Record,{T,row,generation:detail.generation,onChange:update,key:row.id}))),
+        detail.next ? h('button',{className:'nt-btn',type:'button',onClick:more},T('hisMore')) : null) : null,
+      h('button',{className:'nt-btn',type:'button',disabled:!monthData||pending,onClick:()=>write('clear')},T('hisClear')))
+  })
+  return HistoryPanel
+}

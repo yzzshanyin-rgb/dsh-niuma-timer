@@ -290,6 +290,14 @@ export var CSS = [
   '.nt-roster-intervals button,.nt-roster button{justify-self:start}',
   '.nt-roster-day-mark{display:block;font-size:8px;line-height:1;pointer-events:none}',
   '.nt-row2[hidden]{display:none}',
+  '.nt-his,.nt-his-fields{display:grid;gap:8px;min-width:0}',
+  '.nt-his button,.nt-his-fields button{justify-self:start}',
+  '.nt-his-table{width:100%;border-collapse:collapse;table-layout:fixed;font-size:11px;overflow-wrap:anywhere}',
+  '.nt-his-table th,.nt-his-table td{padding:4px 3px;text-align:left;border-bottom:1px solid var(--nt-line);vertical-align:top}',
+  '.nt-his-table .nt-cal-btn{min-width:0;max-width:100%;padding:2px 4px}',
+  '.nt-his-fields label{display:flex;align-items:center;flex-wrap:wrap;gap:4px}',
+  '.nt-his-fields input{min-width:0;max-width:100%;color:var(--nt-ink);background:var(--nt-input-bg)}',
+  '.nt-his-record{margin-bottom:8px;overflow-wrap:anywhere}',
 ].join('\n')
 
 export function installStyles(document) {

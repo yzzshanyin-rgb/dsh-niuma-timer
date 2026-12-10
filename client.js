@@ -30,6 +30,40 @@ var niumaClient = (() => {
   // src/locale/strings.js
   var STR = {
     zh: {
+      hisTitle: "\u5386\u53F2\u8BB0\u5F55",
+      hisPrivacy: "\u8BB0\u5F55\u4EC5\u4FDD\u5B58\u5728\u672C\u673A\uFF0C\u5305\u542B\u8BA1\u5212\u5DE5\u65F6\u3001\u6536\u5165\u9884\u4F30\u548C\u4E3B\u52A8\u786E\u8BA4\u7684\u52A0\u73ED\u3002\u4E0D\u4F1A\u91C7\u96C6\u5B9E\u9645\u51FA\u52E4\uFF0C\u4E5F\u4E0D\u4F1A\u8865\u5F55\u8FC7\u53BB\u672A\u8BB0\u5F55\u7684\u65E5\u671F\u3002",
+      hisCollect: "\u91C7\u96C6\u5386\u53F2\u8BB0\u5F55",
+      hisEnabled: "\u5DF2\u5F00\u542F\u91C7\u96C6\u3002\u5DE5\u4F5C\u65E5\u5230\u672C\u73ED\u7ED3\u675F\u540E\u5F52\u6863\uFF0C\u4F11\u606F\u65E5\u5728\u672C\u5730\u81EA\u7136\u65E5\u7ED3\u675F\u540E\u5F52\u6863\u3002",
+      hisDisabled: "\u91C7\u96C6\u5DF2\u5173\u95ED\u3002\u672A\u5230\u671F\u7684\u8349\u7A3F\u4E0D\u518D\u4FDD\u7559\uFF0C\u5DF2\u5F52\u6863\u8BB0\u5F55\u4ECD\u53EF\u67E5\u770B\u548C\u5220\u9664\u3002",
+      hisConfirmClear: "\u6E05\u9664\u6240\u6709\u65E5\u5FEB\u7167\u548C\u5DF2\u786E\u8BA4\u52A0\u73ED\uFF1F\u6B63\u5728\u8BA1\u65F6\u7684\u6D3B\u52A8\u4ECD\u53EF\u7ED3\u675F\uFF0C\u4F46\u4E0D\u4F1A\u5199\u8FDB\u5386\u53F2\u3002",
+      hisConfirmDeleteDay: "\u5220\u9664 {date} \u7684\u65E5\u5FEB\u7167\uFF1F\u8BE5\u65E5\u7684\u52A0\u73ED\u8BB0\u5F55\u4F1A\u4FDD\u7559\u3002",
+      hisConfirmDeleteOvertime: "\u5220\u9664\u8FD9\u6761\u5DF2\u786E\u8BA4\u52A0\u73ED\u8BB0\u5F55\uFF1F",
+      hisConfirmDiscard: "\u4E22\u5F03\u8FD9\u6BB5\u672A\u786E\u8BA4\u7684\u52A0\u73ED\u8BA1\u65F6\uFF1F",
+      hisConfirmLong: "\u672C\u6B21\u52A0\u73ED\u8D85\u8FC7 24 \u5C0F\u65F6\u3002\u8BF7\u518D\u6B21\u786E\u8BA4\u8D77\u6B62\u65F6\u95F4\u3002",
+      hisDate: "\u65E5\u671F",
+      hisPlanned: "\u8BA1\u5212\u5DE5\u65F6",
+      hisEstimate: "\u5386\u53F2\u5FEB\u7167\u4F30\u7B97",
+      hisConfirmed: "\u5DF2\u786E\u8BA4\u52A0\u73ED",
+      hisMissing: "\u672A\u8BB0\u5F55",
+      hisHidden: "\u5DF2\u9690\u85CF",
+      hisEmpty: "\u672C\u6708\u5C1A\u65E0\u5386\u53F2\u8BB0\u5F55\u3002",
+      hisDraft: "\u8BB0\u5F55\u4E2D\uFF0C\u4EE5\u5F53\u524D\u6709\u6548\u8BA1\u5212\u4F30\u7B97",
+      hisFinalized: "\u5DF2\u5F52\u6863\uFF0C\u6309\u5F53\u65F6\u8BA1\u5212\u4F30\u7B97",
+      hisClear: "\u6E05\u9664\u5168\u90E8\u5386\u53F2\u8BB0\u5F55",
+      hisDeleteDay: "\u5220\u9664\u65E5\u5FEB\u7167",
+      hisDeleteOvertime: "\u5220\u9664\u8FD9\u6761\u52A0\u73ED",
+      hisCorrect: "\u7EA0\u6B63\u65F6\u95F4",
+      hisMore: "\u52A0\u8F7D\u66F4\u591A\u52A0\u73ED",
+      hisStartTime: "\u5F00\u59CB\u65F6\u95F4",
+      hisEndTime: "\u7ED3\u675F\u65F6\u95F4",
+      hisConflict: "\u8BB0\u5F55\u5DF2\u5728\u53E6\u4E00\u4E2A\u7A97\u53E3\u53D8\u66F4\u3002\u5DF2\u4FDD\u7559\u4F60\u7684\u7F16\u8F91\uFF0C\u8BF7\u6838\u5BF9\u6700\u65B0\u8BB0\u5F55\u3002",
+      hisStorage: "\u8BB0\u5F55\u672A\u4FDD\u5B58\u6216\u6682\u65F6\u8BFB\u53D6\u5931\u8D25\uFF0C\u8BF7\u91CD\u8BD5\u3002",
+      hisInvalidTimes: "\u8BF7\u6838\u5BF9\u8D77\u6B62\u65F6\u95F4\u3002\u7ED3\u675F\u987B\u665A\u4E8E\u5F00\u59CB\u4E14\u4E0D\u665A\u4E8E\u5F53\u524D\u65F6\u95F4\uFF0C\u52A0\u73ED\u6BB5\u4E0D\u80FD\u91CD\u53E0\u3002",
+      hisElapsed: "\u5DF2\u8FC7 {value}\uFF0C\u4E0D\u4EE3\u8868\u5B9E\u9645\u5DE5\u65F6\u3002",
+      hisNeedsConfirmation: "\u8BE5\u8BA1\u65F6\u7B49\u5F85\u786E\u8BA4\u3002\u8BF7\u6838\u5BF9\u7ED3\u675F\u65F6\u95F4\uFF0C\u4E5F\u53EF\u4E22\u5F03\u6B64\u6BB5\u3002",
+      hisCheckStop: "\u6838\u5BF9\u5E76\u7ED3\u675F",
+      hisDiscard: "\u4E22\u5F03\u8FD9\u6BB5\u8BA1\u65F6",
+      hisConfirmEnd: "\u786E\u8BA4\u7ED3\u675F\u52A0\u73ED",
       scheduleIntervalBreak: "\u4F11\u606F\u4E2D",
       schedulePattern: "\u5DE5\u4F5C\u5236",
       schedulePreset_double: "\u53CC\u4F11",
@@ -312,6 +346,40 @@ var niumaClient = (() => {
       remAtEnd: "\u5230\u8BA1\u5212\u4E0B\u73ED\u65F6\u95F4\u4E86\uFF08{t}\uFF09"
     },
     en: {
+      hisTitle: "History",
+      hisPrivacy: "History is stored locally and includes planned hours, earnings estimates and overtime you confirm. It does not track attendance or fill in dates that were never recorded.",
+      hisCollect: "Record history",
+      hisEnabled: "Recording is on. Workdays finalize when the shift ends, and rest days finalize at local midnight.",
+      hisDisabled: "Recording is off. Unfinished drafts are removed. You can still view and delete finalized records.",
+      hisConfirmClear: "Clear all daily snapshots and confirmed overtime? You can still finish an active timer, and it will not be recorded.",
+      hisConfirmDeleteDay: "Delete the daily snapshot for {date}? Its overtime records will be kept.",
+      hisConfirmDeleteOvertime: "Delete this confirmed overtime record?",
+      hisConfirmDiscard: "Discard this unconfirmed overtime timer?",
+      hisConfirmLong: "This overtime segment exceeds 24 hours. Confirm the start and end times again.",
+      hisDate: "Date",
+      hisPlanned: "Planned time",
+      hisEstimate: "Snapshot estimate",
+      hisConfirmed: "Confirmed overtime",
+      hisMissing: "Unrecorded",
+      hisHidden: "Hidden",
+      hisEmpty: "This month has no history.",
+      hisDraft: "In progress, based on the current valid plan",
+      hisFinalized: "Finalized, based on the plan at that time",
+      hisClear: "Clear all history",
+      hisDeleteDay: "Delete daily snapshot",
+      hisDeleteOvertime: "Delete overtime",
+      hisCorrect: "Edit times",
+      hisMore: "Load more overtime",
+      hisStartTime: "Start time",
+      hisEndTime: "End time",
+      hisConflict: "The record changed in another window. Your edits are still here. Review the latest record.",
+      hisStorage: "The record could not be saved or read. Please retry.",
+      hisInvalidTimes: "Check the start and end times. The end must be after the start and no later than now. Overtime segments cannot overlap.",
+      hisElapsed: "{value} elapsed. This is not actual time worked.",
+      hisNeedsConfirmation: "This timer needs confirmation. Check its end time or discard it.",
+      hisCheckStop: "Review and finish",
+      hisDiscard: "Discard timer",
+      hisConfirmEnd: "Confirm end of overtime",
       scheduleIntervalBreak: "On a break",
       schedulePattern: "Workweek",
       schedulePreset_double: "Five-day week",
@@ -823,403 +891,6 @@ var niumaClient = (() => {
       clockTimer = null;
     }
     return { now, planClock, subscribeClock, close, getSnapshot: now };
-  }
-
-  // src/core/schedule.js
-  function toSec(hhmm2) {
-    var parts = String(hhmm2 || "0:0").split(":");
-    var hh = parseInt(parts[0], 10) || 0;
-    var mm = parseInt(parts[1], 10) || 0;
-    return hh * 3600 + mm * 60;
-  }
-  function validTime(v) {
-    return typeof v === "string" && /^(?:[01]\d|2[0-3]):[0-5]\d$/.test(v);
-  }
-  function validBreakDuration(value) {
-    return (typeof value === "number" || typeof value === "string" && value.trim() !== "") && Number.isSafeInteger(Number(value)) && Number(value) >= 0;
-  }
-  function timelineOf(cfg, now) {
-    var hasStart = validTime(cfg.start);
-    var hasEnd = validTime(cfg.end);
-    var startSec = hasStart ? toSec(cfg.start) : null;
-    var endSec = hasEnd ? toSec(cfg.end) : null;
-    var ordered = hasStart && hasEnd && endSec > startSec;
-    var breakMin = Number(cfg.breakMin);
-    var breakStart = validTime(cfg.breakStart) ? toSec(cfg.breakStart) : null;
-    var scheduleIssue = "";
-    if (!hasStart || !hasEnd) {
-      scheduleIssue = "time";
-    } else if (!ordered) {
-      scheduleIssue = "order";
-    } else if (!validBreakDuration(cfg.breakMin)) {
-      scheduleIssue = "breakMin";
-    } else if (breakMin > 0 && (breakStart === null || breakStart < startSec || breakStart >= endSec)) {
-      scheduleIssue = "break";
-    } else if (breakMin > 0 && breakStart + breakMin * 60 > endSec) {
-      scheduleIssue = "breakEnd";
-    }
-    var hasBreak = !scheduleIssue && breakMin > 0;
-    var bsSec = hasBreak ? breakStart : null;
-    var beSec = hasBreak ? bsSec + breakMin * 60 : null;
-    var nowSec = now.getHours() * 3600 + now.getMinutes() * 60 + now.getSeconds() + now.getMilliseconds() / 1e3;
-    var nowPct = null;
-    var phase = "unknown";
-    if (ordered) {
-      nowPct = clamp((nowSec - startSec) / (endSec - startSec), 0, 1);
-      phase = nowSec < startSec ? "before" : nowSec >= endSec ? "after" : "during";
-    }
-    var planned = null;
-    var worked = null;
-    var ratio = null;
-    if (!scheduleIssue) {
-      var p = endSec - startSec - (hasBreak ? beSec - bsSec : 0);
-      if (p <= 0) {
-        scheduleIssue = "net";
-      } else {
-        var t = Math.min(Math.max(nowSec, startSec), endSec);
-        var w = t - startSec;
-        if (hasBreak) {
-          w -= Math.max(0, Math.min(t, beSec) - bsSec);
-        }
-        planned = p;
-        worked = Math.max(0, Math.min(w, p));
-        ratio = worked / p;
-      }
-    }
-    return {
-      hasStart,
-      hasEnd,
-      scheduleIssue,
-      startSec,
-      endSec,
-      hasBreak,
-      bsSec,
-      beSec,
-      nowPct,
-      nowSec,
-      phase,
-      planned,
-      worked,
-      ratio
-    };
-  }
-  function clamp(n, lo, hi) {
-    return n < lo ? lo : n > hi ? hi : n;
-  }
-
-  // src/core/config.js
-  var DEFAULTS = {
-    salary: 12e3,
-    start: "09:00",
-    end: "18:00",
-    breakStart: "12:00",
-    breakMin: 60,
-    // ---- 工作日覆盖：'YYYY-MM-DD' -> 'work' | 'rest'，未记录的日子按星期默认规则 ----
-    overrides: {},
-    // ---- 首次使用引导：'none'（还没走过）| 'done'（已完成）| 'skipped'（稍后设置） ----
-    onboard: "none",
-    // ---- 迷你仪表盘显示设置 ----
-    mode: "full",
-    // 'mini' | 'full' | 'fun'
-    hideMoney: false,
-    // 隐藏所有金额，只留工作进度
-    hidden: false,
-    // 一键隐藏胶囊（留一个极小的恢复点）
-    place: "center",
-    // 'left' | 'center' | 'right'
-    density: "cozy",
-    // 'compact' | 'cozy'
-    // ---- 外观主题：'auto'（跟随系统）| 'light' | 'dark' ----
-    theme: "auto",
-    fields: {
-      amount: true,
-      progress: true,
-      month: true,
-      status: true,
-      remain: true,
-      rate: false
-    },
-    // ---- 下班保护（默认全关，三项独立） ----
-    notify: {
-      preEnd: false,
-      // 计划下班前提醒一次
-      lead: 10,
-      // 提前几分钟：5 | 10 | 15 | 30
-      atEnd: false,
-      // 到点提醒一次
-      overtime: false
-      // 面板显示距计划下班已过去多久
-    }
-  };
-  var MODES = ["mini", "full", "fun"];
-  var CHIP_FIELDS = {
-    mini: ["amount", "progress"],
-    full: ["amount", "progress", "month", "status", "rate"],
-    fun: ["amount", "remain"]
-  };
-  var FIELD_LABELS = {
-    amount: "fieldAmount",
-    progress: "fieldProgress",
-    month: "fieldMonth",
-    status: "fieldStatus",
-    remain: "fieldRemain",
-    rate: "fieldRate"
-  };
-  var FIELD_HINTS = { status: "statusHint", remain: "remainHint", rate: "rateHint" };
-  var MONEY_FIELDS = ["amount", "month", "rate"];
-  var PLACES = ["left", "center", "right"];
-  var DENSITIES = ["compact", "cozy"];
-  var THEMES = ["auto", "light", "dark"];
-  var LEADS = [5, 10, 15, 30];
-  var ONBOARD = ["none", "done", "skipped"];
-  var OV_KINDS = ["work", "rest"];
-  function cloneDefaults() {
-    var out = {};
-    for (var k in DEFAULTS) {
-      var v = DEFAULTS[k];
-      if (v && typeof v === "object") {
-        out[k] = {};
-        for (var f in v) {
-          out[k][f] = v[f];
-        }
-      } else {
-        out[k] = v;
-      }
-    }
-    return out;
-  }
-  function oneOf(value, allowed, fallback) {
-    return allowed.indexOf(value) >= 0 ? value : fallback;
-  }
-  function blankConfig() {
-    return Object.assign(cloneDefaults(), { salary: "" });
-  }
-  function isObject(value) {
-    return !!value && typeof value === "object" && !Array.isArray(value);
-  }
-  var configEnums = { mode: MODES, place: PLACES, density: DENSITIES, theme: THEMES, onboard: ONBOARD };
-  function configSnapshot(saved, revision, raw, now) {
-    var cfg = blankConfig();
-    var issues = [];
-    Object.keys(cfg).forEach(function(key) {
-      if (!Object.prototype.hasOwnProperty.call(saved, key)) {
-        return;
-      }
-      var value = saved[key];
-      if (key === "salary") {
-        cfg.salary = validSalary(value) ? Number(value) : "";
-        if (!validSalary(value) && !(value === "" && saved.onboard !== "done")) {
-          issues.push(key);
-        }
-      } else if (key === "breakMin") {
-        cfg[key] = validBreakDuration(value) ? Number(value) : "";
-        if (cfg[key] === "") {
-          issues.push(key);
-        }
-      } else if (key === "start" || key === "end" || key === "breakStart") {
-        cfg[key] = validTime(value) || key === "breakStart" && value === "" ? value : "";
-        if (cfg[key] !== value) {
-          issues.push(key);
-        }
-      } else if (key === "overrides") {
-        cfg.overrides = readOverrides(value);
-        if (!isObject(value) || Object.keys(cfg.overrides).length !== Object.keys(value).length) {
-          issues.push(key);
-        }
-      } else if (key === "fields" || key === "notify") {
-        if (!isObject(value)) {
-          issues.push(key);
-          return;
-        }
-        Object.keys(cfg[key]).forEach(function(field2) {
-          if (!Object.prototype.hasOwnProperty.call(value, field2)) {
-            return;
-          }
-          var item = value[field2];
-          if (field2 === "lead" ? LEADS.includes(Number(item)) : typeof item === "boolean") {
-            cfg[key][field2] = field2 === "lead" ? Number(item) : item;
-          } else {
-            issues.push(key + "." + field2);
-          }
-        });
-      } else if (configEnums[key] ? configEnums[key].includes(value) : typeof value === "boolean") {
-        cfg[key] = value;
-      } else {
-        issues.push(key);
-      }
-    });
-    if (revision === 0 && saved.onboard !== "skipped") {
-      if (!Object.prototype.hasOwnProperty.call(saved, "start")) {
-        cfg.start = "";
-      }
-      if (!Object.prototype.hasOwnProperty.call(saved, "end")) {
-        cfg.end = "";
-      }
-      cfg.onboard = "done";
-    }
-    if (cfg.onboard === "skipped") {
-      cfg.salary = "";
-    }
-    var scheduleIssue = cfg.onboard === "done" ? validateDraft(cfg, now) : "";
-    if (scheduleIssue) {
-      var field = draftErrorField(scheduleIssue, timelineOf(cfg, now));
-      if (!issues.includes(field)) {
-        issues.push(field);
-      }
-    }
-    var state = issues.length ? "invalid" : cfg.onboard === "done" ? "valid" : "empty";
-    return { cfg, state, revision, issues, raw };
-  }
-  function readOverrides(raw) {
-    var out = {};
-    if (!isObject(raw)) {
-      return out;
-    }
-    Object.keys(raw).forEach(function(key) {
-      if (validDateKey(key) && OV_KINDS.includes(raw[key])) {
-        out[key] = raw[key];
-      }
-    });
-    return out;
-  }
-  function mergeCfg(base, patch) {
-    var next = {};
-    var k, f;
-    for (k in base) {
-      var bv = base[k];
-      if (bv && typeof bv === "object") {
-        next[k] = {};
-        for (f in bv) {
-          next[k][f] = bv[f];
-        }
-      } else {
-        next[k] = bv;
-      }
-    }
-    for (var key in patch) {
-      if (!Object.prototype.hasOwnProperty.call(next, key)) {
-        continue;
-      }
-      var pv = patch[key];
-      if (pv && typeof pv === "object" && next[key] && typeof next[key] === "object") {
-        for (var nk in pv) {
-          if (!Object.prototype.hasOwnProperty.call(next[key], nk)) {
-            continue;
-          }
-          var cur = next[key][nk];
-          if (typeof cur === "boolean") {
-            next[key][nk] = pv[nk] === true;
-          } else if (typeof cur === "number") {
-            next[key][nk] = Number(pv[nk]) || 0;
-          } else {
-            next[key][nk] = pv[nk];
-          }
-        }
-      } else {
-        next[key] = pv;
-      }
-    }
-    if (patch && Object.prototype.hasOwnProperty.call(patch, "overrides")) {
-      var ovSrc = base.overrides && typeof base.overrides === "object" ? base.overrides : {};
-      var ovNext = {};
-      var ok;
-      for (ok in ovSrc) {
-        ovNext[ok] = ovSrc[ok];
-      }
-      var ovPatch = patch.overrides && typeof patch.overrides === "object" ? patch.overrides : {};
-      for (ok in ovPatch) {
-        if (!validDateKey(ok)) {
-          continue;
-        }
-        if (OV_KINDS.indexOf(ovPatch[ok]) >= 0) {
-          ovNext[ok] = ovPatch[ok];
-        } else {
-          delete ovNext[ok];
-        }
-      }
-      next.overrides = ovNext;
-    }
-    next.overrides = readOverrides(next.overrides);
-    next.onboard = oneOf(next.onboard, ONBOARD, "none");
-    next.mode = oneOf(next.mode, MODES, "full");
-    next.place = oneOf(next.place, PLACES, "center");
-    next.density = oneOf(next.density, DENSITIES, "cozy");
-    next.theme = oneOf(next.theme, THEMES, "auto");
-    next.notify.lead = oneOf(Number(next.notify.lead), LEADS, 10);
-    next.notify.preEnd = next.notify.preEnd === true;
-    next.notify.atEnd = next.notify.atEnd === true;
-    next.notify.overtime = next.notify.overtime === true;
-    return next;
-  }
-  function draftOf(c) {
-    return {
-      salary: String(c.salary),
-      start: c.start,
-      end: c.end,
-      breakStart: c.breakStart,
-      breakMin: String(c.breakMin),
-      ...c.schedule ? { schedule: c.schedule } : {}
-    };
-  }
-  function sameDraft(a, b) {
-    function policy(draft) {
-      if (!draft.schedule) return null;
-      const { dateOverrides, ...setting } = draft.schedule;
-      return JSON.stringify(setting);
-    }
-    if (policy(a) !== policy(b)) return false;
-    return a.salary === b.salary && a.start === b.start && a.end === b.end && a.breakStart === b.breakStart && a.breakMin === b.breakMin;
-  }
-  function validSalary(value) {
-    return (typeof value === "number" || typeof value === "string") && /^\d+(?:\.\d{1,2})?$/.test(String(value)) && Number(value) > 0 && Number(value) <= 1e7;
-  }
-  function validateDraft(d, now) {
-    if (!validSalary(d.salary)) {
-      return "salary";
-    }
-    return timelineOf(d, now).scheduleIssue;
-  }
-  var ERR_KEY = { salary: "errSalary", time: "errTime", order: "errOrder", break: "errBreak", breakEnd: "errBreakEnd", breakMin: "errBreakMin", net: "errNet" };
-  var ERR_FOCUS = { salary: "salary", time: "start", order: "start", break: "breakStart", breakEnd: "breakMin", breakMin: "breakMin", net: "breakMin" };
-  function draftErrorField(code, timeline) {
-    if (code === "time") {
-      return timeline.hasStart ? "end" : "start";
-    }
-    return ERR_FOCUS[code];
-  }
-
-  // src/core/calendar.js
-  function isWeekend(d) {
-    var w = d.getDay();
-    return w === 0 || w === 6;
-  }
-  function getDayType(overrides, date) {
-    var ov = overrides && overrides[dateKey(date)];
-    if (ov === "work" || ov === "rest") {
-      return ov;
-    }
-    return isWeekend(date) ? "rest" : "work";
-  }
-  function monthWorkdays(d, overrides) {
-    var y = d.getFullYear();
-    var m = d.getMonth();
-    var days = new Date(y, m + 1, 0).getDate();
-    var count = 0;
-    for (var i = 1; i <= days; i++) {
-      if (getDayType(overrides, new Date(y, m, i)) === "work") {
-        count++;
-      }
-    }
-    return count;
-  }
-  function workdaysBeforeToday(d, overrides) {
-    var count = 0;
-    for (var i = 1; i < d.getDate(); i++) {
-      if (getDayType(overrides, new Date(d.getFullYear(), d.getMonth(), i)) === "work") {
-        count++;
-      }
-    }
-    return count;
   }
 
   // src/core/roster-config.js
@@ -1967,6 +1638,696 @@ var niumaClient = (() => {
     };
   }
 
+  // src/core/schedule.js
+  function toSec(hhmm2) {
+    var parts = String(hhmm2 || "0:0").split(":");
+    var hh = parseInt(parts[0], 10) || 0;
+    var mm = parseInt(parts[1], 10) || 0;
+    return hh * 3600 + mm * 60;
+  }
+  function validTime(v) {
+    return typeof v === "string" && /^(?:[01]\d|2[0-3]):[0-5]\d$/.test(v);
+  }
+  function validBreakDuration(value) {
+    return (typeof value === "number" || typeof value === "string" && value.trim() !== "") && Number.isSafeInteger(Number(value)) && Number(value) >= 0;
+  }
+  function timelineOf(cfg, now) {
+    var hasStart = validTime(cfg.start);
+    var hasEnd = validTime(cfg.end);
+    var startSec = hasStart ? toSec(cfg.start) : null;
+    var endSec = hasEnd ? toSec(cfg.end) : null;
+    var ordered = hasStart && hasEnd && endSec > startSec;
+    var breakMin = Number(cfg.breakMin);
+    var breakStart = validTime(cfg.breakStart) ? toSec(cfg.breakStart) : null;
+    var scheduleIssue = "";
+    if (!hasStart || !hasEnd) {
+      scheduleIssue = "time";
+    } else if (!ordered) {
+      scheduleIssue = "order";
+    } else if (!validBreakDuration(cfg.breakMin)) {
+      scheduleIssue = "breakMin";
+    } else if (breakMin > 0 && (breakStart === null || breakStart < startSec || breakStart >= endSec)) {
+      scheduleIssue = "break";
+    } else if (breakMin > 0 && breakStart + breakMin * 60 > endSec) {
+      scheduleIssue = "breakEnd";
+    }
+    var hasBreak = !scheduleIssue && breakMin > 0;
+    var bsSec = hasBreak ? breakStart : null;
+    var beSec = hasBreak ? bsSec + breakMin * 60 : null;
+    var nowSec = now.getHours() * 3600 + now.getMinutes() * 60 + now.getSeconds() + now.getMilliseconds() / 1e3;
+    var nowPct = null;
+    var phase = "unknown";
+    if (ordered) {
+      nowPct = clamp((nowSec - startSec) / (endSec - startSec), 0, 1);
+      phase = nowSec < startSec ? "before" : nowSec >= endSec ? "after" : "during";
+    }
+    var planned = null;
+    var worked = null;
+    var ratio = null;
+    if (!scheduleIssue) {
+      var p = endSec - startSec - (hasBreak ? beSec - bsSec : 0);
+      if (p <= 0) {
+        scheduleIssue = "net";
+      } else {
+        var t = Math.min(Math.max(nowSec, startSec), endSec);
+        var w = t - startSec;
+        if (hasBreak) {
+          w -= Math.max(0, Math.min(t, beSec) - bsSec);
+        }
+        planned = p;
+        worked = Math.max(0, Math.min(w, p));
+        ratio = worked / p;
+      }
+    }
+    return {
+      hasStart,
+      hasEnd,
+      scheduleIssue,
+      startSec,
+      endSec,
+      hasBreak,
+      bsSec,
+      beSec,
+      nowPct,
+      nowSec,
+      phase,
+      planned,
+      worked,
+      ratio
+    };
+  }
+  function clamp(n, lo, hi) {
+    return n < lo ? lo : n > hi ? hi : n;
+  }
+
+  // src/core/config.js
+  var DEFAULTS = {
+    salary: 12e3,
+    start: "09:00",
+    end: "18:00",
+    breakStart: "12:00",
+    breakMin: 60,
+    // ---- 工作日覆盖：'YYYY-MM-DD' -> 'work' | 'rest'，未记录的日子按星期默认规则 ----
+    overrides: {},
+    // ---- 首次使用引导：'none'（还没走过）| 'done'（已完成）| 'skipped'（稍后设置） ----
+    onboard: "none",
+    // ---- 迷你仪表盘显示设置 ----
+    mode: "full",
+    // 'mini' | 'full' | 'fun'
+    historyEnabled: false,
+    hideMoney: false,
+    // 隐藏所有金额，只留工作进度
+    hidden: false,
+    // 一键隐藏胶囊（留一个极小的恢复点）
+    place: "center",
+    // 'left' | 'center' | 'right'
+    density: "cozy",
+    // 'compact' | 'cozy'
+    // ---- 外观主题：'auto'（跟随系统）| 'light' | 'dark' ----
+    theme: "auto",
+    fields: {
+      amount: true,
+      progress: true,
+      month: true,
+      status: true,
+      remain: true,
+      rate: false
+    },
+    // ---- 下班保护（默认全关，三项独立） ----
+    notify: {
+      preEnd: false,
+      // 计划下班前提醒一次
+      lead: 10,
+      // 提前几分钟：5 | 10 | 15 | 30
+      atEnd: false,
+      // 到点提醒一次
+      overtime: false
+      // 面板显示距计划下班已过去多久
+    }
+  };
+  var MODES = ["mini", "full", "fun"];
+  var CHIP_FIELDS = {
+    mini: ["amount", "progress"],
+    full: ["amount", "progress", "month", "status", "rate"],
+    fun: ["amount", "remain"]
+  };
+  var FIELD_LABELS = {
+    amount: "fieldAmount",
+    progress: "fieldProgress",
+    month: "fieldMonth",
+    status: "fieldStatus",
+    remain: "fieldRemain",
+    rate: "fieldRate"
+  };
+  var FIELD_HINTS = { status: "statusHint", remain: "remainHint", rate: "rateHint" };
+  var MONEY_FIELDS = ["amount", "month", "rate"];
+  var PLACES = ["left", "center", "right"];
+  var DENSITIES = ["compact", "cozy"];
+  var THEMES = ["auto", "light", "dark"];
+  var LEADS = [5, 10, 15, 30];
+  var ONBOARD = ["none", "done", "skipped"];
+  var OV_KINDS = ["work", "rest"];
+  function cloneDefaults() {
+    var out = {};
+    for (var k in DEFAULTS) {
+      var v = DEFAULTS[k];
+      if (v && typeof v === "object") {
+        out[k] = {};
+        for (var f in v) {
+          out[k][f] = v[f];
+        }
+      } else {
+        out[k] = v;
+      }
+    }
+    return out;
+  }
+  function oneOf(value, allowed, fallback) {
+    return allowed.indexOf(value) >= 0 ? value : fallback;
+  }
+  function blankConfig() {
+    return Object.assign(cloneDefaults(), { salary: "" });
+  }
+  function isObject(value) {
+    return !!value && typeof value === "object" && !Array.isArray(value);
+  }
+  var configEnums = { mode: MODES, place: PLACES, density: DENSITIES, theme: THEMES, onboard: ONBOARD };
+  function configSnapshot(saved, revision, raw, now) {
+    var cfg = blankConfig();
+    var issues = [];
+    Object.keys(cfg).forEach(function(key) {
+      if (!Object.prototype.hasOwnProperty.call(saved, key)) {
+        return;
+      }
+      var value = saved[key];
+      if (key === "salary") {
+        cfg.salary = validSalary(value) ? Number(value) : "";
+        if (!validSalary(value) && !(value === "" && saved.onboard !== "done")) {
+          issues.push(key);
+        }
+      } else if (key === "breakMin") {
+        cfg[key] = validBreakDuration(value) ? Number(value) : "";
+        if (cfg[key] === "") {
+          issues.push(key);
+        }
+      } else if (key === "start" || key === "end" || key === "breakStart") {
+        cfg[key] = validTime(value) || key === "breakStart" && value === "" ? value : "";
+        if (cfg[key] !== value) {
+          issues.push(key);
+        }
+      } else if (key === "overrides") {
+        cfg.overrides = readOverrides(value);
+        if (!isObject(value) || Object.keys(cfg.overrides).length !== Object.keys(value).length) {
+          issues.push(key);
+        }
+      } else if (key === "fields" || key === "notify") {
+        if (!isObject(value)) {
+          issues.push(key);
+          return;
+        }
+        Object.keys(cfg[key]).forEach(function(field2) {
+          if (!Object.prototype.hasOwnProperty.call(value, field2)) {
+            return;
+          }
+          var item = value[field2];
+          if (field2 === "lead" ? LEADS.includes(Number(item)) : typeof item === "boolean") {
+            cfg[key][field2] = field2 === "lead" ? Number(item) : item;
+          } else {
+            issues.push(key + "." + field2);
+          }
+        });
+      } else if (configEnums[key] ? configEnums[key].includes(value) : typeof value === "boolean") {
+        cfg[key] = value;
+      } else {
+        issues.push(key);
+      }
+    });
+    if (revision === 0 && saved.onboard !== "skipped") {
+      if (!Object.prototype.hasOwnProperty.call(saved, "start")) {
+        cfg.start = "";
+      }
+      if (!Object.prototype.hasOwnProperty.call(saved, "end")) {
+        cfg.end = "";
+      }
+      cfg.onboard = "done";
+    }
+    if (cfg.onboard === "skipped") {
+      cfg.salary = "";
+    }
+    var scheduleIssue = cfg.onboard === "done" ? validateDraft(cfg, now) : "";
+    if (scheduleIssue) {
+      var field = draftErrorField(scheduleIssue, timelineOf(cfg, now));
+      if (!issues.includes(field)) {
+        issues.push(field);
+      }
+    }
+    var state = issues.length ? "invalid" : cfg.onboard === "done" ? "valid" : "empty";
+    return { cfg, state, revision, issues, raw };
+  }
+  function readOverrides(raw) {
+    var out = {};
+    if (!isObject(raw)) {
+      return out;
+    }
+    Object.keys(raw).forEach(function(key) {
+      if (validDateKey(key) && OV_KINDS.includes(raw[key])) {
+        out[key] = raw[key];
+      }
+    });
+    return out;
+  }
+  function mergeCfg(base, patch) {
+    var next = {};
+    var k, f;
+    for (k in base) {
+      var bv = base[k];
+      if (bv && typeof bv === "object") {
+        next[k] = {};
+        for (f in bv) {
+          next[k][f] = bv[f];
+        }
+      } else {
+        next[k] = bv;
+      }
+    }
+    for (var key in patch) {
+      if (!Object.prototype.hasOwnProperty.call(next, key)) {
+        continue;
+      }
+      var pv = patch[key];
+      if (pv && typeof pv === "object" && next[key] && typeof next[key] === "object") {
+        for (var nk in pv) {
+          if (!Object.prototype.hasOwnProperty.call(next[key], nk)) {
+            continue;
+          }
+          var cur = next[key][nk];
+          if (typeof cur === "boolean") {
+            next[key][nk] = pv[nk] === true;
+          } else if (typeof cur === "number") {
+            next[key][nk] = Number(pv[nk]) || 0;
+          } else {
+            next[key][nk] = pv[nk];
+          }
+        }
+      } else {
+        next[key] = pv;
+      }
+    }
+    if (patch && Object.prototype.hasOwnProperty.call(patch, "overrides")) {
+      var ovSrc = base.overrides && typeof base.overrides === "object" ? base.overrides : {};
+      var ovNext = {};
+      var ok;
+      for (ok in ovSrc) {
+        ovNext[ok] = ovSrc[ok];
+      }
+      var ovPatch = patch.overrides && typeof patch.overrides === "object" ? patch.overrides : {};
+      for (ok in ovPatch) {
+        if (!validDateKey(ok)) {
+          continue;
+        }
+        if (OV_KINDS.indexOf(ovPatch[ok]) >= 0) {
+          ovNext[ok] = ovPatch[ok];
+        } else {
+          delete ovNext[ok];
+        }
+      }
+      next.overrides = ovNext;
+    }
+    next.overrides = readOverrides(next.overrides);
+    next.onboard = oneOf(next.onboard, ONBOARD, "none");
+    next.mode = oneOf(next.mode, MODES, "full");
+    next.place = oneOf(next.place, PLACES, "center");
+    next.density = oneOf(next.density, DENSITIES, "cozy");
+    next.theme = oneOf(next.theme, THEMES, "auto");
+    next.notify.lead = oneOf(Number(next.notify.lead), LEADS, 10);
+    next.notify.preEnd = next.notify.preEnd === true;
+    next.notify.atEnd = next.notify.atEnd === true;
+    next.notify.overtime = next.notify.overtime === true;
+    return next;
+  }
+  function draftOf(c) {
+    return {
+      salary: String(c.salary),
+      start: c.start,
+      end: c.end,
+      breakStart: c.breakStart,
+      breakMin: String(c.breakMin),
+      ...c.schedule ? { schedule: c.schedule } : {}
+    };
+  }
+  function sameDraft(a, b) {
+    function policy(draft) {
+      if (!draft.schedule) return null;
+      const { dateOverrides, ...setting } = draft.schedule;
+      return JSON.stringify(setting);
+    }
+    if (policy(a) !== policy(b)) return false;
+    return a.salary === b.salary && a.start === b.start && a.end === b.end && a.breakStart === b.breakStart && a.breakMin === b.breakMin;
+  }
+  function validSalary(value) {
+    return (typeof value === "number" || typeof value === "string") && /^\d+(?:\.\d{1,2})?$/.test(String(value)) && Number(value) > 0 && Number(value) <= 1e7;
+  }
+  function validateDraft(d, now) {
+    if (!validSalary(d.salary)) {
+      return "salary";
+    }
+    return timelineOf(d, now).scheduleIssue;
+  }
+  var ERR_KEY = { salary: "errSalary", time: "errTime", order: "errOrder", break: "errBreak", breakEnd: "errBreakEnd", breakMin: "errBreakMin", net: "errNet" };
+  var ERR_FOCUS = { salary: "salary", time: "start", order: "start", break: "breakStart", breakEnd: "breakMin", breakMin: "breakMin", net: "breakMin" };
+  function draftErrorField(code, timeline) {
+    if (code === "time") {
+      return timeline.hasStart ? "end" : "start";
+    }
+    return ERR_FOCUS[code];
+  }
+
+  // src/core/history.js
+  function allocatedMinor(salaryMinor, workdays, elapsed) {
+    return Math.floor(salaryMinor / workdays) + (elapsed < salaryMinor % workdays ? 1 : 0);
+  }
+  function observedDrafts(snapshot, state, nowMs, zoneId) {
+    const { cfg, revision } = snapshot;
+    if (!snapshot.authoritative || snapshot.state !== "valid" || !cfg.historyEnabled || !cfg.schedule || !validSalary(cfg.salary) || state.enabledSinceMs === null || nowMs < state.enabledSinceMs) return [];
+    const now = new Date(nowMs);
+    const today = dateKey(now);
+    const active = timelineAt(cfg.schedule, now);
+    const dates = active.serviceDate === today ? [today] : [active.serviceDate, today];
+    const result = [];
+    for (const date of dates) {
+      if (state.suppressed.includes(date)) continue;
+      const plan = date === active.serviceDate ? active : checkedDay(cfg.schedule, date);
+      const boundary = plan.kind === "rest" ? parseLocalDate(addDays(date, 1))?.setHours(0, 0, 0, 0) : plan.end;
+      if (!(boundary > nowMs) || plan.scheduleIssue) continue;
+      const month = monthPlan(cfg.schedule, date);
+      if (month.invalid || !month.total) continue;
+      result.push({
+        schemaVersion: 1,
+        date,
+        state: "draft",
+        dayType: plan.kind,
+        zoneId,
+        intervals: plan.segments.map((segment) => ({ startAtMs: segment.start, endAtMs: segment.end })),
+        plannedSeconds: plan.planned,
+        estimatedIncomeMinor: plan.kind === "rest" ? 0 : allocatedMinor(Math.round(Number(cfg.salary) * 100), month.total, month.elapsed),
+        configRevision: revision,
+        calculationVersion: 1,
+        createdAtMs: nowMs,
+        pendingAtMs: boundary,
+        revision: 1,
+        generation: state.generation
+      });
+    }
+    return result;
+  }
+  function finalizeDraft(row, nowMs) {
+    if (row.state !== "draft" || row.pendingAtMs > nowMs) return row;
+    const { pendingAtMs, ...lastPlan } = row;
+    return { ...lastPlan, state: "finalized", finalizedAtMs: pendingAtMs, revision: row.revision + 1 };
+  }
+
+  // src/services/history-db.js
+  var HISTORY_KEY = "history-state";
+  var OVERTIME_RECORD = "overtime-active";
+  var HISTORY_SIGNAL = "dsh-niuma-timer.history.revision";
+  function createHistoryStores(db, previousVersion) {
+    if (previousVersion < 1) {
+      db.createObjectStore("config");
+      db.createObjectStore("meta");
+    }
+    if (previousVersion < 2) {
+      db.createObjectStore("dailyRecords", { keyPath: "date" }).createIndex("pendingAtMs", "pendingAtMs");
+      const overtime = db.createObjectStore("overtimeRecords", { keyPath: "id" });
+      overtime.createIndex("serviceDate", ["serviceDate", "startedAtMs", "id"]);
+      overtime.createIndex("startedAtMs", "startedAtMs");
+    }
+  }
+  function readRequest(request) {
+    return new Promise((resolve, reject) => {
+      request.onsuccess = () => resolve(request.result);
+      request.onerror = () => reject(request.error);
+    });
+  }
+  async function historyState(tx) {
+    const saved = await readRequest(tx.objectStore("meta").get(HISTORY_KEY));
+    return saved ?? { generation: 0, enabledSinceMs: null, suppressed: [] };
+  }
+  async function settleDrafts(tx, now, ranges, clearPending = false) {
+    const store = tx.objectStore("dailyRecords");
+    const pending = store.index("pendingAtMs");
+    const due = await readRequest(pending.getAll(ranges.upperBound(now)));
+    for (const draft of due) store.put(finalizeDraft(draft, now));
+    if (clearPending) {
+      const remaining = await readRequest(pending.getAllKeys());
+      for (const key of remaining) store.delete(key);
+      return due.length + remaining.length;
+    }
+    return due.length;
+  }
+  function sameDraft2(a, b) {
+    return a.configRevision === b.configRevision && a.zoneId === b.zoneId && a.pendingAtMs === b.pendingAtMs && a.plannedSeconds === b.plannedSeconds && a.estimatedIncomeMinor === b.estimatedIncomeMinor && JSON.stringify(a.intervals) === JSON.stringify(b.intervals);
+  }
+  async function reconcileDrafts(tx, snapshot, state, now, zone, ranges) {
+    let changed = await settleDrafts(tx, now, ranges);
+    const store = tx.objectStore("dailyRecords");
+    for (const next of observedDrafts(snapshot, state, now, zone)) {
+      const old = await readRequest(store.get(next.date));
+      if (old && (old.state !== "draft" || old.generation !== state.generation || sameDraft2(old, next))) continue;
+      store.put(old ? { ...next, createdAtMs: old.createdAtMs, revision: old.revision + 1 } : next);
+      changed++;
+    }
+    const earliest = await readRequest(store.index("pendingAtMs").openKeyCursor());
+    return { status: "saved", changed: changed > 0, nextAtMs: earliest?.key ?? null, generation: state.generation };
+  }
+  function timeZone(environment) {
+    return (environment.Intl ?? Intl).DateTimeFormat().resolvedOptions().timeZone || "UTC";
+  }
+
+  // src/services/history-service.js
+  function createHistoryService(store, nowAt, environment = globalThis) {
+    const ranges = () => environment.IDBKeyRange;
+    const zone = () => timeZone(environment);
+    function status() {
+      return store.withHistory(async (current, save, tx) => ({
+        enabled: current.cfg.historyEnabled,
+        configRevision: current.revision,
+        generation: (await historyState(tx)).generation
+      }), "readonly");
+    }
+    function reconcile(expectedGeneration) {
+      return store.withHistory(async (current, save, tx) => {
+        const state = await historyState(tx);
+        if (expectedGeneration !== void 0 && expectedGeneration !== state.generation) return { status: "conflict" };
+        if (!current.cfg.historyEnabled && state.enabledSinceMs === null) return {
+          status: "saved",
+          changed: false,
+          nextAtMs: null,
+          generation: state.generation
+        };
+        return reconcileDrafts(tx, current, state, nowAt(), zone(), ranges());
+      });
+    }
+    function setEnabled(enabled, expectedRevision, expectedGeneration) {
+      if (typeof enabled !== "boolean") return Promise.resolve({ status: "invalid" });
+      return store.withHistory(async (current, save, tx) => {
+        const prior = await historyState(tx);
+        if (expectedRevision !== current.revision || expectedGeneration !== prior.generation) return { status: "conflict" };
+        if (!current.authoritative || !["empty", "valid"].includes(current.state)) return { status: "blocked" };
+        if (current.cfg.historyEnabled === enabled) return { status: "saved", current, generation: prior.generation };
+        const now = nowAt();
+        await settleDrafts(tx, now, ranges(), !enabled);
+        const state = { generation: prior.generation + 1, enabledSinceMs: enabled ? now : null, suppressed: prior.suppressed };
+        tx.objectStore("meta").put(state, HISTORY_KEY);
+        const saved = save({ ...current.cfg, historyEnabled: enabled }, "migrated");
+        const outcome = enabled ? await reconcileDrafts(tx, saved, state, now, zone(), ranges()) : { nextAtMs: null };
+        return { status: "saved", current: saved, generation: state.generation, nextAtMs: outcome.nextAtMs };
+      });
+    }
+    async function listMonth(month) {
+      if (!validDateKey(month + "-01")) return { status: "invalid" };
+      return store.withHistory(async (current, save, tx) => {
+        const [year, monthNumber] = month.split("-").map(Number);
+        const date = /* @__PURE__ */ new Date(0);
+        date.setUTCFullYear(year, monthNumber, 0);
+        const count = date.getUTCDate();
+        const start = month + "-01";
+        const end = month + "-" + count;
+        const [daily, overtime, state] = await Promise.all([
+          readRequest(tx.objectStore("dailyRecords").getAll(ranges().bound(start, end), 31)),
+          readRequest(tx.objectStore("overtimeRecords").index("serviceDate").getAll(ranges().bound([start], [end, Number.MAX_SAFE_INTEGER, []]))),
+          historyState(tx)
+        ]);
+        const dayMap = new Map(daily.filter((row) => row.state !== "deleted").map((row) => [row.date, row]));
+        const totalMap = /* @__PURE__ */ new Map();
+        for (const record2 of overtime) {
+          const summary = totalMap.get(record2.serviceDate) || { durationSeconds: 0, count: 0 };
+          summary.durationSeconds += record2.durationSeconds;
+          summary.count++;
+          totalMap.set(record2.serviceDate, summary);
+        }
+        return {
+          status: "saved",
+          generation: state.generation,
+          enabled: current.cfg.historyEnabled,
+          configRevision: current.revision,
+          rows: Array.from({ length: count }, (_, i) => {
+            const date2 = addDays(start, i);
+            const daily2 = dayMap.get(date2);
+            const summary = totalMap.get(date2);
+            return {
+              date: date2,
+              dayType: daily2?.dayType,
+              state: daily2?.state,
+              plannedSeconds: daily2?.plannedSeconds,
+              ...current.cfg.hideMoney ? {} : { estimatedIncomeMinor: daily2?.estimatedIncomeMinor },
+              overtimeSeconds: summary?.durationSeconds,
+              overtimeCount: summary?.count
+            };
+          })
+        };
+      }, "readonly");
+    }
+    async function getDay(date, cursor) {
+      if (!validDateKey(date) || cursor && (!Number.isSafeInteger(cursor.startedAtMs) || typeof cursor.id !== "string")) {
+        return { status: "invalid" };
+      }
+      return store.withHistory(async (current, save, tx) => {
+        const lower = cursor ? [date, cursor.startedAtMs, cursor.id] : [date];
+        const upper = [date, Number.MAX_SAFE_INTEGER, []];
+        const [daily, overtime, state] = await Promise.all([
+          readRequest(tx.objectStore("dailyRecords").get(date)),
+          readRequest(tx.objectStore("overtimeRecords").index("serviceDate").getAll(ranges().bound(lower, upper, Boolean(cursor)), 51)),
+          historyState(tx)
+        ]);
+        const rows = overtime.slice(0, 50);
+        const next = overtime.length > 50 ? { startedAtMs: rows.at(-1).startedAtMs, id: rows.at(-1).id } : null;
+        const record2 = daily?.state === "deleted" ? null : daily ?? null;
+        if (record2 && current.cfg.hideMoney) delete record2.estimatedIncomeMinor;
+        return { status: "saved", daily: record2, overtime: rows, next, generation: state.generation };
+      }, "readonly");
+    }
+    function deleteDay(date, expectedRevision, generation) {
+      if (!validDateKey(date)) return Promise.resolve({ status: "invalid" });
+      return store.withHistory(async (current, save, tx) => {
+        const state = await historyState(tx);
+        const days = tx.objectStore("dailyRecords");
+        const old = await readRequest(days.get(date));
+        if (generation !== state.generation || !old || old.state === "deleted" || old.revision !== expectedRevision) return { status: "conflict" };
+        days.put({ date, state: "deleted", generation, revision: old.revision + 1 });
+        return { status: "saved" };
+      });
+    }
+    function clear(expectedGeneration) {
+      return store.withHistory(async (current, save, tx) => {
+        const state = await historyState(tx);
+        if (state.generation !== expectedGeneration) return { status: "conflict" };
+        const meta = tx.objectStore("meta");
+        const activity = await readRequest(meta.get(OVERTIME_RECORD));
+        if (activity?.schemaVersion === 2 && activity.entry) {
+          meta.put({ ...activity, entry: { ...activity.entry, recordHistory: false }, revision: activity.revision + 1 }, OVERTIME_RECORD);
+        }
+        tx.objectStore("dailyRecords").clear();
+        tx.objectStore("overtimeRecords").clear();
+        const now = nowAt();
+        const date = new Date(now);
+        const suppressed = /* @__PURE__ */ new Set([dateKey(date)]);
+        if (current.cfg.schedule) suppressed.add(timelineAt(current.cfg.schedule, date).serviceDate);
+        meta.put({
+          generation: state.generation + 1,
+          enabledSinceMs: current.cfg.historyEnabled ? now : null,
+          suppressed: [...suppressed]
+        }, HISTORY_KEY);
+        return { status: "saved", generation: state.generation + 1 };
+      });
+    }
+    return { status, reconcile, setEnabled, listMonth, getDay, deleteDay, clear };
+  }
+
+  // src/core/calendar.js
+  function isWeekend(d) {
+    var w = d.getDay();
+    return w === 0 || w === 6;
+  }
+  function getDayType(overrides, date) {
+    var ov = overrides && overrides[dateKey(date)];
+    if (ov === "work" || ov === "rest") {
+      return ov;
+    }
+    return isWeekend(date) ? "rest" : "work";
+  }
+  function monthWorkdays(d, overrides) {
+    var y = d.getFullYear();
+    var m = d.getMonth();
+    var days = new Date(y, m + 1, 0).getDate();
+    var count = 0;
+    for (var i = 1; i <= days; i++) {
+      if (getDayType(overrides, new Date(y, m, i)) === "work") {
+        count++;
+      }
+    }
+    return count;
+  }
+  function workdaysBeforeToday(d, overrides) {
+    var count = 0;
+    for (var i = 1; i < d.getDate(); i++) {
+      if (getDayType(overrides, new Date(d.getFullYear(), d.getMonth(), i)) === "work") {
+        count++;
+      }
+    }
+    return count;
+  }
+
+  // src/core/overtime.js
+  function scheduleSignature(cfg, now) {
+    if (cfg.schedule) {
+      const day = resolveDay(cfg.schedule, dateKey(now));
+      if (!day.simple) return JSON.stringify([day.kind, day.intervals]);
+      return JSON.stringify([toSec(day.simple.start), toSec(day.simple.end), day.kind]);
+    }
+    return JSON.stringify([toSec(cfg.start), toSec(cfg.end), getDayType(cfg.overrides, now)]);
+  }
+  function isOvertimeEntry(entry) {
+    return isObject(entry) && entry.active === true && typeof entry.date === "string" && validDateKey(entry.date) && typeof entry.scheduleSignature === "string" && typeof entry.confirmedAt === "string" && Number.isFinite(Date.parse(entry.confirmedAt));
+  }
+  function overtimeIsValid(entry, cfg, now, result) {
+    return isOvertimeEntry(entry) && entry.date === dateKey(now) && result.status === "off" && entry.scheduleSignature === scheduleSignature(cfg, now) && Date.parse(entry.confirmedAt) <= now.getTime();
+  }
+
+  // src/core/overtime-history.js
+  var overtimeLimit = 864e5;
+  function eligibleOvertime(cfg, at) {
+    if (!cfg.schedule || !validSalary(cfg.salary)) return null;
+    const date = dateKey(new Date(at));
+    const today = checkedDay(cfg.schedule, date);
+    const before = checkedDay(cfg.schedule, addDays(date, -1));
+    let candidate = today;
+    if (today.kind !== "work" || at < today.start) {
+      const previousCrossedMidnight = Number.isFinite(before.end) && dateKey(new Date(before.end)) === date;
+      if (!previousCrossedMidnight) return null;
+      candidate = before;
+    }
+    if (candidate.kind !== "work" || candidate.scheduleIssue || candidate.end > at) return null;
+    const month = monthPlan(cfg.schedule, candidate.serviceDate);
+    return !month.invalid && month.total ? candidate : null;
+  }
+  function assessActivity(activity, cfg, now, clockDrift = false) {
+    if (activity.state === "needsConfirmation" || clockDrift || now < activity.startedAtMs || now - activity.startedAtMs >= overtimeLimit) {
+      return "needsConfirmation";
+    }
+    if (cfg.schedule) {
+      const date = dateKey(new Date(activity.startedAtMs));
+      const planDays = [date, addDays(date, 1)];
+      if (planDays.some((key) => {
+        const plan = checkedDay(cfg.schedule, key);
+        return plan.start > activity.startedAtMs && plan.start <= now;
+      })) return "needsConfirmation";
+    }
+    return "active";
+  }
+  function recordDuration(start, end, now) {
+    return Number.isSafeInteger(start) && Number.isSafeInteger(end) && end > start && end <= now ? Math.floor((end - start) / 1e3) : null;
+  }
+
   // src/core/income.js
   function compute(cfg, now, tl, calendar) {
     if (cfg.schedule) return scheduledIncome(cfg, now, tl, calendar);
@@ -2053,94 +2414,170 @@ var niumaClient = (() => {
     };
   }
 
-  // src/core/overtime.js
-  function scheduleSignature(cfg, now) {
-    if (cfg.schedule) {
-      const day = resolveDay(cfg.schedule, dateKey(now));
-      if (!day.simple) return JSON.stringify([day.kind, day.intervals]);
-      return JSON.stringify([toSec(day.simple.start), toSec(day.simple.end), day.kind]);
-    }
-    return JSON.stringify([toSec(cfg.start), toSec(cfg.end), getDayType(cfg.overrides, now)]);
-  }
-  function isOvertimeEntry(entry) {
-    return isObject(entry) && entry.active === true && typeof entry.date === "string" && validDateKey(entry.date) && typeof entry.scheduleSignature === "string" && typeof entry.confirmedAt === "string" && Number.isFinite(Date.parse(entry.confirmedAt));
-  }
-  function overtimeIsValid(entry, cfg, now, result) {
-    return isOvertimeEntry(entry) && entry.date === dateKey(now) && result.status === "off" && entry.scheduleSignature === scheduleSignature(cfg, now) && Date.parse(entry.confirmedAt) <= now.getTime();
-  }
-
   // src/services/overtime-service.js
   var OVERTIME_KEY = "dsh-niuma-timer.overtime.v1";
   var OVERTIME_SIGNAL = OVERTIME_KEY + ".revision";
+  function recentOverlap(index, ranges, start, end, excluded) {
+    return new Promise((resolve, reject) => {
+      const scan = index.openCursor(ranges.upperBound(end, true), "prev");
+      scan.onerror = () => reject(scan.error);
+      scan.onsuccess = () => {
+        const cursor = scan.result;
+        if (cursor && cursor.value.id === excluded) cursor.continue();
+        else resolve(Boolean(cursor && cursor.value.endedAtMs > start));
+      };
+    });
+  }
   function createOvertimeService(store, nowAt, environment = globalThis) {
-    function readLegacyOvertime() {
-      var raw = environment.localStorage.getItem(OVERTIME_KEY);
+    const zone = () => timeZone(environment);
+    function operationId() {
+      if (typeof environment.crypto?.randomUUID === "function") return environment.crypto.randomUUID();
+      if (typeof environment.crypto?.getRandomValues !== "function") return null;
+      return Array.from(environment.crypto.getRandomValues(new Uint8Array(16)), (value) => value.toString(16).padStart(2, "0")).join("");
+    }
+    function readLegacy() {
       try {
-        return JSON.parse(raw);
-      } catch (e) {
+        return JSON.parse(environment.localStorage?.getItem(OVERTIME_KEY) ?? "null");
+      } catch {
         return null;
       }
     }
-    async function changeOvertime(action, expected, startedAt) {
-      return store.withOvertime(function(config, record2, write) {
-        if (record2 !== void 0 && (!isObject(record2) || record2.schemaVersion !== 1 || !Number.isSafeInteger(record2.revision) || record2.revision < 1 || record2.entry !== null && !isOvertimeEntry(record2.entry))) {
-          throw new Error("Overtime record unsupported");
+    async function activityRecord(meta, snapshot, state, now) {
+      const old = await readRequest(meta.get(OVERTIME_RECORD));
+      if (old?.schemaVersion === 2) {
+        if (!Number.isSafeInteger(old.revision) || old.revision < 1 || old.entry !== null && (!old.entry || !["active", "needsConfirmation"].includes(old.entry.state) || typeof old.entry.id !== "string" || !validDateKey(old.entry.serviceDate) || !Number.isSafeInteger(old.entry.startedAtMs))) {
+          throw Error("Unsupported overtime activity");
         }
-        var current = record2 || { revision: 0, entry: null };
-        if (config.state !== "valid" || !config.authoritative) {
-          return { status: "blocked", record: current };
-        }
-        var now = new Date(nowAt());
-        var result = compute(config.cfg, now);
-        var valid = function(entry2) {
-          return overtimeIsValid(entry2, config.cfg, now, result);
+        return old;
+      }
+      if (old && (old.schemaVersion !== 1 || !Number.isSafeInteger(old.revision) || old.revision < 1)) {
+        throw Error("Unsupported overtime activity");
+      }
+      if (!snapshot.authoritative || snapshot.state !== "valid") return old ?? null;
+      const legacy = old ? old.entry : readLegacy();
+      let entry = null;
+      if (isOvertimeEntry(legacy) && overtimeIsValid(legacy, snapshot.cfg, new Date(now), compute(snapshot.cfg, new Date(now)))) {
+        const id = operationId();
+        if (!id) throw Error("Secure overtime identifier unavailable");
+        const startedAtMs = Date.parse(legacy.confirmedAt);
+        entry = {
+          id,
+          operationId: id,
+          serviceDate: legacy.date,
+          startedAtMs,
+          zoneId: zone(),
+          state: "needsConfirmation",
+          source: "legacy-active",
+          generation: state.generation,
+          recordHistory: false
         };
-        var entry = current.entry;
-        function save(next) {
-          var value = { schemaVersion: 1, revision: current.revision + 1, entry: next };
-          write(value);
-          return { status: "saved", record: value };
+      }
+      if (old || legacy) meta.put({ ...old ? { record: old } : { legacy }, migratedAt: now }, "backup-overtime-v1");
+      const value = { schemaVersion: 2, revision: (old?.revision ?? 0) + 1, entry, lastOperationId: null };
+      meta.put(value, OVERTIME_RECORD);
+      return value;
+    }
+    function changeOvertime(action, expected, clickedAt, options = {}) {
+      return store.withHistory(async (snapshot, saveConfig, tx) => {
+        const meta = tx.objectStore("meta");
+        const now = nowAt();
+        const state = await historyState(tx);
+        const current = await activityRecord(meta, snapshot, state, now);
+        if (!current || current.schemaVersion !== 2) return { status: "blocked", record: { revision: 0, entry: null } };
+        const entry = current.entry;
+        function save(next, lastOperationId = null) {
+          const record2 = { schemaVersion: 2, revision: current.revision + 1, entry: next, lastOperationId };
+          meta.put(record2, OVERTIME_RECORD);
+          return { status: "saved", record: record2 };
         }
-        if (action === "recover") {
-          if (!record2) {
-            var legacy = readLegacyOvertime();
-            return save(valid(legacy) ? {
-              active: true,
-              date: legacy.date,
-              scheduleSignature: legacy.scheduleSignature,
-              confirmedAt: legacy.confirmedAt
-            } : null);
-          }
-          return entry && !valid(entry) ? save(null) : { status: "unchanged", record: current };
+        const unchanged = () => ({ status: "unchanged", record: current });
+        const blocked = () => ({ status: "blocked", record: current });
+        const invalid = () => ({ status: "invalid", record: current });
+        const effective = entry ? assessActivity(entry, snapshot.cfg, now, options.clockDrift === true) : null;
+        if (action === "recover") return entry && effective !== entry.state ? save({ ...entry, state: effective }) : unchanged();
+        const requested = options.operationId;
+        if (requested && !/^[\w-]{1,100}$/.test(requested)) return invalid();
+        if (requested && (current.lastOperationId === requested || entry?.operationId === requested)) return unchanged();
+        if (["stop", "discard"].includes(action) && !entry) return unchanged();
+        if (expected !== current.revision || options.id && options.id !== entry?.id) return { status: "conflict", record: current };
+        const records = tx.objectStore("overtimeRecords");
+        const startIndex = records.index("startedAtMs");
+        if (action === "discard") return save(null, requested);
+        if (action === "start") {
+          if (!snapshot.authoritative || snapshot.state !== "valid" || entry) return blocked();
+          const target = eligibleOvertime(snapshot.cfg, now);
+          if (!target || await recentOverlap(startIndex, environment.IDBKeyRange, now, Number.MAX_SAFE_INTEGER)) return blocked();
+          const id = requested || operationId();
+          if (!id) return blocked();
+          return save({
+            id,
+            operationId: id,
+            serviceDate: target.serviceDate,
+            startedAtMs: now,
+            zoneId: zone(),
+            state: "active",
+            source: "manual",
+            generation: state.generation,
+            recordHistory: snapshot.cfg.historyEnabled && state.enabledSinceMs !== null
+          });
         }
-        if (!record2) {
-          return { status: "blocked", record: current };
+        if (action !== "stop") return invalid();
+        if (effective === "needsConfirmation" && !Number.isSafeInteger(options.endAtMs)) {
+          return entry.state === effective ? blocked() : save({ ...entry, state: effective });
         }
-        if (action === "stop" && !entry) {
-          return { status: "unchanged", record: current };
+        const end = options.endAtMs ?? now;
+        const duration = recordDuration(entry.startedAtMs, end, now);
+        if (duration === null || end - entry.startedAtMs > overtimeLimit && !options.allowLong || await recentOverlap(startIndex, environment.IDBKeyRange, entry.startedAtMs, end)) return invalid();
+        if (entry.recordHistory && entry.generation === state.generation && snapshot.cfg.historyEnabled) {
+          records.add({
+            schemaVersion: 1,
+            id: entry.id,
+            serviceDate: entry.serviceDate,
+            startedAtMs: entry.startedAtMs,
+            endedAtMs: end,
+            durationSeconds: duration,
+            zoneId: entry.zoneId,
+            source: entry.source,
+            state: "confirmed",
+            createdAtMs: now,
+            updatedAtMs: now,
+            revision: 1,
+            generation: state.generation
+          });
         }
-        if (expected !== current.revision) {
-          return { status: "conflict", record: current };
-        }
-        if (action === "stop") {
-          return save(null);
-        }
-        if (action !== "start" || entry || result.status !== "off" || result.incomeIssue || !Number.isFinite(startedAt) || startedAt > now.getTime()) {
-          return { status: "blocked", record: current };
-        }
-        var started = new Date(startedAt);
-        if (dateKey(started) !== dateKey(now) || compute(config.cfg, started).status !== "off") {
-          return { status: "blocked", record: current };
-        }
-        return save({
-          active: true,
-          date: dateKey(now),
-          scheduleSignature: scheduleSignature(config.cfg, now),
-          confirmedAt: started.toISOString()
-        });
+        return save(null, requested || operationId());
       });
     }
-    return { changeOvertime };
+    function mutateRecord(action, input) {
+      return store.withHistory(async (snapshot, save, tx) => {
+        const state = await historyState(tx);
+        const records = tx.objectStore("overtimeRecords");
+        const old = await readRequest(records.get(input.id));
+        if (!old || input.generation !== state.generation || old.revision !== input.expectedRevision) return { status: "conflict" };
+        if (action === "delete") {
+          records.delete(input.id);
+          return { status: "saved" };
+        }
+        const now = nowAt();
+        const { startedAtMs, endedAtMs } = input;
+        const durationSeconds = recordDuration(startedAtMs, endedAtMs, now);
+        if (durationSeconds === null || endedAtMs - startedAtMs > overtimeLimit && !input.allowLong) return { status: "invalid" };
+        const activity = await readRequest(tx.objectStore("meta").get(OVERTIME_RECORD));
+        const activeStart = activity?.entry?.startedAtMs;
+        if (Number.isFinite(activeStart) && endedAtMs > activeStart || await recentOverlap(records.index("startedAtMs"), environment.IDBKeyRange, startedAtMs, endedAtMs, old.id)) {
+          return { status: "invalid" };
+        }
+        const next = { ...old, startedAtMs, endedAtMs, durationSeconds, updatedAtMs: now, revision: old.revision + 1 };
+        records.put(next);
+        return { status: "saved", next };
+      });
+    }
+    return {
+      changeOvertime,
+      operationId,
+      updateRecord: (input) => mutateRecord("update", input),
+      deleteRecord: (input) => mutateRecord("delete", input)
+    };
   }
 
   // src/core/reminder.js
@@ -2219,7 +2656,7 @@ var niumaClient = (() => {
   }
 
   // src/services/database.js
-  function database(name, createStores, environment = globalThis) {
+  function database(name, createStores, environment = globalThis, version = 1) {
     var opening;
     return {
       open: function() {
@@ -2227,13 +2664,19 @@ var niumaClient = (() => {
           return opening;
         }
         var requestPromise = new Promise(function(resolve, reject) {
-          var request = environment.indexedDB.open(name, 1);
+          var request = environment.indexedDB.open(name, version);
           var blocked = false;
-          request.onupgradeneeded = function() {
-            createStores(request.result);
+          var upgradeFailure;
+          request.onupgradeneeded = function(event) {
+            try {
+              createStores(request.result, event.oldVersion);
+            } catch (error) {
+              upgradeFailure = error;
+              request.transaction.abort();
+            }
           };
           request.onerror = function() {
-            reject(request.error);
+            reject(upgradeFailure || request.error);
           };
           request.onblocked = function() {
             blocked = true;
@@ -2552,7 +2995,6 @@ var niumaClient = (() => {
 
   // src/services/storage.js
   var STORE_KEY = "dsh-niuma-timer.v1";
-  var OVERTIME_RECORD = "overtime-active";
   var DATA_DB = "dsh-niuma-timer.data";
   var DATA_SIGNAL = DATA_DB + ".revision";
   function createConfigStore(now, environment = globalThis) {
@@ -2578,18 +3020,15 @@ var niumaClient = (() => {
       }
       return { cfg: blankConfig(), state: "corrupt", revision: 0, raw };
     }
-    var configDB = database(DATA_DB, function(db) {
-      db.createObjectStore("config");
-      db.createObjectStore("meta");
-    }, environment);
-    function openConfigTransaction(db, mode, operate, includeOvertime) {
+    var configDB = database(DATA_DB, createHistoryStores, environment, 2);
+    function openConfigTransaction(db, mode, operate, history = false) {
       return new Promise(function(resolve, reject) {
-        var tx = db.transaction(["config", "meta"], mode);
-        var store = tx.objectStore("config");
-        var meta = tx.objectStore("meta");
-        var record2 = store.get("current");
-        var migration = meta.get("migration");
-        var overtimeRequest = includeOvertime ? meta.get(OVERTIME_RECORD) : null;
+        const stores = history ? ["config", "meta", "dailyRecords", "overtimeRecords"] : ["config", "meta"];
+        const tx = db.transaction(stores, mode);
+        const store = tx.objectStore("config");
+        const meta = tx.objectStore("meta");
+        const record2 = store.get("current");
+        const migration = meta.get("migration");
         var result;
         var failure;
         tx.oncomplete = function() {
@@ -2598,8 +3037,7 @@ var niumaClient = (() => {
         tx.onabort = function() {
           reject(failure || tx.error || new Error("Configuration transaction aborted"));
         };
-        var lastRead = overtimeRequest || migration;
-        lastRead.onsuccess = function() {
+        migration.onsuccess = function() {
           try {
             let save = function(cfg, state) {
               var revision = current.revision + 1;
@@ -2647,9 +3085,18 @@ var niumaClient = (() => {
             } else {
               current = readLegacyConfig();
             }
-            result = includeOvertime ? operate(current, overtimeRequest.result, function(activity) {
-              meta.put(activity, OVERTIME_RECORD);
-            }) : operate(current, save);
+            const valueOrPromise = operate(current, save, tx);
+            if (valueOrPromise instanceof Promise) {
+              valueOrPromise.then((value2) => {
+                result = value2;
+              }, (error) => {
+                failure = error;
+                try {
+                  tx.abort();
+                } catch {
+                }
+              });
+            } else result = valueOrPromise;
           } catch (error) {
             failure = error;
             tx.abort();
@@ -2671,7 +3118,7 @@ var niumaClient = (() => {
     }
     async function commitPatch(patch, baseRev, baseValues, recovery) {
       var db = await configDB.open();
-      return openConfigTransaction(db, "readwrite", function(current, save) {
+      return openConfigTransaction(db, "readwrite", async function(current, save, tx) {
         if (current.state === "unsupported") {
           return { status: "blocked", current };
         }
@@ -2689,10 +3136,16 @@ var niumaClient = (() => {
         if (current.state === "unavailable" || current.state === "corrupt" && !recovery || current.state === "invalid" && !recovery) {
           return { status: "blocked", current };
         }
+        if (Object.prototype.hasOwnProperty.call(patch, "historyEnabled")) return { status: "blocked", current };
+        const at = new Date(now());
         if (recovery === "reset") {
+          if (current.cfg.historyEnabled) {
+            await settleDrafts(tx, at.getTime(), environment.IDBKeyRange, true);
+            const state = await historyState(tx);
+            tx.objectStore("meta").put({ ...state, generation: state.generation + 1, enabledSinceMs: null }, HISTORY_KEY);
+          }
           return { status: "saved", current: save(blankConfig(), "reset") };
         }
-        const at = new Date(now());
         const merged = mergeConfigPatch(current.cfg, patch, at);
         if (merged.issue) return { status: "invalid", current, issue: merged.issue, field: merged.field, conflict: merged.conflict };
         const next = merged.cfg;
@@ -2703,14 +3156,20 @@ var niumaClient = (() => {
         if (current.authoritative && !current.needsUpgrade && sameConfig(next, current.cfg) && !recovery) {
           return { status: "saved", current };
         }
-        return { status: "saved", current: save(next, "migrated") };
-      });
+        const mark = at.getTime();
+        if (current.cfg.historyEnabled) await settleDrafts(tx, mark, environment.IDBKeyRange);
+        const saved = save(next, "migrated");
+        if (saved.cfg.historyEnabled) {
+          await reconcileDrafts(tx, saved, await historyState(tx), mark, timeZone(environment), environment.IDBKeyRange);
+        }
+        return { status: "saved", current: saved };
+      }, true);
     }
-    async function withOvertime(operate) {
+    async function withHistory(operate, mode = "readwrite") {
       const db = await configDB.open();
-      return openConfigTransaction(db, "readwrite", operate, true);
+      return openConfigTransaction(db, mode, operate, true);
     }
-    return { readLegacyConfig, loadConfig, commitPatch, withOvertime, close: configDB.close };
+    return { readLegacyConfig, loadConfig, commitPatch, withHistory, close: configDB.close };
   }
 
   // src/services/index.js
@@ -2719,11 +3178,13 @@ var niumaClient = (() => {
     const clock = createClock(reminders.pruneReminderMemory, environment, now);
     const store = createConfigStore(now, environment);
     const overtime = createOvertimeService(store, now, environment);
+    const history = createHistoryService(store, now, environment);
     return {
       clock,
       store,
       overtime,
       reminders,
+      history,
       close() {
         clock.close();
         store.close();
@@ -2733,7 +3194,7 @@ var niumaClient = (() => {
   }
 
   // src/version.js
-  var CLIENT_VERSION = "1.11.0";
+  var CLIENT_VERSION = "1.12.0";
 
   // src/host/theme.js
   function systemPrefersDark() {
@@ -3140,7 +3601,7 @@ var niumaClient = (() => {
   function createDiagnostics({ React, h, ReactDOM }, version, environment = globalThis) {
     var DiagnosticContext = React.createContext ? React.createContext(null) : null;
     function diagnosticData(code, storage, retries) {
-      var errorCodes = ["RENDER_FAILED", "LAYOUT_OBSERVER", "CONFIG_UNAVAILABLE", "CONFIG_UNSUPPORTED", "OVERTIME_WRITE", "REMINDER_LOCAL"];
+      var errorCodes = ["RENDER_FAILED", "LAYOUT_OBSERVER", "CONFIG_UNAVAILABLE", "CONFIG_UNSUPPORTED", "OVERTIME_WRITE", "REMINDER_LOCAL", "HISTORY_WRITE"];
       return {
         pluginVersion: version,
         hostVersion: null,
@@ -4632,10 +5093,359 @@ var niumaClient = (() => {
     return { Settings, ScheduleFields, DisplaySettings, NotifySettings, Day };
   }
 
+  // src/ui/history-time.js
+  function localParts(at, zone) {
+    const parts = new Intl.DateTimeFormat("en-CA", {
+      timeZone: zone,
+      calendar: "iso8601",
+      numberingSystem: "latn",
+      hourCycle: "h23",
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
+      hour: "2-digit",
+      minute: "2-digit",
+      second: "2-digit"
+    }).formatToParts(new Date(at));
+    return Object.fromEntries(parts.map((part) => [part.type, part.value]));
+  }
+  function zonedInput(at, zone) {
+    const p = localParts(at, zone);
+    return p.year.padStart(4, "0") + "-" + p.month + "-" + p.day + "T" + p.hour + ":" + p.minute + ":" + p.second;
+  }
+  function wallTime(input, zone, original) {
+    if (!/^\d{4}-\d\d-\d\dT\d\d:\d\d(?::\d\d)?$/.test(input)) return null;
+    const text = input.length === 16 ? input + ":00" : input;
+    if (Number.isFinite(original) && zonedInput(original, zone) === text) return original;
+    const naive = Date.parse(text + "Z");
+    if (!Number.isFinite(naive) || new Date(naive).toISOString().slice(0, 19) !== text) return null;
+    const offsets = [naive - 864e5, naive, naive + 864e5].map((probe) => Date.parse(zonedInput(probe, zone) + "Z") - probe);
+    const candidates = offsets.map((offset) => naive - offset).filter((at) => zonedInput(at, zone) === text);
+    return candidates.length ? Math.min(...candidates) : null;
+  }
+
+  // src/ui/components/history.js
+  function shiftMonth(month, delta) {
+    const [y, m] = month.split("-").map(Number);
+    const date = /* @__PURE__ */ new Date(0);
+    date.setUTCFullYear(y, m - 1 + delta, 1);
+    return date.toISOString().slice(0, 7);
+  }
+  function createHistoryPanel({ React, h }, history, overtime) {
+    const memo = typeof React.memo === "function" ? React.memo : (component) => component;
+    function Record({ T, row, generation, onChange }) {
+      const [draft, setDraft] = React.useState(null);
+      const [error, setError] = React.useState("");
+      const [pending, setPending] = React.useState(false);
+      const currentStart = zonedInput(row.startedAtMs, row.zoneId);
+      const currentEnd = zonedInput(row.endedAtMs, row.zoneId);
+      const draftButton = React.useRef(null);
+      React.useLayoutEffect(() => {
+        if (draft) draftButton.current?.focus();
+      }, [Boolean(draft)]);
+      async function submit(action) {
+        if (pending) return;
+        const intent = action === "update" ? draft : { revision: row.revision, generation };
+        const input = { id: row.id, expectedRevision: intent.revision, generation: intent.generation };
+        if (action === "delete" && !window.confirm(T("hisConfirmDeleteOvertime"))) return;
+        if (action === "update") {
+          input.startedAtMs = wallTime(draft.start, row.zoneId, draft.originalStart);
+          input.endedAtMs = wallTime(draft.end, row.zoneId, draft.originalEnd);
+          if (input.startedAtMs === null || input.endedAtMs === null) {
+            setError("hisInvalidTimes");
+            return;
+          }
+          if (input.endedAtMs - input.startedAtMs > overtimeLimit) {
+            if (!window.confirm(T("hisConfirmLong"))) return;
+            input.allowLong = true;
+          }
+        }
+        setPending(true);
+        try {
+          const response = await (action === "update" ? overtime.updateRecord(input) : overtime.deleteRecord(input));
+          if (response.status === "saved") {
+            setDraft(null);
+            setError("");
+            onChange();
+          } else {
+            setError(response.status === "conflict" ? "hisConflict" : "hisInvalidTimes");
+            if (response.status === "conflict") onChange();
+          }
+        } catch {
+          setError("hisStorage");
+        } finally {
+          setPending(false);
+        }
+      }
+      return h(
+        "li",
+        { className: "nt-his-record" },
+        h(
+          "p",
+          null,
+          currentStart.replace("T", " ") + " \u2013 " + currentEnd.replace("T", " "),
+          " \xB7 ",
+          row.zoneId,
+          " \xB7 ",
+          durTxt(row.durationSeconds, T)
+        ),
+        draft ? h(
+          "div",
+          { className: "nt-his-fields" },
+          h("label", null, T("hisStartTime"), " ", h("input", {
+            ref: draftButton,
+            type: "datetime-local",
+            step: 1,
+            value: draft.start,
+            onChange: (e) => setDraft({ ...draft, start: e.target.value })
+          })),
+          h("label", null, T("hisEndTime"), " ", h("input", {
+            type: "datetime-local",
+            step: 1,
+            value: draft.end,
+            onChange: (e) => setDraft({ ...draft, end: e.target.value })
+          })),
+          h("button", { type: "button", className: "nt-btn primary", disabled: pending, onClick: () => submit("update") }, T("save")),
+          h("button", { type: "button", className: "nt-btn", onClick: () => {
+            setDraft(null);
+            setError("");
+          } }, T("calendarAbort"))
+        ) : h("button", { type: "button", className: "nt-btn", onClick: () => setDraft({
+          start: currentStart,
+          end: currentEnd,
+          revision: row.revision,
+          generation,
+          originalStart: row.startedAtMs,
+          originalEnd: row.endedAtMs
+        }) }, T("hisCorrect")),
+        h("button", { type: "button", className: "nt-btn", disabled: pending, onClick: () => submit("delete") }, T("hisDeleteOvertime")),
+        error ? h("p", { className: "nt-err", role: "alert" }, T(error)) : null
+      );
+    }
+    const HistoryPanel = memo(function HistoryPanel2({ T, today, hideMoney, refresh, notify }) {
+      const [month, setMonth] = React.useState(today.slice(0, 7));
+      const [monthData, setMonthData] = React.useState(null);
+      const [selected, setSelected] = React.useState("");
+      const [detail, setDetail] = React.useState(null);
+      const [error, setError] = React.useState("");
+      const [pending, setPending] = React.useState(false);
+      const [reload, setReload] = React.useState(0);
+      const selectedRef = React.useRef("");
+      const safeMoney = (value, state) => !state ? T("hisMissing") : hideMoney ? T("hisHidden") : Number.isFinite(value) ? currency(value / 100) : T("hisHidden");
+      const update = React.useCallback(() => {
+        setReload((n) => n + 1);
+        notify();
+      }, [notify]);
+      React.useEffect(() => {
+        let live = true;
+        history.listMonth(month).then((data) => {
+          if (live) setMonthData(data);
+        }, () => {
+          if (live) setError("hisStorage");
+        });
+        return () => {
+          live = false;
+        };
+      }, [month, refresh, reload, hideMoney]);
+      React.useEffect(() => {
+        if (!selected) return;
+        let live = true;
+        history.getDay(selected).then((data) => {
+          if (live) setDetail(data);
+        }, () => {
+          if (live) setError("hisStorage");
+        });
+        return () => {
+          live = false;
+        };
+      }, [selected, refresh, reload, hideMoney]);
+      function changeMonth(delta) {
+        const value = shiftMonth(month, delta);
+        if (!validDateKey(value + "-01")) return;
+        setMonth(value);
+        setSelected("");
+        selectedRef.current = "";
+        setDetail(null);
+        setMonthData(null);
+      }
+      function select(date) {
+        selectedRef.current = date;
+        setSelected(date);
+        setDetail(null);
+      }
+      async function more() {
+        try {
+          const result = await history.getDay(selected, detail.next);
+          if (selectedRef.current === selected && result.generation === detail.generation) {
+            setDetail((current) => ({ ...result, overtime: [...current.overtime, ...result.overtime] }));
+          }
+        } catch {
+          setError("hisStorage");
+        }
+      }
+      async function write(action) {
+        if (pending || !monthData) return;
+        if (action === "clear" && !window.confirm(T("hisConfirmClear"))) return;
+        if (action === "day" && !window.confirm(T("hisConfirmDeleteDay", { date: selected }))) return;
+        setPending(true);
+        setError("");
+        try {
+          const result = action === "clear" ? await history.clear(monthData.generation) : action === "day" ? await history.deleteDay(selected, detail.daily.revision, detail.generation) : await history.setEnabled(!monthData.enabled, monthData.configRevision, monthData.generation);
+          if (result.status === "saved") update();
+          else {
+            setError(result.status === "conflict" ? "hisConflict" : "hisStorage");
+            if (result.status === "conflict") setReload((n) => n + 1);
+          }
+        } catch {
+          setError("hisStorage");
+        } finally {
+          setPending(false);
+        }
+      }
+      const visual = (kind, value, state) => !state ? T("hisMissing") : kind === "rest" ? T("stRest") : durTxt(value, T);
+      const daily = detail?.daily;
+      return h(
+        "section",
+        { className: "nt-his", "aria-label": T("hisTitle") },
+        h("p", { className: "nt-note" }, T("hisPrivacy")),
+        h("button", {
+          className: "nt-btn",
+          type: "button",
+          disabled: !monthData || pending,
+          role: "switch",
+          "aria-checked": monthData?.enabled === true,
+          onClick: () => write("toggle")
+        }, T("hisCollect")),
+        monthData ? h("p", { className: "nt-note", "aria-live": "polite" }, T(monthData.enabled ? "hisEnabled" : "hisDisabled")) : null,
+        h(
+          "div",
+          { className: "nt-cal-bar" },
+          h("button", { className: "nt-cal-btn", type: "button", "aria-label": T("calendarPrev"), onClick: () => changeMonth(-1) }, "\u2039"),
+          h("strong", { "aria-live": "polite" }, month),
+          h("button", { className: "nt-cal-btn", type: "button", "aria-label": T("calendarNext"), onClick: () => changeMonth(1) }, "\u203A")
+        ),
+        error ? h(
+          "div",
+          null,
+          h("p", { className: "nt-err", role: "alert" }, T(error)),
+          h("button", { className: "nt-cal-btn", type: "button", onClick: () => {
+            setError("");
+            setReload((n) => n + 1);
+          } }, T("cfgRetry"))
+        ) : null,
+        monthData && !monthData.rows.some((row) => row.state || row.overtimeCount) ? h("p", { className: "nt-note" }, T("hisEmpty")) : null,
+        monthData ? h(
+          "table",
+          { className: "nt-his-table" },
+          h("thead", null, h("tr", null, ...["hisDate", "hisPlanned", "hisEstimate", "hisConfirmed"].map((key) => h("th", { scope: "col", key }, T(key))))),
+          h("tbody", null, monthData.rows.map((row) => h(
+            "tr",
+            { key: row.date },
+            h("td", null, h("button", {
+              className: "nt-cal-btn",
+              type: "button",
+              "aria-pressed": row.date === selected,
+              "aria-label": row.date,
+              onClick: () => select(row.date)
+            }, row.date.slice(5))),
+            h("td", null, visual(row.dayType, row.plannedSeconds, row.state)),
+            h("td", null, safeMoney(row.estimatedIncomeMinor, row.state)),
+            h("td", null, row.overtimeCount ? durTxt(row.overtimeSeconds, T) : T("hisMissing"))
+          )))
+        ) : null,
+        selected && detail ? h(
+          "div",
+          { className: "nt-pv nt-his-day" },
+          h("h3", null, selected),
+          h("p", null, daily ? T(daily.state === "draft" ? "hisDraft" : "hisFinalized") : T("hisMissing")),
+          daily ? h(
+            "p",
+            null,
+            visual(daily.dayType, daily.plannedSeconds, daily.state),
+            " \xB7 ",
+            safeMoney(daily.estimatedIncomeMinor, daily.state),
+            " \xB7 ",
+            daily.zoneId
+          ) : null,
+          daily?.intervals?.length ? h("ul", null, daily.intervals.map((interval) => h(
+            "li",
+            { key: interval.startAtMs },
+            zonedInput(interval.startAtMs, daily.zoneId).replace("T", " ") + " \u2013 " + zonedInput(interval.endAtMs, daily.zoneId).replace("T", " ")
+          ))) : null,
+          daily ? h("button", { className: "nt-btn", type: "button", disabled: pending, onClick: () => write("day") }, T("hisDeleteDay")) : null,
+          h("ul", null, detail.overtime.map((row) => h(Record, { T, row, generation: detail.generation, onChange: update, key: row.id }))),
+          detail.next ? h("button", { className: "nt-btn", type: "button", onClick: more }, T("hisMore")) : null
+        ) : null,
+        h("button", { className: "nt-btn", type: "button", disabled: !monthData || pending, onClick: () => write("clear") }, T("hisClear"))
+      );
+    });
+    return HistoryPanel;
+  }
+
+  // src/ui/components/overtime.js
+  function createOvertimeControls({ React, h }) {
+    return function OvertimeControls({ T, activity, tick, now, canStart, busy, error, mutate }) {
+      const [intent, setIntent] = React.useState(null);
+      const [inputError, setInputError] = React.useState(false);
+      const focus = React.useRef(null);
+      const needs = activity?.state === "needsConfirmation";
+      React.useLayoutEffect(() => {
+        if (intent) focus.current?.focus();
+      }, [Boolean(intent)]);
+      React.useEffect(() => {
+        if (!activity || intent && activity.id !== intent.id) setIntent(null);
+      }, [activity?.id]);
+      if (!activity && !canStart && !error) return null;
+      async function stop() {
+        const end = needs ? wallTime(intent.end, activity.zoneId, intent.initialEnd) : intent.initialEnd;
+        if (!Number.isFinite(end) || end <= activity.startedAtMs) {
+          setInputError(true);
+          return;
+        }
+        const long = end - activity.startedAtMs > overtimeLimit;
+        if (long && !window.confirm(T("hisConfirmLong"))) return;
+        if (await mutate("stop", { endAtMs: end, allowLong: long })) setIntent(null);
+      }
+      function ask() {
+        const end = Math.max(now(), activity.startedAtMs);
+        setInputError(false);
+        setIntent({ id: activity.id, initialEnd: end, end: zonedInput(end, activity.zoneId) });
+      }
+      return h(
+        "div",
+        { className: "nt-actions nt-his-activity" },
+        activity ? h("p", { className: "nt-note" }, needs ? T("hisNeedsConfirmation") : T("hisElapsed", { value: durTxt(Math.max(0, (tick - activity.startedAtMs) / 1e3), T) })) : null,
+        error ? h("p", { className: "nt-err", role: "alert" }, T(error)) : null,
+        activity ? h("button", { type: "button", className: "nt-btn", disabled: busy, onClick: ask }, T(needs ? "hisCheckStop" : "otStop")) : canStart ? h("button", { type: "button", className: "nt-btn", disabled: busy, onClick: () => mutate("start", {}) }, T("otStart")) : null,
+        needs ? h("button", { type: "button", className: "nt-btn", disabled: busy, onClick: () => {
+          if (window.confirm(T("hisConfirmDiscard"))) mutate("discard", {});
+        } }, T("hisDiscard")) : null,
+        activity && intent ? h(
+          "div",
+          { className: "nt-pv nt-his-fields", role: "group", "aria-label": T("hisConfirmEnd") },
+          h("p", null, T("hisStartTime"), " ", zonedInput(activity.startedAtMs, activity.zoneId).replace("T", " "), " \xB7 ", activity.zoneId),
+          needs ? h("label", null, T("hisEndTime"), " ", h("input", {
+            ref: focus,
+            type: "datetime-local",
+            step: 1,
+            value: intent.end,
+            onChange: (e) => {
+              setInputError(false);
+              setIntent({ ...intent, end: e.target.value });
+            }
+          })) : h("p", null, T("hisEndTime"), " ", intent.end.replace("T", " "), " \xB7 ", durTxt((intent.initialEnd - activity.startedAtMs) / 1e3, T)),
+          inputError ? h("p", { className: "nt-err", role: "alert" }, T("hisInvalidTimes")) : null,
+          h("button", { ref: needs ? void 0 : focus, type: "button", className: "nt-btn primary", disabled: busy, onClick: stop }, T("hisConfirmEnd")),
+          h("button", { type: "button", className: "nt-btn", onClick: () => setIntent(null) }, T("calendarAbort"))
+        ) : null
+      );
+    };
+  }
+
   // src/ui/timer.js
   function createTimer(host, services) {
     const { React, h, readLocale, subscribeLocale, translate, systemNotify: systemNotify2 } = host;
-    const { clock, store, overtime, reminders } = services;
+    const { clock, store, overtime, reminders, history } = services;
     const { loadConfig, commitPatch, readLegacyConfig } = store;
     const { changeOvertime } = overtime;
     const { deliverReminder, localReminders, pendingLedgerSync, syncPendingLedger } = reminders;
@@ -4646,6 +5456,8 @@ var niumaClient = (() => {
     const { Settings, ScheduleFields, DisplaySettings, NotifySettings, Day } = createSettings(host, Chip, Preview);
     const { FloatingPanel, LeaveConfirm, Onboard, Reminder, Toast } = createOverlays(host, layoutDiagnostics, Preview, ScheduleFields);
     const useLatestCallback = createLatestCallback(React);
+    const HistoryPanel = createHistoryPanel(host, history, overtime);
+    const OvertimeControls = createOvertimeControls(host);
     function NiumaTimer() {
       var report = layoutDiagnostics();
       var cfgState = React.useState(function() {
@@ -4666,6 +5478,15 @@ var niumaClient = (() => {
       var notifyState = React.useState(false);
       var showNotify = notifyState[0];
       var setShowNotify = notifyState[1];
+      const [showHistory, setShowHistory] = React.useState(false);
+      const [historyRevision, setHistoryRevision] = React.useState(0);
+      const [historyError, setHistoryError] = React.useState(false);
+      const historySchedule = React.useRef({ next: Infinity });
+      const historyTick = React.useRef(() => {
+      });
+      const clockSample = React.useRef(null);
+      const overtimeIntent = React.useRef(null);
+      const [overtimeBusy, setOvertimeBusy] = React.useState(false);
       var bannerState = React.useState(null);
       var banner = bannerState[0];
       var setBanner = bannerState[1];
@@ -4826,13 +5647,14 @@ var niumaClient = (() => {
           next: function(at) {
             var policy = clockPolicy.current;
             var visible = document.visibilityState === "visible" && policy.visible;
-            return nextClockTime(at, policy.cfg, visible, policy.live, policy.trusted, localReminders);
+            return Math.min(historySchedule.current.next, nextClockTime(at, policy.cfg, visible, policy.live, policy.trusted, localReminders));
           },
           refresh: function(at) {
             if (document.visibilityState === "visible") {
               setTick(at);
             }
             reminderTick.current();
+            historyTick.current(at);
           }
         });
       }, []);
@@ -4858,14 +5680,18 @@ var niumaClient = (() => {
       var todayKey = dateKey(now);
       const calendarDay = React.useMemo(() => now, [todayKey]);
       const serviceDate = tl.serviceDate || todayKey;
-      const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+      const timeZone2 = Intl.DateTimeFormat().resolvedOptions().timeZone;
       var calendar = React.useMemo(function() {
         if (estimateConfig.schedule) return monthPlan(estimateConfig.schedule, serviceDate);
         return { total: monthWorkdays(now, cfg.overrides), elapsed: workdaysBeforeToday(now, cfg.overrides) };
-      }, [todayKey, cfg.overrides, estimateConfig.schedule, serviceDate, timeZone]);
+      }, [todayKey, cfg.overrides, estimateConfig.schedule, serviceDate, timeZone2]);
       var r = compute(estimateConfig, now, tl, calendar);
-      var active = trusted && overtimeIsValid(overtime2, cfg, now, r);
-      var statusKey = !trusted ? "tlNoSchedule" : active ? "stOvertime" : {
+      var active = Boolean(overtime2);
+      const canStart = React.useMemo(
+        () => Boolean(trusted && eligibleOvertime(cfg, tick)),
+        [trusted, cfg, todayKey, r.status, tl.previous?.serviceDate, timeZone2]
+      );
+      var statusKey = active ? "stOvertime" : !trusted ? "tlNoSchedule" : {
         working: "stWorking",
         break: tl.serviceDate && !tl.simple ? "scheduleIntervalBreak" : "stBreak",
         off: "stOff",
@@ -4882,10 +5708,23 @@ var niumaClient = (() => {
       var pastEndMins = Math.floor(r.pastEnd / 60);
       var otLine = cfg.notify.overtime && r.status === "off" && r.pastEnd > 0 ? h("div", { className: "nt-ot" }, pastEndMins < 1 ? T("otJustNow") : T("otOvertime", { n: pastEndMins })) : null;
       React.useEffect(function() {
-        if (ready && trusted) {
+        if (ready) {
           refreshOvertime();
+          refreshHistory();
         }
-      }, [todayKey, snapshot.revision, ready, trusted, active]);
+      }, [todayKey, snapshot.revision, ready, timeZone2]);
+      React.useEffect(function() {
+        if (!overtime2 || overtime2.state !== "active" || document.visibilityState !== "visible") {
+          clockSample.current = null;
+          return;
+        }
+        const perf = performance.now();
+        const last = clockSample.current;
+        clockSample.current = { tick, perf, id: overtime2.id };
+        const elapsed = last && perf - last.perf;
+        const drift = Boolean(last?.id === overtime2.id && elapsed <= 12e4 && Math.abs(tick - last.tick - elapsed) >= 3e5);
+        if (assessActivity(overtime2, cfg, tick, drift) === "needsConfirmation") refreshOvertime(drift);
+      }, [tick, overtime2, cfg]);
       function acceptConfig(saved, keepDraft) {
         var previous = snapshotRef.current;
         if (saved.revision < previous.revision && saved.state !== "corrupt" && saved.state !== "unsupported") {
@@ -4948,6 +5787,9 @@ var niumaClient = (() => {
             channel.current.onmessage = function(event) {
               if (event.data === OVERTIME_SIGNAL) {
                 refreshOvertime();
+              } else if (event.data === HISTORY_SIGNAL) {
+                refreshConfig();
+                setHistoryRevision((value) => value + 1);
               } else {
                 refreshConfig();
               }
@@ -4959,23 +5801,32 @@ var niumaClient = (() => {
           if (event.key === OVERTIME_SIGNAL || event.key === null) {
             refreshOvertime();
           }
-          if (event.key === DATA_SIGNAL || event.key === null) {
+          if (event.key === DATA_SIGNAL || event.key === HISTORY_SIGNAL || event.key === null) {
             refreshConfig();
           }
+          if (event.key === HISTORY_SIGNAL || event.key === null) setHistoryRevision((value) => value + 1);
+        }
+        function resetClockSample() {
+          clockSample.current = null;
         }
         function onResume() {
+          clockSample.current = null;
+          setHistoryRevision((value) => value + 1);
           refreshConfig();
           refreshOvertime();
+          refreshHistory();
         }
         window.addEventListener("storage", onStorage);
         window.addEventListener("focus", onResume);
         window.addEventListener("pageshow", onResume);
+        document.addEventListener("visibilitychange", resetClockSample);
         refreshConfig();
         return function() {
           mounted.current = false;
           window.removeEventListener("storage", onStorage);
           window.removeEventListener("focus", onResume);
           window.removeEventListener("pageshow", onResume);
+          document.removeEventListener("visibilitychange", resetClockSample);
           if (channel.current) {
             channel.current.close();
             channel.current = null;
@@ -4994,84 +5845,119 @@ var niumaClient = (() => {
         } catch (e) {
         }
       }
-      function acceptOvertime(result) {
-        overtimeState[1](function(previous) {
-          return !previous || result.record.revision > previous.revision ? result.record : previous;
-        });
-        if (result.status !== "saved") {
-          return;
+      function announceHistory() {
+        setHistoryRevision((value) => value + 1);
+        try {
+          channel.current?.postMessage(HISTORY_SIGNAL);
+        } catch {
         }
         try {
+          localStorage.setItem(HISTORY_SIGNAL, String(clock.now()));
+        } catch {
+        }
+      }
+      const historyChanged = useLatestCallback(function() {
+        announceHistory();
+        refreshConfig();
+        refreshOvertime();
+        refreshHistory();
+      });
+      async function refreshHistory() {
+        const plan = historySchedule.current;
+        if (!mounted.current || plan.pending) return;
+        plan.pending = true;
+        plan.next = Infinity;
+        const version = mountVersion.current;
+        const live = () => mounted.current && version === mountVersion.current;
+        try {
+          let result = await history.reconcile(plan.generation);
+          if (result.status === "conflict" && live()) result = await history.reconcile();
+          if (!live()) return;
+          plan.generation = result.generation;
+          setHistoryError(false);
+          const next = new Date(clock.now());
+          next.setHours(24, 0, 0, 0);
+          plan.next = Math.min(result.nextAtMs ?? Infinity, snapshotRef.current.cfg.historyEnabled ? next.getTime() : Infinity);
+          if (result.changed) announceHistory();
+        } catch {
+          if (live() && (snapshotRef.current.cfg.historyEnabled || showHistory)) setHistoryError(true);
+          if (live() && snapshotRef.current.cfg.historyEnabled) plan.next = clock.now() + 6e4;
+        } finally {
+          plan.pending = false;
+          if (live()) planClock(clock.now());
+        }
+      }
+      historyTick.current = (at) => {
+        if (at >= historySchedule.current.next) refreshHistory();
+      };
+      function acceptOvertime(result) {
+        overtimeState[1]((previous) => !previous || result.record.revision > previous.revision ? result.record : previous);
+        if (result.status !== "saved") return;
+        try {
           channel.current?.postMessage(OVERTIME_SIGNAL);
-        } catch (e) {
+        } catch {
         }
         try {
           localStorage.setItem(OVERTIME_SIGNAL, String(result.record.revision));
-        } catch (e) {
+        } catch {
         }
       }
-      async function refreshOvertime() {
-        if (!mounted.current || snapshotRef.current.state !== "valid") {
-          return;
-        }
-        var version = mountVersion.current;
+      async function refreshOvertime(drift = false) {
+        if (!mounted.current || overtimePending.current) return;
+        const version = mountVersion.current;
         try {
-          var result = await changeOvertime("recover");
-          if (mounted.current && version === mountVersion.current) {
-            acceptOvertime(result);
-          }
-        } catch (e) {
-          if (mounted.current && version === mountVersion.current) {
-            overtimeError[1]("otSaveFailed");
-          }
+          const result = await changeOvertime("recover", void 0, void 0, { clockDrift: drift });
+          if (mounted.current && version === mountVersion.current) acceptOvertime(result);
+        } catch {
+          if (mounted.current && version === mountVersion.current) overtimeError[1]("otSaveFailed");
         }
       }
-      async function toggleOvertime() {
-        if (overtimePending.current) {
-          return;
+      const mutateOvertime = useLatestCallback(async function(action, options) {
+        if (overtimePending.current) return false;
+        const version = mountVersion.current;
+        const live = () => mounted.current && version === mountVersion.current;
+        const id = overtime2?.id;
+        const prior = overtimeIntent.current;
+        const operationId = prior && prior.action === action && prior.id === id ? prior.operationId : services.overtime.operationId();
+        if (!operationId) {
+          overtimeError[1]("otSaveFailed");
+          return false;
         }
-        var action = active ? "stop" : "start";
-        var clicked = clock.now();
-        var version = mountVersion.current;
-        function live() {
-          return mounted.current && version === mountVersion.current;
-        }
+        overtimeIntent.current = { action, id, operationId };
         overtimePending.current = true;
+        setOvertimeBusy(true);
         try {
-          var known = overtimeRecord?.revision ? overtimeRecord : (await changeOvertime("recover")).record;
-          var result = await changeOvertime(action, known.revision, clicked);
-          if (!live()) {
-            return;
-          }
+          const known = overtimeRecord?.revision ? overtimeRecord : (await changeOvertime("recover")).record;
+          const result = await changeOvertime(action, known.revision, void 0, { ...options, id, operationId });
+          if (!live()) return false;
           acceptOvertime(result);
           setTick(clock.now());
-          var error = result.status === "conflict" ? "otConflict" : result.status === "blocked" ? "otSaveFailed" : "";
-          overtimeError[1](error);
-          if (result.status === "saved") {
-            showToast(T(action === "stop" ? "otStopped" : "otStarted"));
+          const done = result.status === "saved" && (action === "start" ? Boolean(result.record.entry) : !result.record.entry) || result.status === "unchanged";
+          overtimeError[1](done ? "" : result.status === "conflict" ? "otConflict" : result.status === "invalid" ? "hisInvalidTimes" : "otSaveFailed");
+          if (done) {
+            overtimeIntent.current = null;
+            if (result.status === "saved") showToast(T(action === "start" ? "otStarted" : "otStopped"));
+            if (action !== "start") announceHistory();
           }
-        } catch (e) {
-          if (live()) {
-            overtimeError[1]("otSaveFailed");
-          }
+          return done;
+        } catch {
+          if (live()) overtimeError[1]("otSaveFailed");
+          return false;
         } finally {
           overtimePending.current = false;
+          if (live()) setOvertimeBusy(false);
         }
-      }
-      var overtimeControls = trusted && ready && !problem && r.status === "off" && !r.incomeIssue ? h(
-        "div",
-        { className: "nt-actions" },
-        active ? h("span", { className: "nt-note" }, T("otConfirmed", {
-          n: Math.floor((tick - Date.parse(overtime2.confirmedAt)) / 6e4)
-        })) : null,
-        overtimeError[0] ? h("span", { className: "nt-err", role: "alert" }, T(overtimeError[0])) : null,
-        overtimeError[0] === "otSaveFailed" ? h(DiagnosticCopy, { T, code: "OVERTIME_WRITE", storage: "unavailable" }) : null,
-        h(
-          "button",
-          { key: active ? "stop" : "start", className: "nt-btn", type: "button", onClick: toggleOvertime },
-          T(active ? "otStop" : "otStart")
-        )
-      ) : null;
+      });
+      const overtimeControls = ready ? h(OvertimeControls, {
+        T,
+        activity: overtime2,
+        tick,
+        now: clock.now,
+        canStart: canStart && !problem,
+        busy: overtimeBusy,
+        error: overtimeError[0],
+        mutate: mutateOvertime
+      }) : null;
       function boundary(at, serviceDate2) {
         const label = formatBoundary(at, serviceDate2);
         return label.nextDay ? T("scheduleNextTime", { time: label.time }) : label.time;
@@ -5171,6 +6057,7 @@ var niumaClient = (() => {
         setFocusRequest(null);
         setShowDisplay(section === "display");
         setShowNotify(section === "notify");
+        setShowHistory(section === "history");
         if (section === "close") {
           setOpen(false);
         }
@@ -5638,7 +6525,8 @@ var niumaClient = (() => {
               { className: "nt-foot-actions" },
               secBtn(T("edit"), "form", showForm),
               secBtn(T("displayTitle"), "display", showDisplay),
-              secBtn(T("notifyTitle"), "notify", showNotify)
+              secBtn(T("notifyTitle"), "notify", showNotify),
+              secBtn(T("hisTitle"), "history", showHistory)
             )
           ),
           showForm ? h(Settings, {
@@ -5670,7 +6558,21 @@ var niumaClient = (() => {
             cfg,
             T,
             onChange: applyNotify
-          }) : null
+          }) : null,
+          showHistory ? h(HistoryPanel, {
+            T,
+            today: todayKey,
+            hideMoney: moneyHidden,
+            refresh: historyRevision + ":" + snapshot.revision,
+            notify: historyChanged
+          }) : null,
+          historyError ? h(
+            "div",
+            null,
+            h("p", { className: "nt-err", role: "status" }, T("hisStorage")),
+            h(DiagnosticCopy, { T, code: "HISTORY_WRITE", storage: "unavailable" })
+          ) : null,
+          overtimeError[0] === "otSaveFailed" ? h(DiagnosticCopy, { T, code: "OVERTIME_WRITE", storage: "unavailable" }) : null
         )
       );
       var reminder = banner ? h(Reminder, {
@@ -6014,7 +6916,15 @@ var niumaClient = (() => {
     ".nt-roster input:not([type=checkbox]),.nt-roster select,.nt-roster-segment input:not([type=checkbox]){max-width:100%;color:var(--nt-ink);background:var(--nt-input-bg);border:1px solid var(--nt-line);border-radius:6px}",
     ".nt-roster-intervals button,.nt-roster button{justify-self:start}",
     ".nt-roster-day-mark{display:block;font-size:8px;line-height:1;pointer-events:none}",
-    ".nt-row2[hidden]{display:none}"
+    ".nt-row2[hidden]{display:none}",
+    ".nt-his,.nt-his-fields{display:grid;gap:8px;min-width:0}",
+    ".nt-his button,.nt-his-fields button{justify-self:start}",
+    ".nt-his-table{width:100%;border-collapse:collapse;table-layout:fixed;font-size:11px;overflow-wrap:anywhere}",
+    ".nt-his-table th,.nt-his-table td{padding:4px 3px;text-align:left;border-bottom:1px solid var(--nt-line);vertical-align:top}",
+    ".nt-his-table .nt-cal-btn{min-width:0;max-width:100%;padding:2px 4px}",
+    ".nt-his-fields label{display:flex;align-items:center;flex-wrap:wrap;gap:4px}",
+    ".nt-his-fields input{min-width:0;max-width:100%;color:var(--nt-ink);background:var(--nt-input-bg)}",
+    ".nt-his-record{margin-bottom:8px;overflow-wrap:anywhere}"
   ].join("\n");
   function installStyles(document2) {
     if (!document2) {

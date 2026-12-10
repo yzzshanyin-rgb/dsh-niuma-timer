@@ -24,7 +24,9 @@ flowchart TD
 | `ui/` | 应用用户操作、渲染预估、设置、日历与诊断。共享时钟继续驱动预估，输入字段和日历只读相关状态，保留草稿和聚焦逻辑。 |
 | `locale/` | `src/locale/strings.js` 管理 UI 双语字典。公开的 `locale/*.json` 保持 DSH 包元数据格式。 |
 
-配置数据库仍为 IndexedDB 结构版本 1，`config/current` 记录升为 schema 3。事务同时保存 schema 2 原始记录至 `meta/backup-schema-2` 和迁移标记。加班活动及提醒账本格式沿用前一阶段。排班由 `core/roster-config.js` 规范化，由 `core/roster.js` 统一求值，官方日历数据在构建时纳入客户端。旧字段只为简单表单及兼容调用派生，持久化只保存权威的 `schedule`。[TOP3 验收记录](qa/top3-checklist.md)
+配置数据库在 TOP4 升至 IndexedDB 结构版本 2，`config/current` 仍使用 schema 3。排班由 `core/roster-config.js` 规范化，由 `core/roster.js` 统一求值。旧字段为简单表单及兼容调用派生，持久化以 `schedule` 为准。升级保留原配置、`meta/backup-schema-2` 和提醒账本。[TOP3 验收记录](qa/top3-checklist.md)
+
+`dailyRecords` 按计划日查询，待归档记录使用 `pendingAtMs` 索引。`overtimeRecords` 按归属日和开始时间查询。`meta/overtime-active` 保留唯一活动或最小停止标记，`meta/history-state` 保存采集代次及清空后的当前日期抑制信息。配置提交会先归档到期草稿。结束加班会在同一事务中写确认记录和停止标记。应用只在打开、恢复、配置提交和边界时核对快照。历史界面按月读取，每次按需加载 50 条加班段。[TOP4 验收记录](qa/top4-checklist.md)
 
 ## 构建和验证
 

@@ -4,6 +4,7 @@ import { createServer } from 'node:http'
 import { test } from 'node:test'
 import { fileURLToPath } from 'node:url'
 import { build } from 'esbuild'
+import { checkHistory } from './history-browser-check.mjs'
 
 const { chromium } = await import(process.env.PLAYWRIGHT_MODULE || 'playwright')
 const source = await readFile(new URL('../client.js', import.meta.url), 'utf8')
@@ -170,7 +171,7 @@ test('Chromium shares configuration, claims and clock resources across the expec
     const overtimeAt = new Date(2026, 11, 7, 18, 12).getTime()
     const action = (page, kind, revision, at = overtimeAt) => page.evaluate(([kind, revision, at]) => {
       timer.clock.now = () => at
-      return timer.changeOvertime(kind, revision, at)
+      return timer.changeOvertime(kind, revision, at, kind === 'stop' ? { endAtMs:at } : {})
     }, [kind, revision, at])
     await first.evaluate(async at => {
       const { cfg } = await timer.loadConfig(false)
@@ -180,7 +181,7 @@ test('Chromium shares configuration, claims and clock resources across the expec
       }))
     }, overtimeAt)
     const legacyActive = await action(first, 'recover')
-    assert(legacyActive.record.entry)
+    assert.equal(legacyActive.record.entry?.state, 'needsConfirmation')
     assert.equal((await action(second, 'recover')).record.revision, legacyActive.record.revision)
     const stops = await Promise.all([first, second].map(page => action(page, 'stop', legacyActive.record.revision)))
     assert.equal(stops.filter(result => result.status === 'saved').length, 1)
@@ -202,18 +203,22 @@ test('Chromium shares configuration, claims and clock resources across the expec
         if (this.name === 'meta') { throw new DOMException('fixture', 'QuotaExceededError') }
         return original.apply(this, args)
       }
-      try { await timer.changeOvertime('stop', revision, at); return false }
+      try { timer.clock.now = () => at; await timer.changeOvertime('stop', revision, at, { endAtMs:at }); return false }
       catch { return true }
       finally { IDBObjectStore.prototype.put = original }
-    }, [running.revision, overtimeAt])
+    }, [running.revision, overtimeAt + 120000])
     assert.equal(failedStop, true)
     assert.deepEqual((await action(second, 'recover')).record, running)
-    assert.equal((await action(first, 'stop', running.revision)).status, 'saved')
+    assert.equal((await action(first, 'stop', running.revision, overtimeAt + 120000)).status, 'saved')
     assert.equal((await action(second, 'recover')).record.entry, null)
     const fresh = (await action(first, 'recover')).record
     assert.equal((await action(second, 'start', fresh.revision)).status, 'saved')
-    assert.equal((await action(first, 'recover', undefined, new Date(2026, 11, 8).getTime())).record.entry, null)
-    assert.equal((await action(second, 'recover')).record.entry, null)
+    const afterMidnight = await action(first, 'recover', undefined, new Date(2026, 11, 8).getTime())
+    assert.equal(afterMidnight.record.entry.state, 'active')
+    assert.equal(afterMidnight.record.entry.serviceDate, '2026-12-07')
+    const nextShift = await action(second, 'recover', undefined, new Date(2026, 11, 8, 9).getTime())
+    assert.equal(nextShift.record.entry.state, 'needsConfirmation')
+    assert.equal((await action(first, 'discard', nextShift.record.revision)).record.entry, null)
 
     const show = (page, day, kind) => page.evaluate(async ([day, kind]) => {
       const candidate = { day, kind, revision: 1 }
@@ -415,7 +420,7 @@ test('Chromium shares configuration, claims and clock resources across the expec
         assert.equal(snapshots.initial.cfg.theme, fixture.theme)
         assert.deepEqual(snapshots.second, snapshots.initial)
         assert.equal(snapshots.reads, 1)
-        assert.deepEqual(snapshots.stores, ['config', 'meta'])
+        assert.deepEqual(snapshots.stores, ['config', 'dailyRecords', 'meta', 'overtimeRecords'])
       } finally { await context.close() }
     }
 
@@ -540,9 +545,10 @@ test('Chromium shares configuration, claims and clock resources across the expec
       return { listeners: active.size, timers: timers.size, wakeups }
     })
     assert.deepEqual(counts, { listeners: 0, timers: 0, wakeups: 60 })
+    await checkHistory(browser, 'http://127.0.0.1:' + server.address().port)
     // Both old connections must release the upgrade, then refuse to write a newer database.
     const upgradedStores = await thirdPartyUpgrade(first)
-    assert.deepEqual(upgradedStores, ['config', 'meta'])
+    assert.deepEqual(upgradedStores, ['config', 'dailyRecords', 'meta', 'overtimeRecords'])
     await assert.rejects(load(second), /VersionError|requested version/)
     const understood = await first.evaluate(() => new Promise((resolve, reject) => {
       const open = indexedDB.open('dsh-niuma-timer.data')
@@ -564,7 +570,7 @@ test('Chromium shares configuration, claims and clock resources across the expec
 
 function thirdPartyUpgrade(page) {
   return page.evaluate(() => new Promise((resolve, reject) => {
-    const open = indexedDB.open('dsh-niuma-timer.data', 2)
+    const open = indexedDB.open('dsh-niuma-timer.data', 3)
     open.onblocked = () => reject(Error('The previous client did not release its connection'))
     open.onerror = () => reject(open.error)
     open.onsuccess = () => {

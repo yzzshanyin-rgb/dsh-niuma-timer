@@ -1,9 +1,9 @@
 import { blankConfig, isObject } from '../core/config.js'
 import { mergeConfigPatch, patchConflicts, persistedConfig, rosterSnapshot, sameConfig } from './roster-config-store.js'
 import { database } from './database.js'
+import { HISTORY_KEY, createHistoryStores, historyState, reconcileDrafts, settleDrafts, timeZone } from './history-db.js'
 
 var STORE_KEY = 'dsh-niuma-timer.v1'
-var OVERTIME_RECORD = 'overtime-active'
 var DATA_DB = 'dsh-niuma-timer.data'
 export var DATA_SIGNAL = DATA_DB + '.revision'
 
@@ -23,25 +23,21 @@ export function createConfigStore(now, environment = globalThis) {
     } catch (e) { /* Preserve the original value for recovery. */ }
     return { cfg: blankConfig(), state: 'corrupt', revision: 0, raw: raw }
   }
-  var configDB = database(DATA_DB, function (db) {
-    db.createObjectStore('config')
-    db.createObjectStore('meta')
-  }, environment)
+  var configDB = database(DATA_DB, createHistoryStores, environment, 2)
 
-  function openConfigTransaction(db, mode, operate, includeOvertime) {
+  function openConfigTransaction(db, mode, operate, history = false) {
     return new Promise(function (resolve, reject) {
-      var tx = db.transaction(['config', 'meta'], mode)
-      var store = tx.objectStore('config')
-      var meta = tx.objectStore('meta')
-      var record = store.get('current')
-      var migration = meta.get('migration')
-      var overtimeRequest = includeOvertime ? meta.get(OVERTIME_RECORD) : null
+      const stores = history ? ['config','meta','dailyRecords','overtimeRecords'] : ['config','meta']
+      const tx = db.transaction(stores, mode)
+      const store = tx.objectStore('config')
+      const meta = tx.objectStore('meta')
+      const record = store.get('current')
+      const migration = meta.get('migration')
       var result
       var failure
       tx.oncomplete = function () { resolve(result) }
       tx.onabort = function () { reject(failure || tx.error || new Error('Configuration transaction aborted')) }
-      var lastRead = overtimeRequest || migration
-      lastRead.onsuccess = function () {
+      migration.onsuccess = function () {
         try {
           var value = record.result
           var previous = migration.result
@@ -84,9 +80,13 @@ export function createConfigStore(now, environment = globalThis) {
             return Object.assign(rosterSnapshot(persistedConfig(cfg), revision,
               state === 'reset' ? null : JSON.stringify(persistedConfig(cfg)), new Date(now())), { authoritative: true })
           }
-          result = includeOvertime ? operate(current, overtimeRequest.result, function (activity) {
-            meta.put(activity, OVERTIME_RECORD)
-          }) : operate(current, save)
+          const valueOrPromise = operate(current, save, tx)
+          if (valueOrPromise instanceof Promise) {
+            valueOrPromise.then(value => { result = value }, error => {
+              failure = error
+              try { tx.abort() } catch { /* A failed IndexedDB request may already have aborted. */ }
+            })
+          } else result = valueOrPromise
         } catch (error) { failure = error; tx.abort() }
       }
     })
@@ -105,7 +105,7 @@ export function createConfigStore(now, environment = globalThis) {
 
   async function commitPatch(patch, baseRev, baseValues, recovery) {
     var db = await configDB.open()
-    return openConfigTransaction(db, 'readwrite', function (current, save) {
+    return openConfigTransaction(db, 'readwrite', async function (current, save, tx) {
       if (current.state === 'unsupported') { return { status: 'blocked', current: current } }
       var changedSource = current.state === 'corrupt' || baseValues.state === 'corrupt' ||
         current.revision === 0 && baseRev === 0
@@ -117,8 +117,16 @@ export function createConfigStore(now, environment = globalThis) {
       if (conflicts.length) { return { status: 'conflict', current: current, fields: conflicts } }
       if (current.state === 'unavailable' || current.state === 'corrupt' && !recovery ||
           current.state === 'invalid' && !recovery) { return { status: 'blocked', current: current } }
-      if (recovery === 'reset') { return { status: 'saved', current: save(blankConfig(), 'reset') } }
+      if (Object.prototype.hasOwnProperty.call(patch, 'historyEnabled')) return { status:'blocked', current }
       const at = new Date(now())
+      if (recovery === 'reset') {
+        if (current.cfg.historyEnabled) {
+          await settleDrafts(tx, at.getTime(), environment.IDBKeyRange, true)
+          const state = await historyState(tx)
+          tx.objectStore('meta').put({ ...state, generation:state.generation+1, enabledSinceMs:null }, HISTORY_KEY)
+        }
+        return { status:'saved', current:save(blankConfig(), 'reset') }
+      }
       const merged = mergeConfigPatch(current.cfg, patch, at)
       if (merged.issue) return { status: 'invalid', current, issue: merged.issue, field: merged.field, conflict: merged.conflict }
       const next = merged.cfg
@@ -129,14 +137,20 @@ export function createConfigStore(now, environment = globalThis) {
       if (current.authoritative && !current.needsUpgrade && sameConfig(next, current.cfg) && !recovery) {
         return { status: 'saved', current }
       }
-      return { status: 'saved', current: save(next, 'migrated') }
-    })
+      const mark = at.getTime()
+      if (current.cfg.historyEnabled) await settleDrafts(tx, mark, environment.IDBKeyRange)
+      const saved = save(next, 'migrated')
+      if (saved.cfg.historyEnabled) {
+        await reconcileDrafts(tx, saved, await historyState(tx), mark, timeZone(environment), environment.IDBKeyRange)
+      }
+      return { status:'saved', current:saved }
+    }, true)
   }
 
-  async function withOvertime(operate) {
+  async function withHistory(operate, mode = 'readwrite') {
     const db = await configDB.open()
-    return openConfigTransaction(db, 'readwrite', operate, true)
+    return openConfigTransaction(db, mode, operate, true)
   }
 
-  return { readLegacyConfig, loadConfig, commitPatch, withOvertime, close: configDB.close }
+  return { readLegacyConfig, loadConfig, commitPatch, withHistory, close:configDB.close }
 }

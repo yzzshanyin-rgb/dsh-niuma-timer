@@ -1,63 +1,148 @@
-import { isObject } from '../core/config.js'
-import { dateKey } from '../core/date.js'
+import { dateKey, validDateKey } from '../core/date.js'
+import { isOvertimeEntry, overtimeIsValid } from '../core/overtime.js'
+import { assessActivity, eligibleOvertime, overtimeLimit, recordDuration } from '../core/overtime-history.js'
 import { compute } from '../core/income.js'
-import { isOvertimeEntry, overtimeIsValid, scheduleSignature } from '../core/overtime.js'
+import { OVERTIME_RECORD, historyState, readRequest, timeZone } from './history-db.js'
 
-var OVERTIME_KEY = 'dsh-niuma-timer.overtime.v1'
-export var OVERTIME_SIGNAL = OVERTIME_KEY + '.revision'
+const OVERTIME_KEY = 'dsh-niuma-timer.overtime.v1'
+export const OVERTIME_SIGNAL = OVERTIME_KEY + '.revision'
+
+function recentOverlap(index, ranges, start, end, excluded) {
+  return new Promise((resolve,reject) => {
+    const scan = index.openCursor(ranges.upperBound(end,true),'prev')
+    scan.onerror = () => reject(scan.error)
+    scan.onsuccess = () => {
+      const cursor = scan.result
+      if (cursor && cursor.value.id === excluded) cursor.continue()
+      else resolve(Boolean(cursor && cursor.value.endedAtMs > start))
+    }
+  })
+}
 
 export function createOvertimeService(store, nowAt, environment = globalThis) {
-  function readLegacyOvertime() {
-    var raw = environment.localStorage.getItem(OVERTIME_KEY)
-    try { return JSON.parse(raw) } catch (e) { return null }
+  const zone = () => timeZone(environment)
+  function operationId() {
+    if (typeof environment.crypto?.randomUUID === 'function') return environment.crypto.randomUUID()
+    if (typeof environment.crypto?.getRandomValues !== 'function') return null
+    return Array.from(environment.crypto.getRandomValues(new Uint8Array(16)), value => value.toString(16).padStart(2,'0')).join('')
   }
 
-  async function changeOvertime(action, expected, startedAt) {
-    return store.withOvertime(function (config, record, write) {
-      if (record !== undefined && (!isObject(record) || record.schemaVersion !== 1 ||
-          !Number.isSafeInteger(record.revision) || record.revision < 1 ||
-          record.entry !== null && !isOvertimeEntry(record.entry))) {
-        throw new Error('Overtime record unsupported')
+  function readLegacy() {
+    try { return JSON.parse(environment.localStorage?.getItem(OVERTIME_KEY) ?? 'null') }
+    catch { return null }
+  }
+
+  async function activityRecord(meta, snapshot, state, now) {
+    const old = await readRequest(meta.get(OVERTIME_RECORD))
+    if (old?.schemaVersion === 2) {
+      if (!Number.isSafeInteger(old.revision) || old.revision < 1 ||
+          old.entry !== null && (!old.entry || !['active','needsConfirmation'].includes(old.entry.state) ||
+          typeof old.entry.id !== 'string' || !validDateKey(old.entry.serviceDate) || !Number.isSafeInteger(old.entry.startedAtMs))) {
+        throw Error('Unsupported overtime activity')
       }
-      var current = record || { revision: 0, entry: null }
-      if (config.state !== 'valid' || !config.authoritative) {
-        return { status: 'blocked', record: current }
+      return old
+    }
+    if (old && (old.schemaVersion !== 1 || !Number.isSafeInteger(old.revision) || old.revision < 1)) {
+      throw Error('Unsupported overtime activity')
+    }
+    if (!snapshot.authoritative || snapshot.state !== 'valid') return old ?? null
+    const legacy = old ? old.entry : readLegacy()
+    let entry = null
+    if (isOvertimeEntry(legacy) && overtimeIsValid(legacy,snapshot.cfg,new Date(now),compute(snapshot.cfg,new Date(now)))) {
+      const id = operationId()
+      if (!id) throw Error('Secure overtime identifier unavailable')
+      const startedAtMs = Date.parse(legacy.confirmedAt)
+      entry = { id, operationId:id, serviceDate:legacy.date, startedAtMs, zoneId:zone(),
+        state:'needsConfirmation', source:'legacy-active', generation:state.generation, recordHistory:false }
+    }
+    if (old || legacy) meta.put({ ...(old ? { record:old } : { legacy }), migratedAt:now }, 'backup-overtime-v1')
+    const value = { schemaVersion:2, revision:(old?.revision ?? 0)+1, entry, lastOperationId:null }
+    meta.put(value,OVERTIME_RECORD)
+    return value
+  }
+
+  function changeOvertime(action, expected, clickedAt, options = {}) {
+    return store.withHistory(async (snapshot, saveConfig, tx) => {
+      const meta = tx.objectStore('meta')
+      const now = nowAt()
+      const state = await historyState(tx)
+      const current = await activityRecord(meta,snapshot,state,now)
+      if (!current || current.schemaVersion !== 2) return { status:'blocked', record:{ revision:0, entry:null } }
+      const entry = current.entry
+      function save(next, lastOperationId = null) {
+        const record = { schemaVersion:2, revision:current.revision+1, entry:next, lastOperationId }
+        meta.put(record,OVERTIME_RECORD)
+        return { status:'saved', record }
       }
-      var now = new Date(nowAt())
-      var result = compute(config.cfg, now)
-      var valid = function (entry) { return overtimeIsValid(entry, config.cfg, now, result) }
-      var entry = current.entry
-      function save(next) {
-        var value = { schemaVersion: 1, revision: current.revision + 1, entry: next }
-        write(value)
-        return { status: 'saved', record: value }
+      const unchanged = () => ({ status:'unchanged', record:current })
+      const blocked = () => ({ status:'blocked', record:current })
+      const invalid = () => ({ status:'invalid', record:current })
+      const effective = entry ? assessActivity(entry,snapshot.cfg,now,options.clockDrift === true) : null
+      if (action === 'recover') return entry && effective !== entry.state ? save({ ...entry, state:effective }) : unchanged()
+      const requested = options.operationId
+      if (requested && (!/^[\w-]{1,100}$/.test(requested))) return invalid()
+      if (requested && (current.lastOperationId === requested || entry?.operationId === requested)) return unchanged()
+      if (['stop','discard'].includes(action) && !entry) return unchanged()
+      if (expected !== current.revision || options.id && options.id !== entry?.id) return { status:'conflict', record:current }
+
+      const records = tx.objectStore('overtimeRecords')
+      const startIndex = records.index('startedAtMs')
+      if (action === 'discard') return save(null,requested)
+      if (action === 'start') {
+        if (!snapshot.authoritative || snapshot.state !== 'valid' || entry) return blocked()
+        const target = eligibleOvertime(snapshot.cfg,now)
+        if (!target || await recentOverlap(startIndex,environment.IDBKeyRange,now,Number.MAX_SAFE_INTEGER)) return blocked()
+        const id = requested || operationId()
+        if (!id) return blocked()
+        return save({ id, operationId:id, serviceDate:target.serviceDate, startedAtMs:now, zoneId:zone(),
+          state:'active', source:'manual', generation:state.generation, recordHistory:snapshot.cfg.historyEnabled && state.enabledSinceMs !== null })
       }
-      if (action === 'recover') {
-        if (!record) {
-          var legacy = readLegacyOvertime()
-          return save(valid(legacy) ? {
-            active: true, date: legacy.date, scheduleSignature: legacy.scheduleSignature, confirmedAt: legacy.confirmedAt
-          } : null)
-        }
-        return entry && !valid(entry) ? save(null) : { status: 'unchanged', record: current }
+      if (action !== 'stop') return invalid()
+      if (effective === 'needsConfirmation' && !Number.isSafeInteger(options.endAtMs)) {
+        return entry.state === effective ? blocked() : save({ ...entry, state:effective })
       }
-      if (!record) { return { status: 'blocked', record: current } }
-      if (action === 'stop' && !entry) { return { status: 'unchanged', record: current } }
-      if (expected !== current.revision) { return { status: 'conflict', record: current } }
-      if (action === 'stop') { return save(null) }
-      if (action !== 'start' || entry || result.status !== 'off' || result.incomeIssue ||
-          !Number.isFinite(startedAt) || startedAt > now.getTime()) {
-        return { status: 'blocked', record: current }
+      const end = options.endAtMs ?? now
+      const duration = recordDuration(entry.startedAtMs,end,now)
+      if (duration === null || end - entry.startedAtMs > overtimeLimit && !options.allowLong ||
+          await recentOverlap(startIndex,environment.IDBKeyRange,entry.startedAtMs,end)) return invalid()
+      if (entry.recordHistory && entry.generation === state.generation && snapshot.cfg.historyEnabled) {
+        records.add({ schemaVersion:1, id:entry.id, serviceDate:entry.serviceDate, startedAtMs:entry.startedAtMs,
+          endedAtMs:end, durationSeconds:duration, zoneId:entry.zoneId, source:entry.source, state:'confirmed',
+          createdAtMs:now, updatedAtMs:now, revision:1, generation:state.generation })
       }
-      var started = new Date(startedAt)
-      if (dateKey(started) !== dateKey(now) || compute(config.cfg, started).status !== 'off') {
-        return { status: 'blocked', record: current }
-      }
-      return save({
-        active: true, date: dateKey(now), scheduleSignature: scheduleSignature(config.cfg, now), confirmedAt: started.toISOString()
-      })
+      return save(null,requested || operationId())
     })
   }
 
-  return { changeOvertime }
+  function mutateRecord(action, input) {
+    return store.withHistory(async (snapshot, save, tx) => {
+      const state = await historyState(tx)
+      const records = tx.objectStore('overtimeRecords')
+      const old = await readRequest(records.get(input.id))
+      if (!old || input.generation !== state.generation || old.revision !== input.expectedRevision) return { status:'conflict' }
+      if (action === 'delete') {
+        records.delete(input.id)
+        return { status:'saved' }
+      }
+      const now = nowAt()
+      const { startedAtMs, endedAtMs } = input
+      const durationSeconds = recordDuration(startedAtMs,endedAtMs,now)
+      if (durationSeconds === null || endedAtMs-startedAtMs > overtimeLimit && !input.allowLong) return { status:'invalid' }
+      const activity = await readRequest(tx.objectStore('meta').get(OVERTIME_RECORD))
+      const activeStart = activity?.entry?.startedAtMs
+      if (Number.isFinite(activeStart) && endedAtMs > activeStart ||
+          await recentOverlap(records.index('startedAtMs'),environment.IDBKeyRange,startedAtMs,endedAtMs,old.id)) {
+        return { status:'invalid' }
+      }
+      const next = { ...old, startedAtMs, endedAtMs, durationSeconds, updatedAtMs:now, revision:old.revision+1 }
+      records.put(next)
+      return { status:'saved', next }
+    })
+  }
+
+  return {
+    changeOvertime, operationId,
+    updateRecord: input => mutateRecord('update',input),
+    deleteRecord: input => mutateRecord('delete',input),
+  }
 }

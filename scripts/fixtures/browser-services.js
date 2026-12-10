@@ -13,6 +13,6 @@ const { diagnosticData } = createDiagnostics({ React: {} }, CLIENT_VERSION)
 // Bundled only by the test server, outside the release entry graph.
 window.timer = {
   ...services.store, ...services.reminders, ...services.overtime,
-  clock, subscribeClock: services.clock.subscribeClock,
+  history:services.history, clock, subscribeClock: services.clock.subscribeClock,
   dateKey, scheduleSignature, nextClockTime, observeLayout, diagnosticData,
 }
