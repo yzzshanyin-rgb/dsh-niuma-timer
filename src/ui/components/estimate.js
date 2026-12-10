@@ -1,14 +1,41 @@
+import { dateKey } from '../../core/date.js'
+import { formatBoundary, monthPlan, timelineAt } from '../../core/roster.js'
+import { mergeConfigPatch } from '../../services/roster-config-store.js'
 import { mergeCfg, validSalary } from '../../core/config.js'
 import { compute } from '../../core/income.js'
 import { timelineOf } from '../../core/schedule.js'
-import { clockTxt, currency, durTxt, hmTxt, money } from '../format.js'
+import { clockTxt, currency, describeConflict, durTxt, hmTxt, money } from '../format.js'
 
 export function createEstimate({ React, h }) {
+  function RosterTimeline({ T, tl }) {
+    function label(at) {
+      const value = formatBoundary(at, tl.serviceDate)
+      return value.nextDay ? T('scheduleNextTime', { time:value.time }) : value.time
+    }
+    const span = tl.end - tl.start
+    const segments = tl.scheduleIssue || tl.kind === 'rest' ? [] : tl.segments
+    return h('div', { className:'nt-tl' },
+      h('div', { className:'nt-tl-head' }, h('span', { className:'nt-tl-title' }, T('tlTitle'))),
+      tl.scheduleIssue ? h('p', { className:'nt-note', role:'status' }, T(tl.scheduleIssue)) : null,
+      tl.kind === 'rest' ? h('p', { className:'nt-note' }, T('stRest')) : null,
+      segments.length ? h(React.Fragment, null,
+        h('div', { className:'nt-tl-track', 'aria-hidden':'true' },
+          segments.map(segment => h('span', { key:segment.start, className:'nt-tl-seg work', style:{
+            left:(segment.start - tl.start) * 100 / span + '%',
+            width:(segment.end - segment.start) * 100 / span + '%',
+          } })),
+          h('span', { className:'nt-tl-now', style:{ left:tl.nowPct * 100 + '%' } })),
+        h('div', { className:'nt-tl-known' }, segments.map(segment =>
+          h('span', { key:segment.start }, label(segment.start) + '–' + label(segment.end)))),
+        h('div', { className:'nt-tl-prog' }, T('tlProgress', { a:durTxt(tl.worked,T), b:durTxt(tl.planned,T) }))) : null)
+  }
+
   // ---------- 今日时间轴（只读视图，没有任何可点元素） ----------
   function Timeline(props) {
     var T = props.T
     var cfg = props.cfg
     var tl = props.tl
+    if (tl.serviceDate) return h(RosterTimeline, { T, tl })
 
     var stateTxt = ''
     if (!tl.scheduleIssue) {
@@ -94,14 +121,20 @@ export function createEstimate({ React, h }) {
     var hideMoney = props.hideMoney
     var now = props.now
 
-    var draftCfg = mergeCfg(props.cfg, {
-      salary: draft.salary,
-      start: draft.start,
-      end: draft.end,
-      breakStart: draft.breakStart,
-      breakMin: draft.breakMin
-    })
-    var pr = compute(draftCfg, now)
+    const currentDay = dateKey(now)
+    const draftResult = React.useMemo(function () {
+      const fields = { salary:draft.salary, start:draft.start, end:draft.end, breakStart:draft.breakStart, breakMin:draft.breakMin }
+      if (!draft.schedule) return { cfg: mergeCfg(props.cfg, fields) }
+      const simple = draft.schedule.simple ? { start:draft.start, end:draft.end, breakStart:draft.breakStart, breakMin:draft.breakMin } : null
+      return mergeConfigPatch(props.cfg, { salary:draft.salary, schedule:{ ...draft.schedule, simple } }, now)
+    }, [draft, props.cfg, currentDay])
+    const advanced = draftResult.cfg?.schedule
+    const tl = advanced ? timelineAt(advanced, now) : null
+    const serviceDay = tl?.serviceDate
+    const summary = React.useMemo(() => advanced ? monthPlan(advanced, serviceDay) : null, [advanced, serviceDay])
+    if (!draftResult.cfg) return h('p', { className:'nt-pv-warn', role:'status' }, T(draftResult.issue),
+      draftResult.conflict ? ' · ' + describeConflict(draftResult.conflict, T) : '')
+    const pr = compute(draftResult.cfg, now, tl, summary)
 
     function item(key, label, value) {
       return h('div', { key: key, className: 'nt-pv-item' },
@@ -113,6 +146,8 @@ export function createEstimate({ React, h }) {
       h('div', { className: 'nt-pv-grid' },
         item('wd', T('pvWorkdays'), String(pr.totalWorkdays)),
         item('net', T('pvNet'), pr.netSec ? durTxt(pr.netSec, T) : '—'),
+        summary ? item('scheduleMonthHours', T('scheduleMonthHours'), durTxt(summary.seconds,T)) : null,
+        summary ? item('scheduleMonthOverrides', T('scheduleMonthOverrides'), summary.overrides) : null,
         !hideMoney ? item('today', T('title'), currency(pr.todayEarn)) : null,
         !hideMoney ? item('month', T('monthTotal'), currency(pr.monthEarn)) : null,
         !hideMoney ? item('day', T('pvDayPay'), currency(pr.dayPay)) : null,
@@ -121,6 +156,7 @@ export function createEstimate({ React, h }) {
       ),
       /* 隐藏金额时金额行整行不渲染，这里说明一句，免得只剩两行让人以为预览坏了。
          与面板里“金额已隐藏”的既有处理方式一致。 */
+      summary?.missingHolidayYear ? h('p', { className:'nt-note' }, T('scheduleMissingYear', { year:serviceDay.slice(0,4) })) : null,
       hideMoney ? h('p', { className: 'nt-note' }, T('pvHidden')) : null)
 
     return h('div', { className: 'nt-pv' },

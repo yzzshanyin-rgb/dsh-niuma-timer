@@ -1,6 +1,9 @@
 import { build } from 'esbuild'
 import { readFile, writeFile } from 'node:fs/promises'
 import { fileURLToPath } from 'node:url'
+import { validateHolidayDatasets } from './check-holidays.mjs'
+
+await validateHolidayDatasets()
 
 const root = new URL('../', import.meta.url)
 const output = new URL('client.js', root)

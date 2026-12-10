@@ -5,7 +5,7 @@ import { mkdtempSync } from 'node:fs'
 import { readFile, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { fileURLToPath } from 'node:url'
+import { fileURLToPath, pathToFileURL } from 'node:url'
 import vm from 'node:vm'
 
 const [baseline, candidate, mode = 'full'] = process.argv.slice(2)
@@ -26,13 +26,12 @@ function recordPhase(kind, result) {
   }
 }
 
-async function core(source) {
+async function core(source, root) {
   const sample = { window: { __ModuleLoader__: { load(module) { sample.factory = module.factory } } } }
   const marker = '    // ---------- plugin ----------'
   if (source.includes(marker)) {
     vm.runInNewContext(source.replace(marker, '    globalThis.bench = { cloneDefaults, compute };\n' + marker), sample)
   } else {
-    const root = new URL('../', import.meta.url)
     assert.equal(source, await readFile(new URL('client.js', root), 'utf8'),
       'Benchmark source must match the modular client in the tested tarball')
     const { build } = await import('esbuild')
@@ -61,7 +60,10 @@ async function core(source) {
 }
 for (const path of [baseline, candidate]) {
   const pkg = JSON.parse(execFileSync('tar', ['-xzOf', path, 'package/package.json'], { encoding: 'utf8' }))
-  const results = await core(execFileSync('tar', ['-xzOf', path, 'package/client.js'], { encoding: 'utf8' }))
+  const sourceRoot = path === baseline && process.env.NIUMA_PERF_BASELINE_SRC
+    ? pathToFileURL(join(process.env.NIUMA_PERF_BASELINE_SRC, '/'))
+    : new URL('../', import.meta.url)
+  const results = await core(execFileSync('tar', ['-xzOf', path, 'package/client.js'], { encoding: 'utf8' }), sourceRoot)
   out('core-ms', { version: pkg.version, ...results })
 }
 

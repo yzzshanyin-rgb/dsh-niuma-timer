@@ -34,3 +34,11 @@ export function hmTxt(sec) {
   var d = splitDur(sec)
   return pad2(d.h) + ':' + pad2(d.m)
 }
+
+
+export function describeConflict(details, T) {
+  if (!details) return ''
+  const stamp = (time, offset) => offset ? T('scheduleNextTime', { time }) : time
+  return details.days.map((day, i) => day + ': ' +
+    details.intervals[i].map(item => stamp(item.start, item.startDayOffset) + '–' + stamp(item.end, item.endDayOffset)).join(' / ')).join(' · ')
+}

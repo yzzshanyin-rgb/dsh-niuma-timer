@@ -1,0 +1,43 @@
+import assert from 'node:assert/strict'
+import { test } from 'node:test'
+import { cloneDefaults, configSnapshot } from '../src/core/config.js'
+import { mergeConfigPatch, patchConflicts, persistedConfig, rosterSnapshot } from '../src/services/roster-config-store.js'
+import { compute } from '../src/core/income.js'
+
+const now = new Date(2026, 11, 7, 14)
+const legacy = () => ({ ...cloneDefaults(), salary: 12345.67, onboard: 'done', hideMoney: true,
+  notify: { ...cloneDefaults().notify, preEnd: true }, overrides: { '2026-12-05':'work','2027-01-01':'rest' } })
+
+test('SCH-T09 canonical storage keeps the legacy calculation, preferences and original overrides', () => {
+  const old = legacy()
+  const snapshot = rosterSnapshot(old, 3, JSON.stringify(old), now)
+  const stored = persistedConfig(snapshot.cfg)
+  assert.equal(stored.start, undefined)
+  assert.equal(stored.overrides, undefined)
+  assert.equal(stored.salary, old.salary)
+  assert.equal(stored.hideMoney, true)
+  assert.equal(stored.notify.preEnd, true)
+  assert.deepEqual(stored.schedule.dateOverrides, { '2026-12-05': { kind:'work' }, '2027-01-01': { kind:'rest' } })
+  const reread = rosterSnapshot(stored, 4, JSON.stringify(stored), now)
+  assert.equal(reread.state, 'valid')
+  const before = compute(old, now)
+  const after = compute(reread.cfg, now)
+  for (const key of ['worked','netSec','todayEarn','monthEarn','totalWorkdays','status']) assert.equal(after[key], before[key], key)
+  assert.equal(rosterSnapshot({ ...old, end: 'bad' }, 3, 'original', now).state, 'invalid')
+  assert.equal(rosterSnapshot({ ...stored, schedule: { ...stored.schedule, version: 2 } }, 3, 'original', now).state, 'unsupported')
+  assert.equal(configSnapshot({ ...old, salary: 'bad' }, 3, 'original', now).state, 'invalid')
+})
+
+test('SCH-T10–13 patch conflicts are atomic by roster and independent by date', () => {
+  const base = rosterSnapshot(legacy(), 3, null, now).cfg
+  const first = mergeConfigPatch(base, { overrides: { '2026-12-15': 'rest' } }, now).cfg
+  const different = { overrides: { '2026-12-16': { kind:'work' } } }
+  assert.deepEqual(patchConflicts(first, base, different), [])
+  const after = mergeConfigPatch(first, different, now).cfg
+  assert.deepEqual(patchConflicts(after, base, { overrides: { '2026-12-15': 'work' } }), ['overrides.2026-12-15'])
+  assert.deepEqual(patchConflicts(after, base, { overrides: { '2026-12-15': { kind:'rest' } } }), [])
+  const removed = mergeConfigPatch(after, { overrides: { '2026-12-05': null, '2026-12-15': null, '2026-12-16': null } }, now).cfg
+  assert.deepEqual(removed.schedule.dateOverrides, { '2027-01-01': { kind:'rest' } })
+  const changed = mergeConfigPatch(base, { schedule: { ...base.schedule, weekA: [1,2,3] } }, now).cfg
+  assert.deepEqual(patchConflicts(changed, base, { schedule: { ...base.schedule, weekA: [1,2] } }), ['schedule'])
+})

@@ -30,6 +30,56 @@ var niumaClient = (() => {
   // src/locale/strings.js
   var STR = {
     zh: {
+      scheduleIntervalBreak: "\u4F11\u606F\u4E2D",
+      schedulePattern: "\u5DE5\u4F5C\u5236",
+      schedulePreset_double: "\u53CC\u4F11",
+      schedulePreset_single: "\u5355\u4F11",
+      schedulePreset_alternating: "\u5927\u5C0F\u5468",
+      schedulePreset_custom: "\u81EA\u5B9A\u4E49",
+      scheduleSingleRest: "\u6BCF\u5468\u4F11\u606F\u65E5",
+      scheduleWeek: "\u6BCF\u5468\u5DE5\u4F5C\u65E5",
+      scheduleWeekA: "A \u5468\u5DE5\u4F5C\u65E5\uFF08\u951A\u70B9\u6240\u5728\u5468\uFF09",
+      scheduleWeekB: "B \u5468\u5DE5\u4F5C\u65E5",
+      scheduleAnchor: "\u951A\u70B9\u987B\u4E3A A \u5468\u7684\u661F\u671F\u4E00",
+      scheduleUseMonday: "\u4F7F\u7528\u672C\u5468\u4E00 {date}",
+      scheduleSwapWeeks: "\u8C03\u6362 A \u5468\u548C B \u5468",
+      scheduleOfficial: "\u91C7\u7528\u4E2D\u56FD\u5927\u9646\u5B98\u65B9\u8282\u5047\u65E5\u548C\u8C03\u4F11",
+      scheduleAdvanced: "\u9AD8\u7EA7\u6392\u73ED",
+      scheduleSources: "\u6570\u636E\u6765\u6E90\u548C\u8986\u76D6\u5E74\u4EFD",
+      scheduleZone: "\u73ED\u6B21\u6309\u8BBE\u5907\u672C\u5730\u65F6\u533A\u8BA1\u7B97\uFF0C\u8DE8\u591C\u6536\u5165\u5F52\u73ED\u6B21\u5F00\u59CB\u65E5\u3002",
+      scheduleSimple: "\u7528\u7B80\u5355\u65F6\u95F4\u66FF\u6362\u9ED8\u8BA4\u533A\u95F4",
+      scheduleComplexSummary: "\u9ED8\u8BA4\u73ED\u6B21\u4F7F\u7528\u9AD8\u7EA7\u533A\u95F4\uFF0C\u8BE6\u60C5\u89C1\u9AD8\u7EA7\u6392\u73ED\u3002",
+      scheduleEditDefault: "\u7F16\u8F91\u9ED8\u8BA4\u5DE5\u4F5C\u533A\u95F4",
+      scheduleReplaceComplex: "\u5C06\u9ED8\u8BA4\u9AD8\u7EA7\u533A\u95F4\u66FF\u6362\u4E3A\u7B80\u5355\u4E0A\u4E0B\u73ED\u548C\u5348\u4F11\u65F6\u95F4\uFF1F\u6309\u661F\u671F\u6A21\u677F\u548C\u65E5\u671F\u8986\u76D6\u4ECD\u4FDD\u7559\u3002",
+      scheduleDefault: "\u9ED8\u8BA4\u5DE5\u4F5C\u533A\u95F4",
+      scheduleTemplate: "\u661F\u671F\u6A21\u677F",
+      scheduleClearTemplate: "\u6062\u590D\u9ED8\u8BA4\u6A21\u677F",
+      scheduleAddTemplate: "\u6DFB\u52A0\u8BE5\u661F\u671F\u7684\u6A21\u677F",
+      scheduleSegment: "\u533A\u95F4 {n}",
+      scheduleStartNext: "\u6B21\u65E5\u5F00\u59CB",
+      scheduleEndNext: "\u6B21\u65E5\u7ED3\u675F",
+      scheduleAdd: "\u6DFB\u52A0\u533A\u95F4",
+      scheduleRemove: "\u79FB\u9664\u533A\u95F4",
+      scheduleInvalid: "\u6392\u73ED\u8BBE\u7F6E\u65E0\u6548\uFF0C\u8BF7\u68C0\u67E5\u5468\u671F\u3001\u65E5\u671F\u548C\u533A\u95F4\u3002",
+      scheduleIntervals: "\u9700 1\u20138 \u6BB5\u6709\u6548\u533A\u95F4\u3002\u9996\u6BB5\u5728\u5F53\u5929\u5F00\u59CB\uFF0C\u533A\u95F4\u4E0D\u80FD\u91CD\u53E0\uFF0C\u8DE8\u5EA6\u6700\u591A 24 \u5C0F\u65F6\u3002",
+      scheduleConflict: "\u76F8\u90BB\u8BA1\u5212\u65E5\u7684\u73ED\u6B21\u91CD\u53E0\uFF0C\u8BF7\u8C03\u6574\u65E5\u671F\u6216\u65F6\u95F4\u6BB5\u3002",
+      scheduleDst: "\u672C\u5730\u65F6\u533A\u8F6C\u6362\u540E\u73ED\u6B21\u533A\u95F4\u65E0\u6548\uFF0C\u8BF7\u8C03\u6574\u8BE5\u65E5\u671F\u3002",
+      scheduleUnavailable: "\u6392\u73ED\u6709\u5F85\u4FEE\u590D\uFF0C\u6682\u65E0\u6CD5\u4F30\u7B97\u6536\u5165\u3002",
+      scheduleMissingYear: "{year} \u5E74\u6682\u65E0\u53EF\u7528\u7684\u5B98\u65B9\u65E5\u5386\uFF0C\u6682\u6309\u5DE5\u4F5C\u5236\u548C\u624B\u52A8\u8986\u76D6\u8BA1\u7B97\u3002",
+      scheduleServiceDate: "\u6536\u5165\u5F52\u5C5E {date}",
+      schedulePrevious: "\u4E0A\u4E00\u8DE8\u591C\u73ED\u6B21\u5DF2\u7ED3\u675F\uFF0C\u5F52\u5C5E {date}\u3002",
+      scheduleNextTime: "\u6B21\u65E5 {time}",
+      scheduleSaveBeforeDate: "\u5148\u4FDD\u5B58\u57FA\u7840\u8BBE\u7F6E\u8349\u7A3F\uFF0C\u518D\u5E94\u7528\u6B64\u65E5\u671F\u8986\u76D6\uFF1F",
+      scheduleCancelDraft: "\u653E\u5F03\u8349\u7A3F",
+      scheduleCustomDay: "\u7F16\u8F91\u5F53\u65E5\u4E13\u5C5E\u73ED\u6B21",
+      schedule_cycle: "\u6309\u5468\u671F\u5DE5\u4F5C\u5236",
+      schedule_holiday: "\u5B98\u65B9\u5047\u65E5\u5B89\u6392",
+      schedule_makeupWorkday: "\u5B98\u65B9\u8865\u73ED\u5B89\u6392",
+      schedule_manual: "\u624B\u52A8\u8C03\u6574",
+      scheduleHolidayMark: "\u4F11",
+      scheduleMakeupMark: "\u8865",
+      scheduleMonthHours: "\u672C\u6708\u8BA1\u5212\u51C0\u5DE5\u65F6",
+      scheduleMonthOverrides: "\u672C\u6708\u624B\u52A8\u8C03\u6574\u65E5\u671F",
       chipName: "\u725B\u9A6C\u8D39",
       chipPreview: "\u80F6\u56CA\u9884\u89C8",
       fieldPrivacyHint: "\u5173\u95ED\u9690\u85CF\u91D1\u989D\u540E\u53EF\u8C03\u6574\u91D1\u989D\u5B57\u6BB5\u3002",
@@ -262,6 +312,56 @@ var niumaClient = (() => {
       remAtEnd: "\u5230\u8BA1\u5212\u4E0B\u73ED\u65F6\u95F4\u4E86\uFF08{t}\uFF09"
     },
     en: {
+      scheduleIntervalBreak: "On a break",
+      schedulePattern: "Workweek",
+      schedulePreset_double: "Five-day week",
+      schedulePreset_single: "Six-day week",
+      schedulePreset_alternating: "Alternating weeks",
+      schedulePreset_custom: "Custom",
+      scheduleSingleRest: "Weekly rest day",
+      scheduleWeek: "Weekly workdays",
+      scheduleWeekA: "Week A workdays (anchor week)",
+      scheduleWeekB: "Week B workdays",
+      scheduleAnchor: "Choose a Monday in week A",
+      scheduleUseMonday: "Use this Monday, {date}",
+      scheduleSwapWeeks: "Swap weeks A and B",
+      scheduleOfficial: "Use mainland China holiday and makeup schedules",
+      scheduleAdvanced: "Advanced schedule",
+      scheduleSources: "Sources and covered years",
+      scheduleZone: "Shifts use your device time zone. Overnight earnings belong to the date the shift starts.",
+      scheduleSimple: "Replace default intervals with simple hours",
+      scheduleComplexSummary: "The default shift uses advanced intervals. See Advanced schedule for details.",
+      scheduleEditDefault: "Edit default intervals",
+      scheduleReplaceComplex: "Replace the advanced default with simple start, end and break times? Weekday templates and date overrides are kept.",
+      scheduleDefault: "Default work intervals",
+      scheduleTemplate: "Weekday template",
+      scheduleClearTemplate: "Restore default template",
+      scheduleAddTemplate: "Add a template for this weekday",
+      scheduleSegment: "Interval {n}",
+      scheduleStartNext: "Starts next day",
+      scheduleEndNext: "Ends next day",
+      scheduleAdd: "Add interval",
+      scheduleRemove: "Remove interval",
+      scheduleInvalid: "Check the workweek, dates and intervals.",
+      scheduleIntervals: "Enter 1\u20138 valid intervals. Start on the shift date, keep intervals separate and stay within 24 hours.",
+      scheduleConflict: "Adjacent shifts overlap. Change the dates or intervals.",
+      scheduleDst: "The shift becomes invalid in your local time zone. Adjust the affected date.",
+      scheduleUnavailable: "Fix the schedule to resume earnings estimates.",
+      scheduleMissingYear: "Official dates for {year} are unavailable. Estimates use the workweek and manual overrides.",
+      scheduleServiceDate: "Earnings for {date}",
+      schedulePrevious: "The previous overnight shift ended. Its earnings belong to {date}.",
+      scheduleNextTime: "Next day {time}",
+      scheduleSaveBeforeDate: "Save the settings draft before applying this date override?",
+      scheduleCancelDraft: "Discard draft",
+      scheduleCustomDay: "Edit shift for this date",
+      schedule_cycle: "Workweek rule",
+      schedule_holiday: "Official holiday",
+      schedule_makeupWorkday: "Makeup workday",
+      schedule_manual: "Manual override",
+      scheduleHolidayMark: "H",
+      scheduleMakeupMark: "M",
+      scheduleMonthHours: "Monthly planned work time",
+      scheduleMonthOverrides: "Monthly overrides",
       chipName: "Niuma Timer",
       chipPreview: "Capsule preview",
       fieldPrivacyHint: "Turn off Hide amounts to edit amount fields.",
@@ -600,7 +700,7 @@ var niumaClient = (() => {
       });
       translateFromHost = service.bind(namespace);
     }
-    function supported(ctx) {
+    function supported2(ctx) {
       return typeof React.createElement === "function" && typeof ctx?.effect === "function" && typeof ctx.slots?.inject === "function" && typeof ctx.slots?.register === "function";
     }
     function mount(ctx, component) {
@@ -616,7 +716,7 @@ var niumaClient = (() => {
       React,
       ReactDOM,
       h: React.createElement,
-      supported,
+      supported: supported2,
       registerLocale,
       readLocale,
       subscribeLocale,
@@ -632,7 +732,7 @@ var niumaClient = (() => {
     return n < 10 ? "0" + n : "" + n;
   }
   function dateKey(d) {
-    return d.getFullYear() + "-" + pad2(d.getMonth() + 1) + "-" + pad2(d.getDate());
+    return String(d.getFullYear()).padStart(4, "0") + "-" + pad2(d.getMonth() + 1) + "-" + pad2(d.getDate());
   }
   function validDateKey(key) {
     if (!/^\d{4}-\d{2}-\d{2}$/.test(key) || key.slice(0, 4) === "0000") {
@@ -640,6 +740,31 @@ var niumaClient = (() => {
     }
     var date = /* @__PURE__ */ new Date(key + "T00:00:00.000Z");
     return Number.isFinite(date.getTime()) && date.toISOString().slice(0, 10) === key;
+  }
+  function parseLocalDate(key) {
+    if (typeof key !== "string" || !validDateKey(key)) return null;
+    const [year, month, day] = key.split("-").map(Number);
+    const date = /* @__PURE__ */ new Date(0);
+    date.setFullYear(year, month - 1, day);
+    date.setHours(12, 0, 0, 0);
+    return date;
+  }
+  function civilDate(key) {
+    const [year, month, day] = key.split("-").map(Number);
+    const utc = /* @__PURE__ */ new Date(0);
+    utc.setUTCFullYear(year, month - 1, day);
+    return utc;
+  }
+  function addDays(key, count) {
+    const date = civilDate(key);
+    date.setUTCDate(date.getUTCDate() + count);
+    return String(date.getUTCFullYear()).padStart(4, "0") + "-" + pad2(date.getUTCMonth() + 1) + "-" + pad2(date.getUTCDate());
+  }
+  function civilDaysBetween(first, last) {
+    return (civilDate(last) - civilDate(first)) / 864e5;
+  }
+  function isoWeekday(key) {
+    return civilDate(key).getUTCDay() || 7;
   }
 
   // src/services/clock.js
@@ -701,8 +826,8 @@ var niumaClient = (() => {
   }
 
   // src/core/schedule.js
-  function toSec(hhmm) {
-    var parts = String(hhmm || "0:0").split(":");
+  function toSec(hhmm2) {
+    var parts = String(hhmm2 || "0:0").split(":");
     var hh = parseInt(parts[0], 10) || 0;
     var mm = parseInt(parts[1], 10) || 0;
     return hh * 3600 + mm * 60;
@@ -1032,10 +1157,17 @@ var niumaClient = (() => {
       start: c.start,
       end: c.end,
       breakStart: c.breakStart,
-      breakMin: String(c.breakMin)
+      breakMin: String(c.breakMin),
+      ...c.schedule ? { schedule: c.schedule } : {}
     };
   }
   function sameDraft(a, b) {
+    function policy(draft) {
+      if (!draft.schedule) return null;
+      const { dateOverrides, ...setting } = draft.schedule;
+      return JSON.stringify(setting);
+    }
+    if (policy(a) !== policy(b)) return false;
     return a.salary === b.salary && a.start === b.start && a.end === b.end && a.breakStart === b.breakStart && a.breakMin === b.breakMin;
   }
   function validSalary(value) {
@@ -1090,8 +1222,754 @@ var niumaClient = (() => {
     return count;
   }
 
+  // src/core/roster-config.js
+  var weekdays = [1, 2, 3, 4, 5];
+  var hhmm = /^(?:[01]\d|2[0-3]):[0-5]\d$/;
+  var simpleFields = ["start", "end", "breakStart", "breakMin"];
+  var record = (value) => value !== null && typeof value === "object" && !Array.isArray(value);
+  function wallMinutes(time) {
+    const [hours, minutes] = time.split(":").map(Number);
+    return hours * 60 + minutes;
+  }
+  var clockFromMinutes = (time) => [Math.floor(time / 60), time % 60].map((n) => String(n).padStart(2, "0")).join(":");
+  function normalizeIntervals(value) {
+    if (!Array.isArray(value) || value.length === 0 || value.length > 8) return null;
+    const intervals = [];
+    for (const interval of value) {
+      if (!record(interval) || !hhmm.test(interval.start) || !hhmm.test(interval.end)) return null;
+      const { start, end, startDayOffset = 0, endDayOffset = 0 } = interval;
+      if (![0, 1].includes(startDayOffset) || ![0, 1].includes(endDayOffset)) return null;
+      const from = 1440 * startDayOffset + wallMinutes(start);
+      const to = 1440 * endDayOffset + wallMinutes(end);
+      if (to <= from) return null;
+      intervals.push({ start, end, startDayOffset, endDayOffset, from, to });
+    }
+    intervals.sort((a, b) => a.from - b.from);
+    if (intervals[0].startDayOffset || intervals.at(-1).to - intervals[0].from > 1440) return null;
+    if (intervals.some((item, i) => i && item.from < intervals[i - 1].to)) return null;
+    return intervals.map(({ start, end, startDayOffset, endDayOffset }) => ({ start, end, startDayOffset, endDayOffset }));
+  }
+  function simpleIntervals({ start, end, breakStart, breakMin }) {
+    if (!hhmm.test(start) || !hhmm.test(end) || !["string", "number"].includes(typeof breakMin) || String(breakMin).trim() === "" || !Number.isInteger(Number(breakMin)) || Number(breakMin) < 0) return null;
+    const a = wallMinutes(start);
+    const b = wallMinutes(end);
+    if (b <= a) return null;
+    const duration = Number(breakMin);
+    if (!duration) return normalizeIntervals([{ start, end }]);
+    if (!hhmm.test(breakStart)) return null;
+    const pause = wallMinutes(breakStart);
+    const resume = pause + duration;
+    if (pause < a || pause >= b || resume > b || duration >= b - a) return null;
+    return normalizeIntervals([
+      ...pause > a ? [{ start, end: breakStart }] : [],
+      ...resume < b ? [{ start: clockFromMinutes(resume), end }] : []
+    ]);
+  }
+  function rosterFromLegacy(cfg) {
+    const defaultIntervals = simpleIntervals(cfg);
+    if (!defaultIntervals) return null;
+    const simple = Object.fromEntries(simpleFields.map((key) => [key, key === "breakMin" ? Number(cfg[key]) : cfg[key]]));
+    return {
+      version: 1,
+      pattern: "weekly",
+      weekA: [...weekdays],
+      weekB: [...weekdays],
+      anchorMonday: "",
+      defaultIntervals,
+      simple,
+      weekdayIntervals: {},
+      holiday: { enabled: false, region: "CN" },
+      dateOverrides: Object.fromEntries(Object.entries(cfg.overrides || {}).map(([key, kind]) => [key, { kind }]))
+    };
+  }
+  function normalizeWeek(value) {
+    if (!Array.isArray(value) || value.some((n) => !Number.isInteger(n) || n < 1 || n > 7) || new Set(value).size !== value.length) return null;
+    return [...value].sort((a, b) => a - b);
+  }
+  function normalizeOverride(value) {
+    if (value === "work" || value === "rest") return { kind: value };
+    if (value?.kind === "work" || value?.kind === "rest") return { kind: value.kind };
+    if (value?.kind === "custom") {
+      const intervals = normalizeIntervals(value.intervals);
+      if (intervals) return { kind: "custom", intervals };
+    }
+    return null;
+  }
+  function normalizeRoster(value) {
+    if (!record(value) || value.version !== 1 || !["weekly", "alternating"].includes(value.pattern)) return { issue: "scheduleInvalid" };
+    const weekA = normalizeWeek(value.weekA);
+    const weekB = normalizeWeek(value.weekB);
+    if (!weekA || !weekB) return { issue: "scheduleInvalid" };
+    const anchorMonday = value.anchorMonday || "";
+    if ((anchorMonday || value.pattern === "alternating") && (typeof anchorMonday !== "string" || !validDateKey(anchorMonday) || isoWeekday(anchorMonday) !== 1)) return { issue: "scheduleAnchor" };
+    const simple = value.simple === null || value.simple === void 0 ? null : Object.fromEntries(simpleFields.map((key) => [key, value.simple[key]]));
+    const defaultIntervals = simple ? simpleIntervals(simple) : normalizeIntervals(value.defaultIntervals);
+    if (!defaultIntervals) return { issue: "scheduleIntervals", field: "default" };
+    if (simple) simple.breakMin = Number(simple.breakMin);
+    if (!record(value.weekdayIntervals) || !record(value.dateOverrides) || value.holiday?.region !== "CN" || typeof value.holiday.enabled !== "boolean") return { issue: "scheduleInvalid" };
+    const weekdayIntervals = {};
+    for (const [key, intervals] of Object.entries(value.weekdayIntervals)) {
+      const normalized = normalizeIntervals(intervals);
+      if (!/^[1-7]$/.test(key) || !normalized) return { issue: "scheduleIntervals", field: key };
+      weekdayIntervals[key] = normalized;
+    }
+    const dateOverrides = {};
+    for (const [key, override] of Object.entries(value.dateOverrides).sort()) {
+      const normalized = normalizeOverride(override);
+      if (!validDateKey(key) || !normalized) return { issue: "scheduleIntervals", field: key };
+      dateOverrides[key] = normalized;
+    }
+    return { schedule: {
+      version: 1,
+      pattern: value.pattern,
+      weekA,
+      weekB,
+      anchorMonday,
+      defaultIntervals,
+      simple,
+      weekdayIntervals,
+      holiday: { enabled: value.holiday.enabled, region: "CN" },
+      dateOverrides
+    } };
+  }
+  function weekFor(schedule, date) {
+    if (schedule.pattern !== "alternating") return schedule.weekA;
+    const phase = Math.floor(civilDaysBetween(schedule.anchorMonday, date) / 7);
+    return phase % 2 === 0 ? schedule.weekA : schedule.weekB;
+  }
+
+  // src/data/holidays/CN/2025.json
+  var __default = {
+    region: "CN",
+    year: 2025,
+    datasetVersion: 1,
+    sourceTitle: "\u56FD\u52A1\u9662\u529E\u516C\u5385\u5173\u4E8E2025\u5E74\u90E8\u5206\u8282\u5047\u65E5\u5B89\u6392\u7684\u901A\u77E5",
+    sourceUrl: "https://www.forestry.gov.cn/c/www/szxx/594663.jhtml",
+    publishedAt: "2024-11-12",
+    verifiedAt: "2026-12-10",
+    days: {
+      "2025-01-01": {
+        kind: "holiday",
+        name: "\u5143\u65E6"
+      },
+      "2025-01-26": {
+        kind: "makeupWorkday",
+        name: "\u8865\u73ED"
+      },
+      "2025-01-28": {
+        kind: "holiday",
+        name: "\u6625\u8282"
+      },
+      "2025-01-29": {
+        kind: "holiday",
+        name: "\u6625\u8282"
+      },
+      "2025-01-30": {
+        kind: "holiday",
+        name: "\u6625\u8282"
+      },
+      "2025-01-31": {
+        kind: "holiday",
+        name: "\u6625\u8282"
+      },
+      "2025-02-01": {
+        kind: "holiday",
+        name: "\u6625\u8282"
+      },
+      "2025-02-02": {
+        kind: "holiday",
+        name: "\u6625\u8282"
+      },
+      "2025-02-03": {
+        kind: "holiday",
+        name: "\u6625\u8282"
+      },
+      "2025-02-04": {
+        kind: "holiday",
+        name: "\u6625\u8282"
+      },
+      "2025-02-08": {
+        kind: "makeupWorkday",
+        name: "\u8865\u73ED"
+      },
+      "2025-04-04": {
+        kind: "holiday",
+        name: "\u6E05\u660E\u8282"
+      },
+      "2025-04-05": {
+        kind: "holiday",
+        name: "\u6E05\u660E\u8282"
+      },
+      "2025-04-06": {
+        kind: "holiday",
+        name: "\u6E05\u660E\u8282"
+      },
+      "2025-04-27": {
+        kind: "makeupWorkday",
+        name: "\u8865\u73ED"
+      },
+      "2025-05-01": {
+        kind: "holiday",
+        name: "\u52B3\u52A8\u8282"
+      },
+      "2025-05-02": {
+        kind: "holiday",
+        name: "\u52B3\u52A8\u8282"
+      },
+      "2025-05-03": {
+        kind: "holiday",
+        name: "\u52B3\u52A8\u8282"
+      },
+      "2025-05-04": {
+        kind: "holiday",
+        name: "\u52B3\u52A8\u8282"
+      },
+      "2025-05-05": {
+        kind: "holiday",
+        name: "\u52B3\u52A8\u8282"
+      },
+      "2025-05-31": {
+        kind: "holiday",
+        name: "\u7AEF\u5348\u8282"
+      },
+      "2025-06-01": {
+        kind: "holiday",
+        name: "\u7AEF\u5348\u8282"
+      },
+      "2025-06-02": {
+        kind: "holiday",
+        name: "\u7AEF\u5348\u8282"
+      },
+      "2025-09-28": {
+        kind: "makeupWorkday",
+        name: "\u8865\u73ED"
+      },
+      "2025-10-01": {
+        kind: "holiday",
+        name: "\u56FD\u5E86\u8282\u3001\u4E2D\u79CB\u8282"
+      },
+      "2025-10-02": {
+        kind: "holiday",
+        name: "\u56FD\u5E86\u8282\u3001\u4E2D\u79CB\u8282"
+      },
+      "2025-10-03": {
+        kind: "holiday",
+        name: "\u56FD\u5E86\u8282\u3001\u4E2D\u79CB\u8282"
+      },
+      "2025-10-04": {
+        kind: "holiday",
+        name: "\u56FD\u5E86\u8282\u3001\u4E2D\u79CB\u8282"
+      },
+      "2025-10-05": {
+        kind: "holiday",
+        name: "\u56FD\u5E86\u8282\u3001\u4E2D\u79CB\u8282"
+      },
+      "2025-10-06": {
+        kind: "holiday",
+        name: "\u56FD\u5E86\u8282\u3001\u4E2D\u79CB\u8282"
+      },
+      "2025-10-07": {
+        kind: "holiday",
+        name: "\u56FD\u5E86\u8282\u3001\u4E2D\u79CB\u8282"
+      },
+      "2025-10-08": {
+        kind: "holiday",
+        name: "\u56FD\u5E86\u8282\u3001\u4E2D\u79CB\u8282"
+      },
+      "2025-10-11": {
+        kind: "makeupWorkday",
+        name: "\u8865\u73ED"
+      }
+    }
+  };
+
+  // src/data/holidays/CN/2026.json
+  var __default2 = {
+    region: "CN",
+    year: 2026,
+    datasetVersion: 1,
+    sourceTitle: "\u56FD\u52A1\u9662\u529E\u516C\u5385\u5173\u4E8E2026\u5E74\u90E8\u5206\u8282\u5047\u65E5\u5B89\u6392\u7684\u901A\u77E5",
+    sourceUrl: "https://www.beijing.gov.cn/zhengce/zhengcefagui/202511/t20251104_4258873.html",
+    publishedAt: "2025-11-04",
+    verifiedAt: "2026-12-10",
+    days: {
+      "2026-01-01": {
+        kind: "holiday",
+        name: "\u5143\u65E6"
+      },
+      "2026-01-02": {
+        kind: "holiday",
+        name: "\u5143\u65E6"
+      },
+      "2026-01-03": {
+        kind: "holiday",
+        name: "\u5143\u65E6"
+      },
+      "2026-01-04": {
+        kind: "makeupWorkday",
+        name: "\u8865\u73ED"
+      },
+      "2026-02-14": {
+        kind: "makeupWorkday",
+        name: "\u8865\u73ED"
+      },
+      "2026-02-15": {
+        kind: "holiday",
+        name: "\u6625\u8282"
+      },
+      "2026-02-16": {
+        kind: "holiday",
+        name: "\u6625\u8282"
+      },
+      "2026-02-17": {
+        kind: "holiday",
+        name: "\u6625\u8282"
+      },
+      "2026-02-18": {
+        kind: "holiday",
+        name: "\u6625\u8282"
+      },
+      "2026-02-19": {
+        kind: "holiday",
+        name: "\u6625\u8282"
+      },
+      "2026-02-20": {
+        kind: "holiday",
+        name: "\u6625\u8282"
+      },
+      "2026-02-21": {
+        kind: "holiday",
+        name: "\u6625\u8282"
+      },
+      "2026-02-22": {
+        kind: "holiday",
+        name: "\u6625\u8282"
+      },
+      "2026-02-23": {
+        kind: "holiday",
+        name: "\u6625\u8282"
+      },
+      "2026-02-28": {
+        kind: "makeupWorkday",
+        name: "\u8865\u73ED"
+      },
+      "2026-04-04": {
+        kind: "holiday",
+        name: "\u6E05\u660E\u8282"
+      },
+      "2026-04-05": {
+        kind: "holiday",
+        name: "\u6E05\u660E\u8282"
+      },
+      "2026-04-06": {
+        kind: "holiday",
+        name: "\u6E05\u660E\u8282"
+      },
+      "2026-05-01": {
+        kind: "holiday",
+        name: "\u52B3\u52A8\u8282"
+      },
+      "2026-05-02": {
+        kind: "holiday",
+        name: "\u52B3\u52A8\u8282"
+      },
+      "2026-05-03": {
+        kind: "holiday",
+        name: "\u52B3\u52A8\u8282"
+      },
+      "2026-05-04": {
+        kind: "holiday",
+        name: "\u52B3\u52A8\u8282"
+      },
+      "2026-05-05": {
+        kind: "holiday",
+        name: "\u52B3\u52A8\u8282"
+      },
+      "2026-05-09": {
+        kind: "makeupWorkday",
+        name: "\u8865\u73ED"
+      },
+      "2026-06-19": {
+        kind: "holiday",
+        name: "\u7AEF\u5348\u8282"
+      },
+      "2026-06-20": {
+        kind: "holiday",
+        name: "\u7AEF\u5348\u8282"
+      },
+      "2026-06-21": {
+        kind: "holiday",
+        name: "\u7AEF\u5348\u8282"
+      },
+      "2026-09-20": {
+        kind: "makeupWorkday",
+        name: "\u8865\u73ED"
+      },
+      "2026-09-25": {
+        kind: "holiday",
+        name: "\u4E2D\u79CB\u8282"
+      },
+      "2026-09-26": {
+        kind: "holiday",
+        name: "\u4E2D\u79CB\u8282"
+      },
+      "2026-09-27": {
+        kind: "holiday",
+        name: "\u4E2D\u79CB\u8282"
+      },
+      "2026-10-01": {
+        kind: "holiday",
+        name: "\u56FD\u5E86\u8282"
+      },
+      "2026-10-02": {
+        kind: "holiday",
+        name: "\u56FD\u5E86\u8282"
+      },
+      "2026-10-03": {
+        kind: "holiday",
+        name: "\u56FD\u5E86\u8282"
+      },
+      "2026-10-04": {
+        kind: "holiday",
+        name: "\u56FD\u5E86\u8282"
+      },
+      "2026-10-05": {
+        kind: "holiday",
+        name: "\u56FD\u5E86\u8282"
+      },
+      "2026-10-06": {
+        kind: "holiday",
+        name: "\u56FD\u5E86\u8282"
+      },
+      "2026-10-07": {
+        kind: "holiday",
+        name: "\u56FD\u5E86\u8282"
+      },
+      "2026-10-10": {
+        kind: "makeupWorkday",
+        name: "\u8865\u73ED"
+      }
+    }
+  };
+
+  // src/data/holidays/CN/2027.json
+  var __default3 = {
+    region: "CN",
+    year: 2027,
+    datasetVersion: 1,
+    sourceTitle: "\u56FD\u52A1\u9662\u529E\u516C\u5385\u5173\u4E8E2027\u5E74\u90E8\u5206\u8282\u5047\u65E5\u5B89\u6392\u7684\u901A\u77E5",
+    sourceUrl: "https://chinajob.mohrss.gov.cn/h5/c/2026-11-09/635850.shtml",
+    publishedAt: "2026-11-05",
+    verifiedAt: "2026-12-10",
+    days: {
+      "2027-01-01": {
+        kind: "holiday",
+        name: "\u5143\u65E6"
+      },
+      "2027-01-02": {
+        kind: "holiday",
+        name: "\u5143\u65E6"
+      },
+      "2027-01-03": {
+        kind: "holiday",
+        name: "\u5143\u65E6"
+      },
+      "2027-01-31": {
+        kind: "makeupWorkday",
+        name: "\u8865\u73ED"
+      },
+      "2027-02-05": {
+        kind: "holiday",
+        name: "\u6625\u8282"
+      },
+      "2027-02-06": {
+        kind: "holiday",
+        name: "\u6625\u8282"
+      },
+      "2027-02-07": {
+        kind: "holiday",
+        name: "\u6625\u8282"
+      },
+      "2027-02-08": {
+        kind: "holiday",
+        name: "\u6625\u8282"
+      },
+      "2027-02-09": {
+        kind: "holiday",
+        name: "\u6625\u8282"
+      },
+      "2027-02-10": {
+        kind: "holiday",
+        name: "\u6625\u8282"
+      },
+      "2027-02-11": {
+        kind: "holiday",
+        name: "\u6625\u8282"
+      },
+      "2027-02-12": {
+        kind: "holiday",
+        name: "\u6625\u8282"
+      },
+      "2027-02-13": {
+        kind: "holiday",
+        name: "\u6625\u8282"
+      },
+      "2027-02-14": {
+        kind: "makeupWorkday",
+        name: "\u8865\u73ED"
+      },
+      "2027-04-03": {
+        kind: "holiday",
+        name: "\u6E05\u660E\u8282"
+      },
+      "2027-04-04": {
+        kind: "holiday",
+        name: "\u6E05\u660E\u8282"
+      },
+      "2027-04-05": {
+        kind: "holiday",
+        name: "\u6E05\u660E\u8282"
+      },
+      "2027-05-01": {
+        kind: "holiday",
+        name: "\u52B3\u52A8\u8282"
+      },
+      "2027-05-02": {
+        kind: "holiday",
+        name: "\u52B3\u52A8\u8282"
+      },
+      "2027-05-03": {
+        kind: "holiday",
+        name: "\u52B3\u52A8\u8282"
+      },
+      "2027-05-04": {
+        kind: "holiday",
+        name: "\u52B3\u52A8\u8282"
+      },
+      "2027-05-05": {
+        kind: "holiday",
+        name: "\u52B3\u52A8\u8282"
+      },
+      "2027-05-08": {
+        kind: "makeupWorkday",
+        name: "\u8865\u73ED"
+      },
+      "2027-06-09": {
+        kind: "holiday",
+        name: "\u7AEF\u5348\u8282"
+      },
+      "2027-09-15": {
+        kind: "holiday",
+        name: "\u4E2D\u79CB\u8282"
+      },
+      "2027-09-26": {
+        kind: "makeupWorkday",
+        name: "\u8865\u73ED"
+      },
+      "2027-10-01": {
+        kind: "holiday",
+        name: "\u56FD\u5E86\u8282"
+      },
+      "2027-10-02": {
+        kind: "holiday",
+        name: "\u56FD\u5E86\u8282"
+      },
+      "2027-10-03": {
+        kind: "holiday",
+        name: "\u56FD\u5E86\u8282"
+      },
+      "2027-10-04": {
+        kind: "holiday",
+        name: "\u56FD\u5E86\u8282"
+      },
+      "2027-10-05": {
+        kind: "holiday",
+        name: "\u56FD\u5E86\u8282"
+      },
+      "2027-10-06": {
+        kind: "holiday",
+        name: "\u56FD\u5E86\u8282"
+      },
+      "2027-10-07": {
+        kind: "holiday",
+        name: "\u56FD\u5E86\u8282"
+      },
+      "2027-10-09": {
+        kind: "makeupWorkday",
+        name: "\u8865\u73ED"
+      }
+    }
+  };
+
+  // src/data/holidays.js
+  var cnCalendar = Object.fromEntries([__default, __default2, __default3].map((dataset) => [dataset.year, dataset]));
+
+  // src/core/roster.js
+  function rosterDay(schedule, serviceDate, calendars = cnCalendar) {
+    const weekday = isoWeekday(serviceDate);
+    const weeklyWork = weekFor(schedule, serviceDate).includes(weekday);
+    const manual = schedule.dateOverrides[serviceDate];
+    const holidayData = schedule.holiday.enabled ? calendars[serviceDate.slice(0, 4)] : null;
+    const holiday = holidayData?.days[serviceDate];
+    const kind = manual?.kind ?? (holiday ? holiday.kind === "holiday" ? "rest" : "work" : weeklyWork ? "work" : "rest");
+    const template = schedule.weekdayIntervals[weekday];
+    const intervals = kind === "rest" ? [] : manual?.kind === "custom" ? manual.intervals : template || schedule.defaultIntervals;
+    return {
+      serviceDate,
+      kind: kind === "custom" ? "work" : kind,
+      intervals,
+      source: manual ? "manual" : holiday?.kind || "cycle",
+      holidayName: holiday?.name,
+      missingHolidayYear: schedule.holiday.enabled && !holidayData,
+      simple: !template && manual?.kind !== "custom" && kind === "work" ? schedule.simple : null
+    };
+  }
+  function instant(serviceDate, time, offset) {
+    const date = parseLocalDate(addDays(serviceDate, offset));
+    if (!date) return NaN;
+    date.setHours(0, wallMinutes(time), 0, 0);
+    return date.getTime();
+  }
+  function resolveDay(schedule, serviceDate, calendars) {
+    if (!validDateKey(serviceDate)) return { serviceDate, kind: "rest", intervals: [], segments: [], planned: 0, scheduleIssue: "" };
+    const day = rosterDay(schedule, serviceDate, calendars);
+    if (day.kind === "rest") return { ...day, segments: [], planned: 0, scheduleIssue: "" };
+    const segments = day.intervals.map((item) => ({
+      start: instant(serviceDate, item.start, item.startDayOffset),
+      end: instant(serviceDate, item.end, item.endDayOffset)
+    }));
+    const start = day.simple ? instant(serviceDate, day.simple.start, 0) : segments[0].start;
+    const end = day.simple ? instant(serviceDate, day.simple.end, 0) : segments.at(-1).end;
+    const invalid = !(end > start) || segments.some((item, i) => !(item.end > item.start) || item.start < start || item.end > end || i && item.start < segments[i - 1].end);
+    const planned = invalid ? 0 : segments.reduce((total, item) => total + (item.end - item.start) / 1e3, 0);
+    return { ...day, start, end, segments, planned, scheduleIssue: invalid ? "scheduleDst" : "" };
+  }
+  function clashes(a, b) {
+    return a.kind === "work" && b.kind === "work" && !a.scheduleIssue && !b.scheduleIssue && a.start < b.end && b.start < a.end;
+  }
+  function checkedDay(schedule, key) {
+    const day = resolveDay(schedule, key);
+    if (day.scheduleIssue || day.kind === "rest") return day;
+    const previous = resolveDay(schedule, addDays(key, -1));
+    const next = resolveDay(schedule, addDays(key, 1));
+    const neighbor = clashes(previous, day) ? previous : clashes(day, next) ? next : null;
+    return neighbor ? { ...day, scheduleIssue: "scheduleConflict", conflictDate: neighbor.serviceDate } : day;
+  }
+  function findRosterConflict(schedule, referenceDate) {
+    const first = addDays(referenceDate, 1 - isoWeekday(referenceDate));
+    const cyclic = { ...schedule, dateOverrides: {}, holiday: { ...schedule.holiday, enabled: false } };
+    function wallSpan(day) {
+      if (day.simple) return [wallMinutes(day.simple.start), wallMinutes(day.simple.end)];
+      return [wallMinutes(day.intervals[0].start), wallMinutes(day.intervals.at(-1).end) + day.intervals.at(-1).endDayOffset * 1440];
+    }
+    for (let offset = 0; offset < 14; offset++) {
+      const date = addDays(first, offset);
+      const next = addDays(date, 1);
+      const current = rosterDay(cyclic, date);
+      const after = rosterDay(cyclic, next);
+      if (current.kind === "work" && after.kind === "work" && wallSpan(current)[1] > 1440 + wallSpan(after)[0]) {
+        return { days: [date, next], intervals: [current.intervals, after.intervals] };
+      }
+    }
+    const exceptions = new Set(Object.keys(schedule.dateOverrides));
+    if (schedule.holiday.enabled) {
+      for (const dataset of Object.values(cnCalendar)) {
+        for (const key of Object.keys(dataset.days)) exceptions.add(key);
+      }
+    }
+    for (const key of exceptions) {
+      const current = checkedDay(schedule, key);
+      if (current.scheduleIssue === "scheduleDst") return {
+        days: [key],
+        intervals: [current.intervals],
+        issue: "scheduleDst"
+      };
+      if (current.scheduleIssue === "scheduleConflict") {
+        const days = [key, current.conflictDate].sort();
+        return { days, intervals: days.map((date) => rosterDay(schedule, date).intervals) };
+      }
+    }
+    return null;
+  }
+  function timelineAt(schedule, now) {
+    const calendarDate = dateKey(now);
+    const today = checkedDay(schedule, calendarDate);
+    const yesterday = checkedDay(schedule, addDays(calendarDate, -1));
+    const at = now.getTime();
+    const overnight = yesterday.start <= at && at < yesterday.end;
+    const plan = overnight ? yesterday : today;
+    const { start, end, planned } = plan;
+    const working = plan.segments.some((segment) => segment.start <= at && at < segment.end);
+    const elapsed = Math.max(0, at - start) / 1e3;
+    const worked = plan.scheduleIssue ? 0 : plan.segments.reduce((sum, item) => sum + Math.max(0, Math.min(at, item.end) - item.start) / 1e3, 0);
+    const phase = plan.kind === "rest" ? "unknown" : at < start ? "before" : at >= end ? "after" : "during";
+    const previous = !overnight && yesterday.end >= parseLocalDate(calendarDate).setHours(0, 0, 0, 0) && at >= yesterday.end ? yesterday : null;
+    return {
+      ...plan,
+      calendarDate,
+      previous,
+      worked,
+      phase,
+      working,
+      ratio: planned ? worked / planned : 0,
+      nowPct: end > start ? Math.min(1, elapsed * 1e3 / (end - start)) : null,
+      untilEnd: end === void 0 ? null : Math.max(0, end - at) / 1e3,
+      pastEnd: end === void 0 ? 0 : Math.max(0, at - end) / 1e3
+    };
+  }
+  function monthPlan(schedule, serviceDate) {
+    const first = serviceDate.slice(0, 7) + "-01";
+    const date = parseLocalDate(first);
+    date.setMonth(date.getMonth() + 1, 0);
+    const last = date.getDate();
+    let total = 0;
+    let elapsed = 0;
+    let seconds = 0;
+    let invalid = false;
+    let overrides = 0;
+    for (let offset = 0; offset < last; offset++) {
+      const key = addDays(first, offset);
+      const plan = checkedDay(schedule, key);
+      if (plan.source === "manual") overrides++;
+      if (plan.kind !== "work") continue;
+      if (plan.scheduleIssue) invalid = true;
+      total++;
+      if (key < serviceDate) elapsed++;
+      seconds += plan.planned;
+    }
+    return {
+      total,
+      elapsed,
+      invalid,
+      seconds,
+      overrides,
+      missingHolidayYear: schedule.holiday.enabled && !cnCalendar[serviceDate.slice(0, 4)]
+    };
+  }
+  function dueReminders(schedule, notify, now) {
+    const today = dateKey(now);
+    const due = [];
+    for (const key of [addDays(today, -1), today]) {
+      const plan = checkedDay(schedule, key);
+      if (plan.kind !== "work" || plan.scheduleIssue) continue;
+      const left = (plan.end - now.getTime()) / 1e3;
+      const lead = [5, 10, 15, 30].includes(Number(notify.lead)) ? Number(notify.lead) : 10;
+      if (left > 0 && notify.preEnd && left <= lead * 60) due.push({ day: key, kind: "preEnd", plan, left });
+      else if (left <= 0 && left >= -3600 && notify.atEnd) due.push({ day: key, kind: "atEnd", plan, left: 0 });
+    }
+    return due;
+  }
+  function formatBoundary(at, serviceDate) {
+    const date = new Date(at);
+    return {
+      time: [date.getHours(), date.getMinutes()].map((value) => String(value).padStart(2, "0")).join(":"),
+      nextDay: dateKey(date) !== serviceDate
+    };
+  }
+
   // src/core/income.js
   function compute(cfg, now, tl, calendar) {
+    if (cfg.schedule) return scheduledIncome(cfg, now, tl, calendar);
     tl = tl || timelineOf(cfg, now);
     var ov = cfg.overrides || {};
     var totalWorkdays = calendar ? calendar.total : monthWorkdays(now, ov);
@@ -1142,9 +2020,46 @@ var niumaClient = (() => {
       netSec: tl.planned
     };
   }
+  function scheduledIncome(cfg, now, timeline, month) {
+    const plan = timeline?.serviceDate ? timeline : timelineAt(cfg.schedule, now);
+    const calendar = month?.seconds === void 0 ? monthPlan(cfg.schedule, plan.serviceDate) : month;
+    const salary = Number(cfg.salary);
+    const incomeIssue = plan.scheduleIssue || calendar.invalid ? "scheduleUnavailable" : !validSalary(cfg.salary) ? "pvNeedValid" : !calendar.total ? "pvZeroDays" : "";
+    const dayPay = incomeIssue ? null : salary / calendar.total;
+    const progress = plan.ratio;
+    const status = plan.kind === "rest" ? "rest" : plan.scheduleIssue ? "invalid" : plan.phase === "before" ? "idle" : plan.phase === "after" ? "off" : plan.working ? "working" : "break";
+    const todayEarn = incomeIssue ? null : dayPay * progress;
+    const secPay = incomeIssue || !plan.planned ? null : dayPay / plan.planned;
+    return {
+      status,
+      incomeIssue,
+      dayPay,
+      secPay,
+      hourPay: secPay === null ? null : secPay * 3600,
+      todayEarn,
+      monthEarn: incomeIssue ? null : Math.min(salary, dayPay * calendar.elapsed + todayEarn),
+      worked: plan.worked,
+      remainingWork: Math.max(0, plan.planned - plan.worked),
+      untilEnd: plan.untilEnd,
+      pastEnd: plan.pastEnd,
+      progress,
+      netSec: plan.planned,
+      salary,
+      totalWorkdays: calendar.total,
+      doneDays: calendar.elapsed,
+      serviceDate: plan.serviceDate,
+      calendarDate: plan.calendarDate,
+      missingHolidayYear: calendar.missingHolidayYear
+    };
+  }
 
   // src/core/overtime.js
   function scheduleSignature(cfg, now) {
+    if (cfg.schedule) {
+      const day = resolveDay(cfg.schedule, dateKey(now));
+      if (!day.simple) return JSON.stringify([day.kind, day.intervals]);
+      return JSON.stringify([toSec(day.simple.start), toSec(day.simple.end), day.kind]);
+    }
     return JSON.stringify([toSec(cfg.start), toSec(cfg.end), getDayType(cfg.overrides, now)]);
   }
   function isOvertimeEntry(entry) {
@@ -1167,11 +2082,11 @@ var niumaClient = (() => {
       }
     }
     async function changeOvertime(action, expected, startedAt) {
-      return store.withOvertime(function(config, record, write) {
-        if (record !== void 0 && (!isObject(record) || record.schemaVersion !== 1 || !Number.isSafeInteger(record.revision) || record.revision < 1 || record.entry !== null && !isOvertimeEntry(record.entry))) {
+      return store.withOvertime(function(config, record2, write) {
+        if (record2 !== void 0 && (!isObject(record2) || record2.schemaVersion !== 1 || !Number.isSafeInteger(record2.revision) || record2.revision < 1 || record2.entry !== null && !isOvertimeEntry(record2.entry))) {
           throw new Error("Overtime record unsupported");
         }
-        var current = record || { revision: 0, entry: null };
+        var current = record2 || { revision: 0, entry: null };
         if (config.state !== "valid" || !config.authoritative) {
           return { status: "blocked", record: current };
         }
@@ -1187,7 +2102,7 @@ var niumaClient = (() => {
           return { status: "saved", record: value };
         }
         if (action === "recover") {
-          if (!record) {
+          if (!record2) {
             var legacy = readLegacyOvertime();
             return save(valid(legacy) ? {
               active: true,
@@ -1198,7 +2113,7 @@ var niumaClient = (() => {
           }
           return entry && !valid(entry) ? save(null) : { status: "unchanged", record: current };
         }
-        if (!record) {
+        if (!record2) {
           return { status: "blocked", record: current };
         }
         if (action === "stop" && !entry) {
@@ -1247,6 +2162,24 @@ var niumaClient = (() => {
     var date = new Date(now);
     var midnight = new Date(date.getFullYear(), date.getMonth(), date.getDate() + 1).getTime();
     var next = Math.min(midnight, Math.floor(now / 6e4) * 6e4 + 6e4);
+    if (trusted && cfg.schedule) {
+      const timeline2 = timelineAt(cfg.schedule, date);
+      const plans = timeline2.previous ? [timeline2, timeline2.previous] : [timeline2];
+      for (const plan of plans) {
+        if (plan.scheduleIssue || plan.kind !== "work") continue;
+        const edges = plan.segments.flatMap((segment) => [segment.start, segment.end]);
+        if (cfg.notify.preEnd) edges.push(plan.end - cfg.notify.lead * 6e4);
+        if (cfg.notify.atEnd) edges.push(plan.end + 36e5);
+        for (const edge of edges) if (edge > now) next = Math.min(next, edge);
+      }
+      if (visible && live && !timeline2.scheduleIssue && timeline2.start <= now && timeline2.end > now) {
+        next = Math.min(next, Math.floor(now / 1e3) * 1e3 + 1e3);
+      }
+      if (dueReminders(cfg.schedule, cfg.notify, date).some((item) => !presented.has(item.day + ":" + item.kind))) {
+        next = Math.min(next, now + 15e3);
+      }
+      return next;
+    }
     if (!trusted || getDayType(cfg.overrides, date) === "rest") {
       return next;
     }
@@ -1376,9 +2309,9 @@ var niumaClient = (() => {
     }
     function readLegacyFired(day) {
       try {
-        var record = JSON.parse(environment.localStorage.getItem(FIRE_KEY));
-        if (record && record.day === day) {
-          return record;
+        var record2 = JSON.parse(environment.localStorage.getItem(FIRE_KEY));
+        if (record2 && record2.day === day) {
+          return record2;
         }
       } catch (e) {
       }
@@ -1520,6 +2453,103 @@ var niumaClient = (() => {
     return { close: reminderDatabase.close, openReminderDB, deliverReminder, updateLedger, pruneReminderMemory, syncPendingLedger, localReminders, pendingLedgerSync };
   }
 
+  // src/services/roster-config-store.js
+  var simpleKeys = ["start", "end", "breakStart", "breakMin"];
+  var comparable = (value) => JSON.stringify(value ?? null);
+  var equal = (a, b) => comparable(a) === comparable(b);
+  function projection(schedule) {
+    const overrides = Object.fromEntries(Object.entries(schedule.dateOverrides).map(([day, value]) => [day, value.kind === "custom" ? "work" : value.kind]));
+    return { ...schedule.simple, overrides };
+  }
+  function rosterSnapshot(payload, revision, raw, now) {
+    if (payload.schedule?.version !== void 0 && payload.schedule.version !== 1) {
+      return { cfg: blankConfig(), state: "unsupported", revision, raw, issues: ["schedule"] };
+    }
+    if (payload.schedule === void 0 || payload.schedule === null) {
+      const snapshot = configSnapshot(payload, revision, raw, now);
+      if (snapshot.state === "valid") snapshot.cfg.schedule = rosterFromLegacy(snapshot.cfg);
+      return snapshot;
+    }
+    const { schedule, issue } = normalizeRoster(payload.schedule);
+    if (!schedule) return { cfg: blankConfig(), state: "invalid", revision, raw, issues: [issue] };
+    const legacy = configSnapshot({ ...payload, ...projection(schedule) }, revision, raw, now);
+    legacy.cfg.schedule = schedule;
+    return legacy;
+  }
+  function persistedConfig(cfg) {
+    if (!cfg.schedule) return cfg;
+    const { start, end, breakStart, breakMin, overrides, ...persisted } = cfg;
+    return persisted;
+  }
+  function rules(schedule) {
+    if (!schedule) return null;
+    const { dateOverrides, ...result } = schedule;
+    return result;
+  }
+  function rulesFromPatch(schedule, patch) {
+    if (patch.schedule) {
+      return normalizeRoster({ ...patch.schedule, dateOverrides: {} });
+    }
+    if (!schedule || !simpleKeys.some((key) => key in patch)) return { schedule };
+    const simple = { ...schedule.simple };
+    for (const key of simpleKeys) if (key in patch) simple[key] = patch[key];
+    return normalizeRoster({ ...schedule, simple, dateOverrides: {} });
+  }
+  function savedOverride(cfg, day) {
+    return cfg.schedule?.dateOverrides[day] ?? normalizeOverride(cfg.overrides?.[day]);
+  }
+  function patchConflicts(current, base, patch) {
+    const conflicts = [];
+    if (patch.schedule || simpleKeys.some((key) => key in patch)) {
+      const currentRules = rules(current.schedule);
+      const baseRules = rules(base.schedule);
+      const wanted = rules(rulesFromPatch(base.schedule, patch).schedule);
+      if (!equal(currentRules, baseRules) && !equal(currentRules, wanted)) conflicts.push("schedule");
+    }
+    for (const [key, value] of Object.entries(patch)) {
+      if (key === "schedule" || simpleKeys.includes(key)) continue;
+      if (key === "overrides" || key === "fields" || key === "notify") {
+        for (const [field, wanted] of Object.entries(value)) {
+          const latest = key === "overrides" ? savedOverride(current, field) : current[key][field];
+          const original = key === "overrides" ? savedOverride(base, field) : base[key][field];
+          const next = key === "overrides" ? normalizeOverride(wanted) : wanted;
+          if (!equal(latest, original) && !equal(latest, next)) conflicts.push(key + "." + field);
+        }
+      } else if (!equal(current[key], base[key]) && !equal(current[key], value)) {
+        conflicts.push(key);
+      }
+    }
+    return conflicts;
+  }
+  function mergeConfigPatch(base, patch, now) {
+    const { schedule: requested, overrides, ...fields } = patch;
+    const merged = mergeCfg(base, fields);
+    const prior = base.schedule || rosterFromLegacy(merged);
+    const normalizedRules = rulesFromPatch(prior, patch);
+    if (normalizedRules.issue) return normalizedRules;
+    if (!normalizedRules.schedule) return { cfg: merged };
+    const dateOverrides = { ...prior?.dateOverrides };
+    for (const [date, value] of Object.entries(overrides || {})) {
+      if (!validDateKey(date)) return { issue: "scheduleInvalid", field: date };
+      if (value === null) delete dateOverrides[date];
+      else {
+        const override = normalizeOverride(value);
+        if (!override) return { issue: "scheduleIntervals", field: date };
+        dateOverrides[date] = override;
+      }
+    }
+    const result = normalizeRoster({ ...normalizedRules.schedule, dateOverrides });
+    if (result.issue) return result;
+    if (requested || overrides || simpleKeys.some((key) => key in patch)) {
+      const conflict = findRosterConflict(result.schedule, dateKey(now));
+      if (conflict) return { issue: conflict.issue || "scheduleConflict", conflict };
+    }
+    return { cfg: { ...merged, ...projection(result.schedule), schedule: result.schedule } };
+  }
+  function sameConfig(a, b) {
+    return equal(persistedConfig(a), persistedConfig(b));
+  }
+
   // src/services/storage.js
   var STORE_KEY = "dsh-niuma-timer.v1";
   var OVERTIME_RECORD = "overtime-active";
@@ -1542,7 +2572,7 @@ var niumaClient = (() => {
       try {
         var saved = JSON.parse(raw);
         if (isObject(saved)) {
-          return configSnapshot(saved, 0, raw, new Date(now()));
+          return rosterSnapshot(saved, 0, raw, new Date(now()));
         }
       } catch (e) {
       }
@@ -1557,7 +2587,7 @@ var niumaClient = (() => {
         var tx = db.transaction(["config", "meta"], mode);
         var store = tx.objectStore("config");
         var meta = tx.objectStore("meta");
-        var record = store.get("current");
+        var record2 = store.get("current");
         var migration = meta.get("migration");
         var overtimeRequest = includeOvertime ? meta.get(OVERTIME_RECORD) : null;
         var result;
@@ -1573,7 +2603,10 @@ var niumaClient = (() => {
           try {
             let save = function(cfg, state) {
               var revision = current.revision + 1;
-              var marker = { state, sourceVersion: 1, revision };
+              var marker = { state, sourceVersion: value?.schemaVersion || 1, revision };
+              if (value?.schemaVersion === 2) {
+                meta.put({ record: value, previous: previous ?? null, migratedAt: now() }, "backup-schema-2");
+              }
               if (state === "needs-repair") {
                 marker.raw = current.raw;
                 meta.put(marker, "migration");
@@ -1582,21 +2615,27 @@ var niumaClient = (() => {
               if (state === "reset") {
                 store.delete("current");
               } else {
-                store.put({ schemaVersion: 2, revision, updatedAt: now(), payload: cfg }, "current");
+                store.put({ schemaVersion: 3, revision, updatedAt: now(), payload: persistedConfig(cfg) }, "current");
               }
               meta.put(marker, "migration");
-              return Object.assign(configSnapshot(cfg, revision, state === "reset" ? null : JSON.stringify(cfg), new Date(now())), { authoritative: true });
+              return Object.assign(rosterSnapshot(
+                persistedConfig(cfg),
+                revision,
+                state === "reset" ? null : JSON.stringify(persistedConfig(cfg)),
+                new Date(now())
+              ), { authoritative: true });
             };
-            var value = record.result;
+            var value = record2.result;
             var previous = migration.result;
             var current;
             if (value !== void 0) {
-              if (Number.isSafeInteger(value?.schemaVersion) && value.schemaVersion !== 2) {
+              if (Number.isSafeInteger(value?.schemaVersion) && ![2, 3].includes(value.schemaVersion)) {
                 current = { cfg: blankConfig(), state: "unsupported", revision: 0, raw: JSON.stringify(value), authoritative: true };
-              } else if (!isObject(value) || value.schemaVersion !== 2 || !Number.isSafeInteger(value.revision) || value.revision < 1 || !isObject(value.payload)) {
+              } else if (!isObject(value) || ![2, 3].includes(value.schemaVersion) || !Number.isSafeInteger(value.revision) || value.revision < 1 || !isObject(value.payload)) {
                 current = { cfg: blankConfig(), state: "corrupt", revision: 0, raw: JSON.stringify(value), authoritative: true };
               } else {
-                current = configSnapshot(value.payload, value.revision, JSON.stringify(value.payload), new Date(now()));
+                current = rosterSnapshot(value.payload, value.revision, JSON.stringify(value.payload), new Date(now()));
+                if (value.schemaVersion === 2 && ["valid", "empty"].includes(current.state)) current.needsUpgrade = true;
                 current.authoritative = true;
               }
             } else if (previous && previous.state === "reset") {
@@ -1621,25 +2660,14 @@ var niumaClient = (() => {
     async function loadConfig(migrate) {
       var db = await configDB.open();
       return openConfigTransaction(db, migrate ? "readwrite" : "readonly", function(current, save) {
-        if (!migrate || current.authoritative || current.state === "unavailable") {
+        if (!migrate || current.state === "unavailable") {
           return current;
         }
+        if (current.needsUpgrade) return save(current.cfg, "migrated");
+        if (current.authoritative) return current;
         var state = current.state === "invalid" || current.state === "corrupt" ? "needs-repair" : "migrated";
         return save(current.cfg, state);
       });
-    }
-    function patchEntries(patch) {
-      return Object.keys(patch).flatMap(function(key) {
-        if (key === "overrides" || key === "fields" || key === "notify") {
-          return Object.keys(patch[key]).map(function(field) {
-            return [key, field, patch[key][field]];
-          });
-        }
-        return [[key, null, patch[key]]];
-      });
-    }
-    function patchValue(cfg, key, field) {
-      return field === null ? cfg[key] : cfg[key][field] ?? null;
     }
     async function commitPatch(patch, baseRev, baseValues, recovery) {
       var db = await configDB.open();
@@ -1647,14 +2675,8 @@ var niumaClient = (() => {
         if (current.state === "unsupported") {
           return { status: "blocked", current };
         }
-        var entries = patchEntries(patch);
         var changedSource = current.state === "corrupt" || baseValues.state === "corrupt" || current.revision === 0 && baseRev === 0;
-        var conflicts = entries.filter(function([key, field, wanted]) {
-          var latest = patchValue(current.cfg, key, field);
-          return latest !== patchValue(baseValues.cfg, key, field) && latest !== wanted;
-        }).map(function([key, field]) {
-          return field === null ? key : key + "." + field;
-        });
+        var conflicts = patchConflicts(current.cfg, baseValues.cfg, patch);
         if (changedSource && current.raw !== baseValues.raw && (recovery || current.state === "corrupt" || baseValues.state === "invalid")) {
           conflicts.push("config");
         }
@@ -1670,15 +2692,15 @@ var niumaClient = (() => {
         if (recovery === "reset") {
           return { status: "saved", current: save(blankConfig(), "reset") };
         }
-        var next = mergeCfg(current.cfg, patch);
-        var checked = configSnapshot(next, 1, void 0, new Date(now()));
-        if (checked.state === "invalid" || next.onboard === "done" && validateDraft(next, new Date(now()))) {
+        const at = new Date(now());
+        const merged = mergeConfigPatch(current.cfg, patch, at);
+        if (merged.issue) return { status: "invalid", current, issue: merged.issue, field: merged.field, conflict: merged.conflict };
+        const next = merged.cfg;
+        const checked = rosterSnapshot(persistedConfig(next), 1, void 0, at);
+        if (checked.state === "invalid" || checked.state === "unsupported") {
           return { status: "invalid", current };
         }
-        var changed = entries.some(function([key, field]) {
-          return patchValue(next, key, field) !== patchValue(current.cfg, key, field);
-        });
-        if (current.authoritative && !changed && !recovery) {
+        if (current.authoritative && !current.needsUpgrade && sameConfig(next, current.cfg) && !recovery) {
           return { status: "saved", current };
         }
         return { status: "saved", current: save(next, "migrated") };
@@ -1711,7 +2733,7 @@ var niumaClient = (() => {
   }
 
   // src/version.js
-  var CLIENT_VERSION = "1.10.0";
+  var CLIENT_VERSION = "1.11.0";
 
   // src/host/theme.js
   function systemPrefersDark() {
@@ -1767,6 +2789,11 @@ var niumaClient = (() => {
   function hmTxt(sec) {
     var d = splitDur(sec);
     return pad2(d.h) + ":" + pad2(d.m);
+  }
+  function describeConflict(details, T) {
+    if (!details) return "";
+    const stamp = (time, offset) => offset ? T("scheduleNextTime", { time }) : time;
+    return details.days.map((day, i) => day + ": " + details.intervals[i].map((item) => stamp(item.start, item.startDayOffset) + "\u2013" + stamp(item.end, item.endDayOffset)).join(" / ")).join(" \xB7 ");
   }
 
   // src/ui/layout.js
@@ -2048,8 +3075,8 @@ var niumaClient = (() => {
             observeItems();
             if (!props.preview && typeof MutationObserver === "function") {
               mutations = new MutationObserver(guardLayout(function(records) {
-                if (records.some(function(record) {
-                  return !wrap.contains(record.target);
+                if (records.some(function(record2) {
+                  return !wrap.contains(record2.target);
                 })) {
                   observeItems();
                   fit();
@@ -2206,10 +3233,41 @@ var niumaClient = (() => {
 
   // src/ui/components/estimate.js
   function createEstimate({ React, h }) {
+    function RosterTimeline({ T, tl }) {
+      function label(at) {
+        const value = formatBoundary(at, tl.serviceDate);
+        return value.nextDay ? T("scheduleNextTime", { time: value.time }) : value.time;
+      }
+      const span = tl.end - tl.start;
+      const segments = tl.scheduleIssue || tl.kind === "rest" ? [] : tl.segments;
+      return h(
+        "div",
+        { className: "nt-tl" },
+        h("div", { className: "nt-tl-head" }, h("span", { className: "nt-tl-title" }, T("tlTitle"))),
+        tl.scheduleIssue ? h("p", { className: "nt-note", role: "status" }, T(tl.scheduleIssue)) : null,
+        tl.kind === "rest" ? h("p", { className: "nt-note" }, T("stRest")) : null,
+        segments.length ? h(
+          React.Fragment,
+          null,
+          h(
+            "div",
+            { className: "nt-tl-track", "aria-hidden": "true" },
+            segments.map((segment) => h("span", { key: segment.start, className: "nt-tl-seg work", style: {
+              left: (segment.start - tl.start) * 100 / span + "%",
+              width: (segment.end - segment.start) * 100 / span + "%"
+            } })),
+            h("span", { className: "nt-tl-now", style: { left: tl.nowPct * 100 + "%" } })
+          ),
+          h("div", { className: "nt-tl-known" }, segments.map((segment) => h("span", { key: segment.start }, label(segment.start) + "\u2013" + label(segment.end)))),
+          h("div", { className: "nt-tl-prog" }, T("tlProgress", { a: durTxt(tl.worked, T), b: durTxt(tl.planned, T) }))
+        ) : null
+      );
+    }
     function Timeline(props) {
       var T = props.T;
       var cfg = props.cfg;
       var tl = props.tl;
+      if (tl.serviceDate) return h(RosterTimeline, { T, tl });
       var stateTxt = "";
       if (!tl.scheduleIssue) {
         if (props.rest) {
@@ -2311,14 +3369,24 @@ var niumaClient = (() => {
       var draft = props.draft;
       var hideMoney = props.hideMoney;
       var now = props.now;
-      var draftCfg = mergeCfg(props.cfg, {
-        salary: draft.salary,
-        start: draft.start,
-        end: draft.end,
-        breakStart: draft.breakStart,
-        breakMin: draft.breakMin
-      });
-      var pr = compute(draftCfg, now);
+      const currentDay = dateKey(now);
+      const draftResult = React.useMemo(function() {
+        const fields = { salary: draft.salary, start: draft.start, end: draft.end, breakStart: draft.breakStart, breakMin: draft.breakMin };
+        if (!draft.schedule) return { cfg: mergeCfg(props.cfg, fields) };
+        const simple = draft.schedule.simple ? { start: draft.start, end: draft.end, breakStart: draft.breakStart, breakMin: draft.breakMin } : null;
+        return mergeConfigPatch(props.cfg, { salary: draft.salary, schedule: { ...draft.schedule, simple } }, now);
+      }, [draft, props.cfg, currentDay]);
+      const advanced = draftResult.cfg?.schedule;
+      const tl = advanced ? timelineAt(advanced, now) : null;
+      const serviceDay = tl?.serviceDate;
+      const summary = React.useMemo(() => advanced ? monthPlan(advanced, serviceDay) : null, [advanced, serviceDay]);
+      if (!draftResult.cfg) return h(
+        "p",
+        { className: "nt-pv-warn", role: "status" },
+        T(draftResult.issue),
+        draftResult.conflict ? " \xB7 " + describeConflict(draftResult.conflict, T) : ""
+      );
+      const pr = compute(draftResult.cfg, now, tl, summary);
       function item(key, label, value) {
         return h(
           "div",
@@ -2336,6 +3404,8 @@ var niumaClient = (() => {
           { className: "nt-pv-grid" },
           item("wd", T("pvWorkdays"), String(pr.totalWorkdays)),
           item("net", T("pvNet"), pr.netSec ? durTxt(pr.netSec, T) : "\u2014"),
+          summary ? item("scheduleMonthHours", T("scheduleMonthHours"), durTxt(summary.seconds, T)) : null,
+          summary ? item("scheduleMonthOverrides", T("scheduleMonthOverrides"), summary.overrides) : null,
           !hideMoney ? item("today", T("title"), currency(pr.todayEarn)) : null,
           !hideMoney ? item("month", T("monthTotal"), currency(pr.monthEarn)) : null,
           !hideMoney ? item("day", T("pvDayPay"), currency(pr.dayPay)) : null,
@@ -2344,6 +3414,7 @@ var niumaClient = (() => {
         ),
         /* 隐藏金额时金额行整行不渲染，这里说明一句，免得只剩两行让人以为预览坏了。
            与面板里“金额已隐藏”的既有处理方式一致。 */
+        summary?.missingHolidayYear ? h("p", { className: "nt-note" }, T("scheduleMissingYear", { year: serviceDay.slice(0, 4) })) : null,
         hideMoney ? h("p", { className: "nt-note" }, T("pvHidden")) : null
       );
       return h(
@@ -2692,8 +3763,182 @@ var niumaClient = (() => {
     return { Toast, Reminder, LeaveConfirm, Onboard, FloatingPanel };
   }
 
+  // src/ui/components/roster-editor.js
+  var allDays = [1, 2, 3, 4, 5, 6, 7];
+  var sixDays = [1, 2, 3, 4, 5, 6];
+  var supported = Object.values(cnCalendar);
+  function createRosterEditor({ React, h }) {
+    function IntervalEditor({ T, intervals, onChange, label, id }) {
+      const valid = Boolean(normalizeIntervals(intervals));
+      const nextDay = (value, change, title) => h(
+        "label",
+        null,
+        h("input", { type: "checkbox", checked: value === 1, onChange: (event) => change(event.target.checked ? 1 : 0) }),
+        " ",
+        title
+      );
+      const intervalRows = intervals.map((interval, index) => {
+        function patch(key, value) {
+          onChange(intervals.map((item, i) => i === index ? { ...item, [key]: value } : item));
+        }
+        return h(
+          "fieldset",
+          { className: "nt-roster-segment", key: index },
+          h("legend", null, T("scheduleSegment", { n: index + 1 })),
+          h(
+            "div",
+            { className: "nt-roster-row" },
+            h("label", null, T("tlStart"), " ", h("input", { type: "time", value: interval.start, onChange: (event) => patch("start", event.target.value) })),
+            nextDay(interval.startDayOffset, (value) => patch("startDayOffset", value), T("scheduleStartNext")),
+            h("label", null, T("tlEnd"), " ", h("input", { type: "time", value: interval.end, onChange: (event) => patch("end", event.target.value) })),
+            nextDay(interval.endDayOffset, (value) => patch("endDayOffset", value), T("scheduleEndNext"))
+          ),
+          h("button", {
+            type: "button",
+            className: "nt-cal-btn",
+            disabled: intervals.length <= 1,
+            onClick: () => onChange(intervals.filter((_, i) => i !== index))
+          }, T("scheduleRemove"))
+        );
+      });
+      const errorId = id + "-error";
+      return h(
+        "fieldset",
+        { className: "nt-roster-intervals", "aria-invalid": !valid, "aria-describedby": valid ? void 0 : errorId },
+        h("legend", null, label),
+        intervalRows,
+        h("button", {
+          type: "button",
+          className: "nt-cal-btn",
+          disabled: intervals.length >= 8,
+          onClick: () => onChange([...intervals, { start: "18:00", end: "19:00", startDayOffset: 0, endDayOffset: 0 }])
+        }, T("scheduleAdd")),
+        !valid ? h("p", { id: errorId, className: "nt-err", role: "status" }, T("scheduleIntervals")) : null
+      );
+    }
+    function RosterEditor({ T, draft, now, onChange }) {
+      const selectedPreset = React.useState(null);
+      const weekdayState = React.useState(1);
+      const weekday = weekdayState[0];
+      const draftDefault = rosterFromLegacy(draft) || rosterFromLegacy(cloneDefaults());
+      const schedule = draft.schedule || draftDefault;
+      const names = T("calWd").split("|");
+      const alternating = schedule.pattern === "alternating";
+      const calculatedPreset = alternating ? "alternating" : schedule.weekA.length === 6 ? "single" : weekdays.every((item, index) => schedule.weekA[index] === item) && schedule.weekA.length === 5 ? "double" : "custom";
+      const preset = selectedPreset[0] === "custom" && !alternating ? "custom" : calculatedPreset;
+      const workdays = (key) => h(
+        "fieldset",
+        { className: "nt-roster-week" },
+        h("legend", null, T(key === "weekA" ? alternating ? "scheduleWeekA" : "scheduleWeek" : "scheduleWeekB")),
+        allDays.map((day) => h("label", { key: day }, h("input", {
+          type: "checkbox",
+          checked: schedule[key].includes(day),
+          onChange: (event) => patch({ [key]: event.target.checked ? [...schedule[key], day].sort() : schedule[key].filter((item) => item !== day) })
+        }), " ", names[day - 1]))
+      );
+      const patch = (change) => onChange({ ...schedule, ...change });
+      function choose(value) {
+        selectedPreset[1](value);
+        if (value === "alternating") patch({
+          pattern: "alternating",
+          weekA: sixDays,
+          weekB: weekdays,
+          anchorMonday: alternating ? schedule.anchorMonday : ""
+        });
+        else if (value === "double" || value === "single") patch({ pattern: "weekly", weekA: value === "double" ? weekdays : sixDays });
+        else patch({ pattern: "weekly" });
+      }
+      const policyDisabled = !schedule.simple;
+      const reference = dateKey(now);
+      const monday = addDays(reference, 1 - isoWeekday(reference));
+      const selectedTemplate = schedule.weekdayIntervals[weekday];
+      const availableIntervals = schedule.simple ? draftDefault.defaultIntervals : schedule.defaultIntervals;
+      function editDefault() {
+        if (policyDisabled && !window.confirm(T("scheduleReplaceComplex"))) return;
+        patch({ simple: policyDisabled ? draftDefault.simple : null, defaultIntervals: availableIntervals });
+      }
+      return h(
+        "div",
+        { className: "nt-roster", id: "nt-in-schedule", tabIndex: -1 },
+        h("label", null, T("schedulePattern"), " ", h(
+          "select",
+          { "aria-label": T("schedulePattern"), value: preset, onChange: (event) => choose(event.target.value) },
+          ["double", "single", "alternating", "custom"].map((key) => h("option", { key, value: key }, T("schedulePreset_" + key)))
+        )),
+        preset === "single" ? h("label", null, T("scheduleSingleRest"), " ", h("select", {
+          "aria-label": T("scheduleSingleRest"),
+          value: allDays.find((item) => !schedule.weekA.includes(item)),
+          onChange: (event) => {
+            const rest = Number(event.target.value);
+            patch({ weekA: allDays.filter((item) => item !== rest) });
+          }
+        }, allDays.map((day) => h("option", { key: day, value: day }, names[day - 1])))) : null,
+        preset === "custom" ? workdays("weekA") : null,
+        alternating ? h(
+          "div",
+          { className: "nt-roster-row" },
+          h("label", null, T("scheduleAnchor"), " ", h("input", {
+            type: "date",
+            value: schedule.anchorMonday,
+            onChange: (event) => patch({ anchorMonday: event.target.value })
+          })),
+          h("button", { type: "button", className: "nt-cal-btn", onClick: () => patch({ anchorMonday: monday }) }, T("scheduleUseMonday", { date: monday })),
+          h("button", { type: "button", className: "nt-cal-btn", onClick: () => patch({ weekA: schedule.weekB, weekB: schedule.weekA }) }, T("scheduleSwapWeeks"))
+        ) : null,
+        h("label", null, h("input", {
+          type: "checkbox",
+          checked: schedule.holiday.enabled,
+          onChange: (event) => patch({ holiday: { enabled: event.target.checked, region: "CN" } })
+        }), " ", T("scheduleOfficial")),
+        h(
+          "details",
+          { className: "nt-roster-advanced" },
+          h("summary", null, T("scheduleAdvanced")),
+          alternating ? h(React.Fragment, null, workdays("weekA"), workdays("weekB")) : null,
+          h("p", { className: "nt-note" }, T("scheduleZone")),
+          h(
+            "button",
+            { type: "button", className: "nt-cal-btn", onClick: editDefault },
+            T(policyDisabled ? "scheduleSimple" : "scheduleEditDefault")
+          ),
+          policyDisabled ? h(IntervalEditor, {
+            T,
+            intervals: schedule.defaultIntervals,
+            onChange: (value) => patch({ defaultIntervals: value }),
+            label: T("scheduleDefault"),
+            id: "nt-default"
+          }) : null,
+          h("label", null, T("scheduleTemplate"), " ", h("select", {
+            "aria-label": T("scheduleTemplate"),
+            value: weekday,
+            onChange: (event) => weekdayState[1](Number(event.target.value))
+          }, allDays.map((day) => h("option", { key: day, value: day }, names[day - 1])))),
+          h("button", { type: "button", className: "nt-cal-btn", onClick: () => {
+            const next = { ...schedule.weekdayIntervals };
+            if (selectedTemplate) delete next[weekday];
+            else next[weekday] = availableIntervals;
+            patch({ weekdayIntervals: next });
+          } }, T(selectedTemplate ? "scheduleClearTemplate" : "scheduleAddTemplate")),
+          selectedTemplate ? h(IntervalEditor, { T, intervals: selectedTemplate, onChange: (value) => patch({ weekdayIntervals: { ...schedule.weekdayIntervals, [weekday]: value } }), label: names[weekday - 1], id: "nt-template" }) : null
+        ),
+        schedule.holiday.enabled ? h(
+          "details",
+          null,
+          h("summary", null, T("scheduleSources")),
+          h("ul", null, supported.map((entry) => h(
+            "li",
+            { key: entry.year },
+            h("a", { href: entry.sourceUrl, target: "_blank", rel: "noopener noreferrer" }, String(entry.year) + " \xB7 " + entry.publishedAt)
+          )))
+        ) : null
+      );
+    }
+    return { RosterEditor, IntervalEditor };
+  }
+
   // src/ui/components/settings.js
   function createSettings({ React, h, notificationPermission: notificationPermission2, systemNotify: systemNotify2 }, Chip, Preview) {
+    const { RosterEditor, IntervalEditor } = createRosterEditor({ React, h });
     const memo = typeof React.memo === "function" ? React.memo : (component) => component;
     function Day(props) {
       return h("span", { className: "nt-day " + props.kind });
@@ -2710,6 +3955,7 @@ var niumaClient = (() => {
           h("label", { htmlFor: id }, T(label)),
           h("input", {
             id,
+            disabled: key !== "salary" && props.lockSchedule,
             type: masked ? "password" : type,
             inputMode: masked ? "decimal" : void 0,
             autoComplete: key === "salary" ? "off" : void 0,
@@ -2732,10 +3978,11 @@ var niumaClient = (() => {
         React.Fragment,
         null,
         h("div", { className: "nt-row" }, field("salary", "salaryLabel", "number", 0.01, 0.01)),
-        h("div", { className: "nt-row2" }, field("start", "startLabel", "time"), field("end", "endLabel", "time")),
+        props.lockSchedule ? h("p", { className: "nt-note" }, T("scheduleComplexSummary")) : null,
+        h("div", { className: "nt-row2", hidden: props.lockSchedule || void 0 }, field("start", "startLabel", "time"), field("end", "endLabel", "time")),
         h(
           "div",
-          { className: "nt-row2" },
+          { className: "nt-row2", hidden: props.lockSchedule || void 0 },
           field("breakStart", "breakStartLabel", "time"),
           field("breakMin", "breakMinLabel", "number", 1, 0)
         )
@@ -2776,7 +4023,16 @@ var niumaClient = (() => {
             flag: props.dirty ? T("unsaved") : T("needsSave"),
             note: T("sectBasicNote")
           },
-          h(ScheduleFields, { T, draft, hideMoney: cfg.hideMoney, savedSalary: cfg.salary, prefix: "nt-in-", onChange: patch }),
+          h(ScheduleFields, {
+            T,
+            draft,
+            hideMoney: cfg.hideMoney,
+            savedSalary: cfg.salary,
+            prefix: "nt-in-",
+            onChange: patch,
+            lockSchedule: Boolean(draft.schedule && !draft.schedule.simple)
+          }),
+          h(RosterEditor, { T, draft, now: props.calendarDay, onChange: props.onSchedule }),
           h("span", {
             id: "nt-in-calendar",
             tabIndex: -1,
@@ -2786,6 +4042,7 @@ var niumaClient = (() => {
           h(MonthCalendar, {
             T,
             overrides: cfg.overrides || {},
+            schedule: cfg.schedule,
             now: props.calendarDay,
             resetView: props.focusRequest && props.focusRequest.field === "calendar" ? props.focusRequest : null,
             onSet: props.onSetDays
@@ -2803,6 +4060,7 @@ var niumaClient = (() => {
             "div",
             { className: "nt-actions" },
             props.saved ? h("span", { className: "nt-hint", style: { alignSelf: "center", marginRight: "auto" } }, T("saved")) : null,
+            props.dirty ? h("button", { className: "nt-btn", type: "button", onClick: props.onCancel }, T("scheduleCancelDraft")) : null,
             h("button", { className: "nt-btn primary", type: "button", onClick: props.onSubmit }, T("save"))
           )
         )
@@ -3098,6 +4356,7 @@ var niumaClient = (() => {
     const MonthCalendar = memo(function MonthCalendar2(props) {
       var T = props.T;
       var overrides = props.overrides;
+      const schedule = props.schedule;
       var now = props.now;
       var viewState = React.useState(null);
       var view = viewState[0] || now;
@@ -3114,6 +4373,7 @@ var niumaClient = (() => {
       var errorState = React.useState(false);
       var failed = errorState[0];
       var setFailed = errorState[1];
+      const editedDay = React.useState(null);
       var clearRef = React.useRef(null);
       var confirmRef = React.useRef(null);
       var y = view.getFullYear();
@@ -3133,6 +4393,7 @@ var niumaClient = (() => {
       var currentMonth = dateKey(now).slice(0, 7);
       function resetSelection() {
         setSelected([]);
+        editedDay[1](null);
         setConfirming(false);
         setFailed(false);
       }
@@ -3166,6 +4427,7 @@ var niumaClient = (() => {
       }
       function pick(key) {
         setFailed(false);
+        editedDay[1](null);
         setSelected(function(previous) {
           var hasKey = previous.indexOf(key) >= 0;
           if (!multi) {
@@ -3185,8 +4447,10 @@ var niumaClient = (() => {
       for (var d = 1; d <= days; d++) {
         let date = new Date(y, m, d);
         let key = dateKey(date);
-        var kind = getDayType(overrides, date);
+        const daily = schedule && checkedDay(schedule, key);
+        var kind = daily ? daily.kind : getDayType(overrides, date);
         var custom = !!overrides[key];
+        const sourceKey = daily && ["manual", "holiday", "makeupWorkday"].includes(daily.source) ? "schedule_" + daily.source : null;
         var today = key === dateKey(now);
         cells.push(h("button", {
           key,
@@ -3194,11 +4458,15 @@ var niumaClient = (() => {
           className: "nt-cal-d " + kind + (custom ? " custom" : "") + (today ? " today" : ""),
           "aria-pressed": picked.indexOf(key) >= 0,
           "aria-current": today ? "date" : void 0,
-          "aria-label": key + " \xB7 " + T(kind === "work" ? "calWork" : "calRest") + (custom ? " \xB7 " + T("calCustom") : ""),
+          "aria-label": key + " \xB7 " + T(kind === "work" ? "calWork" : "calRest") + (custom ? " \xB7 " + T("calCustom") : "") + (sourceKey ? " \xB7 " + T(sourceKey) : ""),
           onClick: function() {
             pick(key);
           }
-        }, String(d)));
+        }, String(d), sourceKey && daily.source !== "manual" ? h(
+          "small",
+          { "aria-hidden": "true", className: "nt-roster-day-mark" },
+          T(daily.source === "holiday" ? "scheduleHolidayMark" : "scheduleMakeupMark")
+        ) : null));
       }
       function action(label, kind2) {
         return h("button", {
@@ -3210,6 +4478,9 @@ var niumaClient = (() => {
           }
         }, T(label));
       }
+      const detail = !multi && picked.length === 1 && schedule ? checkedDay(schedule, picked[0]) : null;
+      const summary = schedule && monthPlan(schedule, prefix + "-01");
+      const customIntervals = editedDay[0];
       return h(
         "div",
         null,
@@ -3244,11 +4515,43 @@ var niumaClient = (() => {
         h(
           "p",
           { className: "nt-note" },
-          T("calTotal", { n: monthWorkdays(view, overrides) }),
+          T("calTotal", { n: summary ? summary.total : monthWorkdays(view, overrides) }),
           " \xB7 ",
           T("calendarOverrides", { n: customDays.length })
         ),
+        summary?.missingHolidayYear ? h("p", { className: "nt-note" }, T("scheduleMissingYear", { year: y })) : null,
         h("div", { className: "nt-cal" }, cells),
+        detail ? h(
+          "div",
+          { className: "nt-pv" },
+          h(
+            "p",
+            { className: "nt-note" },
+            detail.serviceDate,
+            " \xB7 ",
+            T("schedule_" + detail.source),
+            detail.holidayName ? " \xB7 " + detail.holidayName : "",
+            " \xB7 ",
+            detail.scheduleIssue ? T(detail.scheduleIssue) : durTxt(detail.planned, T)
+          ),
+          h("button", {
+            type: "button",
+            className: "nt-cal-btn",
+            "aria-expanded": Boolean(customIntervals),
+            onClick: () => editedDay[1](customIntervals ? null : detail.intervals.length ? detail.intervals : schedule.defaultIntervals)
+          }, T("scheduleCustomDay")),
+          customIntervals ? h(
+            React.Fragment,
+            null,
+            h(IntervalEditor, { T, intervals: customIntervals, onChange: editedDay[1], id: "nt-custom-day", label: detail.serviceDate }),
+            h("button", {
+              type: "button",
+              className: "nt-btn primary",
+              disabled: !normalizeIntervals(customIntervals),
+              onClick: () => apply([detail.serviceDate], { kind: "custom", intervals: customIntervals })
+            }, T("save"))
+          ) : null
+        ) : null,
         h(
           "div",
           { className: "nt-cal-bar" },
@@ -3550,18 +4853,21 @@ var niumaClient = (() => {
         return translate(locale, key, vars);
       }, [locale]);
       var now = new Date(tick);
-      var estimateConfig = trusted ? cfg : Object.assign({}, cfg, { salary: "", start: "", end: "" });
-      var tl = timelineOf(estimateConfig, now);
+      var estimateConfig = trusted ? cfg : Object.assign({}, cfg, { salary: "", start: "", end: "", schedule: null });
+      var tl = estimateConfig.schedule ? timelineAt(estimateConfig.schedule, now) : timelineOf(estimateConfig, now);
       var todayKey = dateKey(now);
       const calendarDay = React.useMemo(() => now, [todayKey]);
+      const serviceDate = tl.serviceDate || todayKey;
+      const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
       var calendar = React.useMemo(function() {
+        if (estimateConfig.schedule) return monthPlan(estimateConfig.schedule, serviceDate);
         return { total: monthWorkdays(now, cfg.overrides), elapsed: workdaysBeforeToday(now, cfg.overrides) };
-      }, [todayKey, cfg.overrides]);
+      }, [todayKey, cfg.overrides, estimateConfig.schedule, serviceDate, timeZone]);
       var r = compute(estimateConfig, now, tl, calendar);
       var active = trusted && overtimeIsValid(overtime2, cfg, now, r);
       var statusKey = !trusted ? "tlNoSchedule" : active ? "stOvertime" : {
         working: "stWorking",
-        break: "stBreak",
+        break: tl.serviceDate && !tl.simple ? "scheduleIntervalBreak" : "stBreak",
         off: "stOff",
         idle: "stIdle",
         rest: "stRest",
@@ -3570,7 +4876,7 @@ var niumaClient = (() => {
       var stampClass = "nt-stamp" + (r.status === "break" ? " blue" : r.status === "off" ? " green" : r.status === "working" ? "" : " grey");
       var moneyHidden = cfg.hideMoney === true;
       var nt = resolveTheme(cfg.theme, sysDark);
-      var subLine = r.incomeIssue ? T(r.incomeIssue) : r.status === "rest" ? T("restLine") : r.status === "idle" ? T("idleLine", { t: cfg.start }) : r.status === "off" ? T("offLineHid") : T("workedLine", { a: durTxt(r.worked, T), b: durTxt(r.remainingWork, T) });
+      var subLine = r.incomeIssue ? T(r.incomeIssue) : r.status === "rest" ? T("restLine") : r.status === "idle" ? T("idleLine", { t: tl.serviceDate ? boundary(tl.start, tl.serviceDate) : cfg.start }) : r.status === "off" ? T("offLineHid") : T("workedLine", { a: durTxt(r.worked, T), b: durTxt(r.remainingWork, T) });
       var capped = r.status === "off" || r.status === "rest";
       var monthRatio = r.incomeIssue ? null : r.monthEarn / r.salary;
       var pastEndMins = Math.floor(r.pastEnd / 60);
@@ -3766,72 +5072,71 @@ var niumaClient = (() => {
           T(active ? "otStop" : "otStart")
         )
       ) : null;
-      var ledgerHealthy = React.useState(true);
-      function reminderCandidate(saved, at) {
-        if (!mounted.current || saved.state !== "valid" || !saved.authoritative || !saved.cfg.notify.preEnd && !saved.cfg.notify.atEnd) {
-          return null;
-        }
-        var date = new Date(at);
-        if (getDayType(saved.cfg.overrides, date) === "rest") {
-          return null;
-        }
-        var timeline = timelineOf(saved.cfg, date);
-        if (timeline.scheduleIssue) {
-          return null;
-        }
-        var result = { untilEnd: Math.max(0, timeline.endSec - timeline.nowSec), pastEnd: timeline.nowSec - timeline.endSec };
-        var kind = reminderKind(saved.cfg.notify, result);
-        return kind ? { day: dateKey(date), kind, revision: saved.revision, cfg: saved.cfg, result } : null;
+      function boundary(at, serviceDate2) {
+        const label = formatBoundary(at, serviceDate2);
+        return label.nextDay ? T("scheduleNextTime", { time: label.time }) : label.time;
       }
-      var lastReminderCheck = React.useRef(null);
+      var ledgerHealthy = React.useState(true);
+      function reminderCandidates(saved, at) {
+        if (!mounted.current || saved.state !== "valid" || !saved.authoritative || !saved.cfg.notify.preEnd && !saved.cfg.notify.atEnd) return [];
+        const date = new Date(at);
+        if (saved.cfg.schedule) {
+          return dueReminders(saved.cfg.schedule, saved.cfg.notify, date).map((due) => ({
+            day: due.day,
+            kind: due.kind,
+            revision: saved.revision,
+            cfg: saved.cfg,
+            untilEnd: due.left,
+            end: boundary(due.plan.end, due.day)
+          }));
+        }
+        if (getDayType(saved.cfg.overrides, date) === "rest") return [];
+        const timeline = timelineOf(saved.cfg, date);
+        if (timeline.scheduleIssue) return [];
+        const untilEnd = Math.max(0, timeline.endSec - timeline.nowSec);
+        const kind = reminderKind(saved.cfg.notify, { untilEnd, pastEnd: timeline.nowSec - timeline.endSec });
+        return kind ? [{ day: dateKey(date), kind, revision: saved.revision, cfg: saved.cfg, untilEnd, end: saved.cfg.end }] : [];
+      }
+      const lastReminderCheck = React.useRef(/* @__PURE__ */ new Map());
+      const lastLedgerSync = React.useRef(0);
       reminderTick.current = function() {
-        var at = clock.now();
-        var candidate = ready && reminderCandidate(snapshotRef.current, at);
-        var version = mountVersion.current;
-        function live() {
-          return mounted.current && version === mountVersion.current;
+        const at = clock.now();
+        const candidates = ready ? reminderCandidates(snapshotRef.current, at) : [];
+        const version = mountVersion.current;
+        const live = () => mounted.current && version === mountVersion.current;
+        const storageStatus = (healthy) => {
+          if (live()) ledgerHealthy[1](healthy);
+        };
+        const matches = (other, candidate) => other.day === candidate.day && other.kind === candidate.kind;
+        const valid = candidates.filter((candidate) => !localReminders.has(candidate.day + ":" + candidate.kind));
+        const recent = lastReminderCheck.current;
+        for (const [key, previous] of recent) {
+          if (at < previous.at || at - previous.at >= 15e3) recent.delete(key);
         }
-        function storageStatus(healthy) {
-          if (live()) {
-            ledgerHealthy[1](healthy);
-          }
+        if (!valid.length && pendingLedgerSync.size && at - lastLedgerSync.current >= 15e3) {
+          lastLedgerSync.current = at;
+          syncPendingLedger(dateKey(new Date(at)), storageStatus);
         }
-        if (!candidate || localReminders.has(candidate.day + ":" + candidate.kind)) {
-          if (pendingLedgerSync.size && (lastReminderCheck.current?.at ?? 0) + 15e3 <= at) {
-            lastReminderCheck.current = { at };
-            syncPendingLedger(dateKey(new Date(at)), storageStatus);
-          }
-          return;
+        for (const candidate of valid) {
+          const key = candidate.day + ":" + candidate.kind;
+          if (recent.get(key)?.revision === candidate.revision) continue;
+          recent.set(key, { at, revision: candidate.revision });
+          deliverReminder(candidate, async function() {
+            if (!live()) return null;
+            const latest = await loadConfig(false);
+            return live() ? reminderCandidates(latest, clock.now()).find((item) => matches(item, candidate)) : null;
+          }, function(latest) {
+            if (!live() || snapshotRef.current.revision > latest.revision) return false;
+            const actual = reminderCandidates({ state: "valid", authoritative: true, cfg: latest.cfg, revision: latest.revision }, clock.now()).find((item) => matches(item, latest));
+            if (!actual) return false;
+            const text = actual.kind === "preEnd" ? T("remPreEnd", { t: countdownTxt(actual.untilEnd, T) }) : T("remAtEnd", { t: actual.end });
+            setBanner({ kind: actual.kind, text });
+            systemNotify2(T("notifyTitle"), text, actual.kind);
+            return true;
+          }, storageStatus).then(function() {
+            if (live() && localReminders.has(key)) planClock(clock.now());
+          });
         }
-        var previous = lastReminderCheck.current;
-        if (previous && previous.day === candidate.day && previous.kind === candidate.kind && previous.revision === candidate.revision && at >= previous.at && at - previous.at < 15e3) {
-          return;
-        }
-        candidate.at = at;
-        lastReminderCheck.current = candidate;
-        deliverReminder(candidate, async function() {
-          if (!live()) {
-            return null;
-          }
-          var latest = await loadConfig(false);
-          return live() ? reminderCandidate(latest, clock.now()) : null;
-        }, function(latest) {
-          if (!live() || snapshotRef.current.revision > latest.revision) {
-            return false;
-          }
-          var actual = reminderCandidate({ state: "valid", authoritative: true, cfg: latest.cfg, revision: latest.revision }, clock.now());
-          if (!actual || actual.day !== latest.day || actual.kind !== latest.kind) {
-            return false;
-          }
-          var text = actual.kind === "preEnd" ? T("remPreEnd", { t: countdownTxt(actual.result.untilEnd, T) }) : T("remAtEnd", { t: actual.cfg.end });
-          setBanner({ kind: actual.kind, text });
-          systemNotify2(T("notifyTitle"), text, actual.kind);
-          return true;
-        }, storageStatus).then(function() {
-          if (live() && localReminders.has(candidate.day + ":" + candidate.kind)) {
-            planClock(clock.now());
-          }
-        });
       };
       var dots = React.useMemo(function() {
         if (!open) {
@@ -3842,18 +5147,18 @@ var niumaClient = (() => {
         var dayCount = new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate();
         for (var d = 1; d <= dayCount; d++) {
           var date = new Date(now.getFullYear(), now.getMonth(), d);
-          var dayType = getDayType(ovMap, date);
+          var dayType = cfg.schedule ? rosterDay(cfg.schedule, dateKey(date)).kind : getDayType(ovMap, date);
           var kind = dayType === "rest" ? "rest" : d < now.getDate() ? "done" : d === now.getDate() ? "today" : "pending";
           dots2.push(h(Day, { key: d, kind }));
         }
         return dots2;
-      }, [open, todayKey, cfg.overrides]);
+      }, [open, todayKey, cfg.overrides, cfg.schedule]);
       var focusState = React.useState(null);
       var focusRequest = focusState[0];
       var setFocusRequest = focusState[1];
       function repairEstimate() {
         var code = !validSalary(cfg.salary) ? "salary" : tl.scheduleIssue;
-        var field = r.incomeIssue === "pvZeroDays" ? "calendar" : draftErrorField(code, tl) || "salary";
+        var field = r.incomeIssue === "pvZeroDays" ? "calendar" : r.incomeIssue === "scheduleUnavailable" ? "schedule" : draftErrorField(code, tl) || "salary";
         goto("form");
         setFocusRequest({ field });
       }
@@ -3908,6 +5213,10 @@ var niumaClient = (() => {
           }
           if (result.status !== "saved") {
             acceptConfig(result.current, true);
+            if (result.issue) {
+              const where = describeConflict(result.conflict, T) || result.field;
+              setErr(T(result.issue) + (where ? " \xB7 " + where : ""));
+            }
             setProblem(result.status === "invalid" ? "cfgInvalid" : "errSave");
             return false;
           }
@@ -3929,15 +5238,32 @@ var niumaClient = (() => {
         }
       }
       function saveDraft() {
-        var code = validateDraft(draft, now);
+        const selectedRules = draft.schedule;
+        const proposed = selectedRules && {
+          ...selectedRules,
+          simple: selectedRules.simple ? Object.fromEntries(["start", "end", "breakStart", "breakMin"].map((key) => [key, draft[key]])) : null
+        };
+        const normalized = proposed && normalizeRoster(proposed);
+        var code = !validSalary(draft.salary) ? "salary" : !proposed || proposed.simple ? validateDraft(draft, now) : "";
         if (code) {
           setErr(T(ERR_KEY[code]));
           setSavedFlag(false);
           focusField(draftErrorField(code, timelineOf(draft, now)));
           return Promise.resolve(false);
         }
+        if (normalized?.issue) {
+          setErr(T(normalized.issue) + (normalized.field ? " \xB7 " + normalized.field : ""));
+          focusField("schedule");
+          return Promise.resolve(false);
+        }
         var base = draftBase.current;
         var patch = setupValues(draft);
+        if (normalized?.schedule) {
+          for (const key of ["start", "end", "breakStart", "breakMin"]) delete patch[key];
+          if (!sameDraft({ ...draft, schedule: normalized.schedule }, { ...draft, schedule: base.cfg.schedule })) {
+            patch.schedule = normalized.schedule;
+          }
+        }
         if (base.state === "valid") {
           Object.keys(patch).forEach(function(key) {
             if (patch[key] === base.cfg[key]) {
@@ -3975,13 +5301,16 @@ var niumaClient = (() => {
         setErr("");
         setSavedFlag(false);
       }, [setErr, setSavedFlag]);
-      const setDayTypes = useLatestCallback(function(keys, kind) {
+      const setDayTypes = useLatestCallback(async function(keys, kind) {
+        if (dirty) {
+          if (!window.confirm(T("scheduleSaveBeforeDate")) || !await saveDraft()) return false;
+        }
         var overrides = Object.fromEntries(keys.map(function(key) {
           return [key, kind];
         }));
         return saveChange(
           { overrides },
-          snapshot,
+          snapshotRef.current,
           null,
           function() {
             showToast(T("calendarSaved", { n: keys.length }));
@@ -4020,6 +5349,10 @@ var niumaClient = (() => {
           }
         });
       });
+      function changeSchedule(schedule) {
+        setDraft((previous) => ({ ...previous, schedule }));
+        onEdit();
+      }
       function setupValues(values) {
         return {
           salary: Number(values.salary),
@@ -4069,6 +5402,7 @@ var niumaClient = (() => {
         breakStart: "breakStartLabel",
         breakMin: "breakMinLabel",
         overrides: "workdaysLabel",
+        schedule: "schedulePattern",
         mode: "displayTitle",
         notify: "notifyTitle",
         fields: "displayTitle",
@@ -4178,6 +5512,16 @@ var niumaClient = (() => {
         money(r.monthEarn),
         r.secPay
       ]);
+      const carried = tl.serviceDate && tl.start <= tick && tick < tl.end && dateKey(new Date(tl.end)) !== tl.serviceDate;
+      if (carried) chipModel = { fixedCount: chipModel.fixedCount + 1, items: [
+        {
+          id: "serviceDate",
+          label: T("scheduleServiceDate", { date: tl.serviceDate }),
+          className: "nt-chip-progress",
+          content: tl.serviceDate
+        },
+        ...chipModel.items
+      ] };
       var chip = h(Chip, {
         cfg,
         model: chipModel,
@@ -4235,6 +5579,9 @@ var niumaClient = (() => {
           ),
           !moneyHidden && !r.incomeIssue ? h("div", { className: "nt-rate" }, capped ? T("capped") : T("perSec", { v: money(r.secPay, 4) })) : null,
           h("div", { className: "nt-sub" }, subLine),
+          carried ? h("p", { className: "nt-note" }, T("scheduleServiceDate", { date: tl.serviceDate })) : null,
+          tl.previous ? h("p", { className: "nt-note" }, T("schedulePrevious", { date: tl.previous.serviceDate })) : null,
+          r.missingHolidayYear ? h("p", { className: "nt-note" }, T("scheduleMissingYear", { year: serviceDate.slice(0, 4) })) : null,
           h(EstimateBasis, { T, result: r, salary: trusted ? cfg.salary : "", hideMoney: moneyHidden, onRepair: repairEstimate }),
           h("p", { className: "nt-note nt-estimate-note" }, T("estimateNote"), " ", T("recalcNote")),
           r.netSec ? h(
@@ -4309,6 +5656,8 @@ var niumaClient = (() => {
             onEdit,
             onSubmit: saveDraft,
             onSetDays: setDayTypes,
+            onSchedule: changeSchedule,
+            onCancel: discardDraft,
             focusRequest
           }) : null,
           showDisplay && !showForm ? h(DisplaySettings, {
@@ -4657,7 +6006,15 @@ var niumaClient = (() => {
     "@media (max-width:300px){.nt-tl-prog>span:first-child{white-space:normal}.nt-tl-known{gap:8px}}",
     "@media (max-width:420px){.nt-pv-grid{grid-template-columns:1fr}.nt-cal{gap:2px}.nt-cal-d{font-size:10px;padding:4px 0 5px}}",
     "@media (max-width:480px){.nt-toast{max-width:min(94vw,340px);font-size:12px}}",
-    "@media (prefers-reduced-motion:reduce){.nt-reminder{animation:none}.nt-cal-d{transition:none}.nt-toast{animation:none;transition:none}}"
+    "@media (prefers-reduced-motion:reduce){.nt-reminder{animation:none}.nt-cal-d{transition:none}.nt-toast{animation:none;transition:none}}",
+    ".nt-roster,.nt-roster-advanced,.nt-roster-intervals{display:grid;gap:8px;min-width:0}",
+    ".nt-roster-advanced:not([open]){display:block}",
+    ".nt-roster-row,.nt-roster-week{display:flex;gap:8px;align-items:center;flex-wrap:wrap;min-width:0}",
+    ".nt-roster-intervals,.nt-roster-segment,.nt-roster-week{margin:0;padding:8px;border:1px solid var(--nt-line);border-radius:8px;min-width:0}",
+    ".nt-roster input:not([type=checkbox]),.nt-roster select,.nt-roster-segment input:not([type=checkbox]){max-width:100%;color:var(--nt-ink);background:var(--nt-input-bg);border:1px solid var(--nt-line);border-radius:6px}",
+    ".nt-roster-intervals button,.nt-roster button{justify-self:start}",
+    ".nt-roster-day-mark{display:block;font-size:8px;line-height:1;pointer-events:none}",
+    ".nt-row2[hidden]{display:none}"
   ].join("\n");
   function installStyles(document2) {
     if (!document2) {

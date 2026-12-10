@@ -201,11 +201,18 @@ export function draftOf(c) {
     start: c.start,
     end: c.end,
     breakStart: c.breakStart,
-    breakMin: String(c.breakMin)
+    breakMin: String(c.breakMin),
+    ...(c.schedule ? { schedule: c.schedule } : {}),
   }
 }
 
 export function sameDraft(a, b) {
+  function policy(draft) {
+    if (!draft.schedule) return null
+    const { dateOverrides, ...setting } = draft.schedule
+    return JSON.stringify(setting)
+  }
+  if (policy(a) !== policy(b)) return false
   return a.salary === b.salary && a.start === b.start && a.end === b.end &&
     a.breakStart === b.breakStart && a.breakMin === b.breakMin
 }

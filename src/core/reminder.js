@@ -2,6 +2,7 @@ import { getDayType } from './calendar.js'
 import { oneOf, LEADS } from './config.js'
 import { dateKey } from './date.js'
 import { timelineOf } from './schedule.js'
+import { dueReminders, timelineAt } from './roster.js'
 
 export function reminderCutoff(day) {
   var parts = day.split('-').map(Number)
@@ -20,6 +21,24 @@ export function nextClockTime(now, cfg, visible, live, trusted, presented) {
   var midnight = new Date(date.getFullYear(), date.getMonth(), date.getDate() + 1).getTime()
   // An absolute minute-boundary wake also detects device clock and timezone changes.
   var next = Math.min(midnight, Math.floor(now / 60000) * 60000 + 60000)
+  if (trusted && cfg.schedule) {
+    const timeline = timelineAt(cfg.schedule, date)
+    const plans = timeline.previous ? [timeline, timeline.previous] : [timeline]
+    for (const plan of plans) {
+      if (plan.scheduleIssue || plan.kind !== 'work') continue
+      const edges = plan.segments.flatMap(segment => [segment.start, segment.end])
+      if (cfg.notify.preEnd) edges.push(plan.end - cfg.notify.lead * 60000)
+      if (cfg.notify.atEnd) edges.push(plan.end + 3600000)
+      for (const edge of edges) if (edge > now) next = Math.min(next, edge)
+    }
+    if (visible && live && !timeline.scheduleIssue && timeline.start <= now && timeline.end > now) {
+      next = Math.min(next, Math.floor(now / 1000) * 1000 + 1000)
+    }
+    if (dueReminders(cfg.schedule, cfg.notify, date).some(item => !presented.has(item.day + ':' + item.kind))) {
+      next = Math.min(next, now + 15000)
+    }
+    return next
+  }
   if (!trusted || getDayType(cfg.overrides, date) === 'rest') { return next }
   var timeline = timelineOf(cfg, date)
   if (timeline.scheduleIssue) { return next }

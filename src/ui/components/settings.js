@@ -1,8 +1,13 @@
 import { getDayType, monthWorkdays } from '../../core/calendar.js'
 import { CHIP_FIELDS, DENSITIES, FIELD_HINTS, FIELD_LABELS, LEADS, MODES, MONEY_FIELDS, PLACES, THEMES } from '../../core/config.js'
 import { dateKey } from '../../core/date.js'
+import { monthPlan, checkedDay } from '../../core/roster.js'
+import { normalizeIntervals } from '../../core/roster-config.js'
+import { durTxt } from '../format.js'
+import { createRosterEditor } from './roster-editor.js'
 
 export function createSettings({ React, h, notificationPermission, systemNotify }, Chip, Preview) {
+  const { RosterEditor, IntervalEditor } = createRosterEditor({ React, h })
   const memo = typeof React.memo === 'function' ? React.memo : component => component
 
   function Day(props) {
@@ -19,6 +24,7 @@ export function createSettings({ React, h, notificationPermission, systemNotify 
         h('label', { htmlFor: id }, T(label)),
         h('input', {
           id: id,
+          disabled: key !== 'salary' && props.lockSchedule,
           type: masked ? 'password' : type,
           inputMode: masked ? 'decimal' : undefined,
           autoComplete: key === 'salary' ? 'off' : undefined,
@@ -39,8 +45,9 @@ export function createSettings({ React, h, notificationPermission, systemNotify 
 
     return h(React.Fragment, null,
       h('div', { className: 'nt-row' }, field('salary', 'salaryLabel', 'number', 0.01, 0.01)),
-      h('div', { className: 'nt-row2' }, field('start', 'startLabel', 'time'), field('end', 'endLabel', 'time')),
-      h('div', { className: 'nt-row2' }, field('breakStart', 'breakStartLabel', 'time'),
+      props.lockSchedule ? h('p', { className:'nt-note' }, T('scheduleComplexSummary')) : null,
+      h('div', { className: 'nt-row2', hidden:props.lockSchedule || undefined }, field('start', 'startLabel', 'time'), field('end', 'endLabel', 'time')),
+      h('div', { className: 'nt-row2', hidden:props.lockSchedule || undefined }, field('breakStart', 'breakStartLabel', 'time'),
         field('breakMin', 'breakMinLabel', 'number', 1, 0)))
   })
 
@@ -72,12 +79,15 @@ export function createSettings({ React, h, notificationPermission, systemNotify 
         flag: props.dirty ? T('unsaved') : T('needsSave'),
         note: T('sectBasicNote')
       },
-        h(ScheduleFields, { T: T, draft: draft, hideMoney: cfg.hideMoney, savedSalary: cfg.salary, prefix: 'nt-in-', onChange: patch }),
+        h(ScheduleFields, { T: T, draft: draft, hideMoney: cfg.hideMoney, savedSalary: cfg.salary, prefix: 'nt-in-',
+          onChange: patch, lockSchedule: Boolean(draft.schedule && !draft.schedule.simple) }),
+        h(RosterEditor, { T, draft, now:props.calendarDay, onChange:props.onSchedule }),
         h('span', { id: 'nt-in-calendar', tabIndex: -1, className: 'nt-dot-title nt-cal-heading',
           style: { margin: '11px 0 2px' } }, T('workdaysLabel')),
         h(MonthCalendar, {
           T: T,
           overrides: cfg.overrides || {},
+          schedule: cfg.schedule,
           now: props.calendarDay,
           resetView: props.focusRequest && props.focusRequest.field === 'calendar' ? props.focusRequest : null,
           onSet: props.onSetDays
@@ -95,6 +105,7 @@ export function createSettings({ React, h, notificationPermission, systemNotify 
         h('div', { className: 'nt-err' }, props.errMsg),
         h('div', { className: 'nt-actions' },
           props.saved ? h('span', { className: 'nt-hint', style: { alignSelf: 'center', marginRight: 'auto' } }, T('saved')) : null,
+          props.dirty ? h('button', { className:'nt-btn', type:'button', onClick:props.onCancel }, T('scheduleCancelDraft')) : null,
           h('button', { className: 'nt-btn primary', type: 'button', onClick: props.onSubmit }, T('save')))
       )
     )
@@ -331,6 +342,7 @@ export function createSettings({ React, h, notificationPermission, systemNotify 
   const MonthCalendar = memo(function MonthCalendar(props) {
     var T = props.T
     var overrides = props.overrides
+    const schedule = props.schedule
     var now = props.now
     var viewState = React.useState(null)
     var view = viewState[0] || now
@@ -347,6 +359,7 @@ export function createSettings({ React, h, notificationPermission, systemNotify 
     var errorState = React.useState(false)
     var failed = errorState[0]
     var setFailed = errorState[1]
+    const editedDay = React.useState(null)
     var clearRef = React.useRef(null)
     var confirmRef = React.useRef(null)
     var y = view.getFullYear()
@@ -363,6 +376,7 @@ export function createSettings({ React, h, notificationPermission, systemNotify 
 
     function resetSelection() {
       setSelected([])
+      editedDay[1](null)
       setConfirming(false)
       setFailed(false)
     }
@@ -396,6 +410,7 @@ export function createSettings({ React, h, notificationPermission, systemNotify 
 
     function pick(key) {
       setFailed(false)
+      editedDay[1](null)
       setSelected(function (previous) {
         var hasKey = previous.indexOf(key) >= 0
         if (!multi) { return hasKey ? [] : [key] }
@@ -408,17 +423,21 @@ export function createSettings({ React, h, notificationPermission, systemNotify 
     for (var d = 1; d <= days; d++) {
       let date = new Date(y, m, d)
       let key = dateKey(date)
-      var kind = getDayType(overrides, date)
+      const daily = schedule && checkedDay(schedule, key)
+      var kind = daily ? daily.kind : getDayType(overrides, date)
       var custom = !!overrides[key]
+      const sourceKey = daily && ['manual','holiday','makeupWorkday'].includes(daily.source) ? 'schedule_' + daily.source : null
       var today = key === dateKey(now)
       cells.push(h('button', {
         key: key, type: 'button',
         className: 'nt-cal-d ' + kind + (custom ? ' custom' : '') + (today ? ' today' : ''),
         'aria-pressed': picked.indexOf(key) >= 0,
         'aria-current': today ? 'date' : undefined,
-        'aria-label': key + ' · ' + T(kind === 'work' ? 'calWork' : 'calRest') + (custom ? ' · ' + T('calCustom') : ''),
+        'aria-label': key + ' · ' + T(kind === 'work' ? 'calWork' : 'calRest') + (custom ? ' · ' + T('calCustom') : '') +
+          (sourceKey ? ' · ' + T(sourceKey) : ''),
         onClick: function () { pick(key) }
-      }, String(d)))
+      }, String(d), sourceKey && daily.source !== 'manual' ? h('small', { 'aria-hidden':'true', className:'nt-roster-day-mark' },
+        T(daily.source === 'holiday' ? 'scheduleHolidayMark' : 'scheduleMakeupMark')) : null))
     }
 
     function action(label, kind) {
@@ -428,6 +447,9 @@ export function createSettings({ React, h, notificationPermission, systemNotify 
       }, T(label))
     }
 
+    const detail = !multi && picked.length === 1 && schedule ? checkedDay(schedule, picked[0]) : null
+    const summary = schedule && monthPlan(schedule, prefix + '-01')
+    const customIntervals = editedDay[0]
     return h('div', null,
       h('div', { className: 'nt-cal-bar' },
         h('button', { className: 'nt-cal-btn', type: 'button', 'aria-label': T('calendarPrev'),
@@ -437,9 +459,20 @@ export function createSettings({ React, h, notificationPermission, systemNotify 
           onClick: function () { changeMonth(new Date(y, m + 1, 1)) } }, '›'),
         !isCurrentMonth ? h('button', { className: 'nt-cal-btn', type: 'button',
           onClick: function () { changeMonth(null) } }, T('calendarCurrent')) : null),
-      h('p', { className: 'nt-note' }, T('calTotal', { n: monthWorkdays(view, overrides) }), ' · ',
+      h('p', { className: 'nt-note' }, T('calTotal', { n: summary ? summary.total : monthWorkdays(view, overrides) }), ' · ',
         T('calendarOverrides', { n: customDays.length })),
+      summary?.missingHolidayYear ? h('p', { className:'nt-note' }, T('scheduleMissingYear', { year:y })) : null,
       h('div', { className: 'nt-cal' }, cells),
+      detail ? h('div', { className:'nt-pv' },
+        h('p', { className:'nt-note' }, detail.serviceDate, ' · ', T('schedule_' + detail.source),
+          detail.holidayName ? ' · ' + detail.holidayName : '',
+          ' · ', detail.scheduleIssue ? T(detail.scheduleIssue) : durTxt(detail.planned, T)),
+        h('button', { type:'button', className:'nt-cal-btn', 'aria-expanded':Boolean(customIntervals),
+          onClick:() => editedDay[1](customIntervals ? null : detail.intervals.length ? detail.intervals : schedule.defaultIntervals) }, T('scheduleCustomDay')),
+        customIntervals ? h(React.Fragment, null,
+          h(IntervalEditor, { T, intervals:customIntervals, onChange:editedDay[1], id:'nt-custom-day', label:detail.serviceDate }),
+          h('button', { type:'button', className:'nt-btn primary', disabled:!normalizeIntervals(customIntervals),
+            onClick:() => apply([detail.serviceDate], { kind:'custom', intervals:customIntervals }) }, T('save'))) : null) : null,
       h('div', { className: 'nt-cal-bar' },
         h('button', { className: 'nt-cal-btn', type: 'button', 'aria-pressed': multi,
           onClick: function () { setMulti(!multi); resetSelection() } }, T('calendarMulti')),

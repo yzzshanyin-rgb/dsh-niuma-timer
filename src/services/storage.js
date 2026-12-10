@@ -1,4 +1,5 @@
-import { blankConfig, configSnapshot, isObject, mergeCfg, validateDraft } from '../core/config.js'
+import { blankConfig, isObject } from '../core/config.js'
+import { mergeConfigPatch, patchConflicts, persistedConfig, rosterSnapshot, sameConfig } from './roster-config-store.js'
 import { database } from './database.js'
 
 var STORE_KEY = 'dsh-niuma-timer.v1'
@@ -18,7 +19,7 @@ export function createConfigStore(now, environment = globalThis) {
     if (raw === null) { return { cfg: blankConfig(), state: 'empty', revision: 0, raw: null } }
     try {
       var saved = JSON.parse(raw)
-      if (isObject(saved)) { return configSnapshot(saved, 0, raw, new Date(now())) }
+      if (isObject(saved)) { return rosterSnapshot(saved, 0, raw, new Date(now())) }
     } catch (e) { /* Preserve the original value for recovery. */ }
     return { cfg: blankConfig(), state: 'corrupt', revision: 0, raw: raw }
   }
@@ -46,13 +47,14 @@ export function createConfigStore(now, environment = globalThis) {
           var previous = migration.result
           var current
           if (value !== undefined) {
-            if (Number.isSafeInteger(value?.schemaVersion) && value.schemaVersion !== 2) {
+            if (Number.isSafeInteger(value?.schemaVersion) && ![2, 3].includes(value.schemaVersion)) {
               current = { cfg: blankConfig(), state: 'unsupported', revision: 0, raw: JSON.stringify(value), authoritative: true }
-            } else if (!isObject(value) || value.schemaVersion !== 2 || !Number.isSafeInteger(value.revision) ||
+            } else if (!isObject(value) || ![2, 3].includes(value.schemaVersion) || !Number.isSafeInteger(value.revision) ||
                 value.revision < 1 || !isObject(value.payload)) {
               current = { cfg: blankConfig(), state: 'corrupt', revision: 0, raw: JSON.stringify(value), authoritative: true }
             } else {
-              current = configSnapshot(value.payload, value.revision, JSON.stringify(value.payload), new Date(now()))
+              current = rosterSnapshot(value.payload, value.revision, JSON.stringify(value.payload), new Date(now()))
+              if (value.schemaVersion === 2 && ['valid', 'empty'].includes(current.state)) current.needsUpgrade = true
               current.authoritative = true
             }
           } else if (previous && previous.state === 'reset') {
@@ -66,7 +68,10 @@ export function createConfigStore(now, environment = globalThis) {
           }
           function save(cfg, state) {
             var revision = current.revision + 1
-            var marker = { state: state, sourceVersion: 1, revision: revision }
+            var marker = { state: state, sourceVersion: value?.schemaVersion || 1, revision: revision }
+            if (value?.schemaVersion === 2) {
+              meta.put({ record: value, previous: previous ?? null, migratedAt: now() }, 'backup-schema-2')
+            }
             if (state === 'needs-repair') {
               // Preserve the original value for export and repair without treating it as valid config.
               marker.raw = current.raw
@@ -74,9 +79,10 @@ export function createConfigStore(now, environment = globalThis) {
               return Object.assign({}, current, { revision: revision, authoritative: true })
             }
             if (state === 'reset') { store.delete('current') }
-            else { store.put({ schemaVersion: 2, revision: revision, updatedAt: now(), payload: cfg }, 'current') }
+            else { store.put({ schemaVersion: 3, revision: revision, updatedAt: now(), payload: persistedConfig(cfg) }, 'current') }
             meta.put(marker, 'migration')
-            return Object.assign(configSnapshot(cfg, revision, state === 'reset' ? null : JSON.stringify(cfg), new Date(now())), { authoritative: true })
+            return Object.assign(rosterSnapshot(persistedConfig(cfg), revision,
+              state === 'reset' ? null : JSON.stringify(persistedConfig(cfg)), new Date(now())), { authoritative: true })
           }
           result = includeOvertime ? operate(current, overtimeRequest.result, function (activity) {
             meta.put(activity, OVERTIME_RECORD)
@@ -89,36 +95,21 @@ export function createConfigStore(now, environment = globalThis) {
   async function loadConfig(migrate) {
     var db = await configDB.open()
     return openConfigTransaction(db, migrate ? 'readwrite' : 'readonly', function (current, save) {
-      if (!migrate || current.authoritative || current.state === 'unavailable') { return current }
+      if (!migrate || current.state === 'unavailable') { return current }
+      if (current.needsUpgrade) return save(current.cfg, 'migrated')
+      if (current.authoritative) return current
       var state = current.state === 'invalid' || current.state === 'corrupt' ? 'needs-repair' : 'migrated'
       return save(current.cfg, state)
     })
-  }
-
-  function patchEntries(patch) {
-    return Object.keys(patch).flatMap(function (key) {
-      if (key === 'overrides' || key === 'fields' || key === 'notify') {
-        return Object.keys(patch[key]).map(function (field) { return [key, field, patch[key][field]] })
-      }
-      return [[key, null, patch[key]]]
-    })
-  }
-
-  function patchValue(cfg, key, field) {
-    return field === null ? cfg[key] : (cfg[key][field] ?? null)
   }
 
   async function commitPatch(patch, baseRev, baseValues, recovery) {
     var db = await configDB.open()
     return openConfigTransaction(db, 'readwrite', function (current, save) {
       if (current.state === 'unsupported') { return { status: 'blocked', current: current } }
-      var entries = patchEntries(patch)
       var changedSource = current.state === 'corrupt' || baseValues.state === 'corrupt' ||
         current.revision === 0 && baseRev === 0
-      var conflicts = entries.filter(function ([key, field, wanted]) {
-        var latest = patchValue(current.cfg, key, field)
-        return latest !== patchValue(baseValues.cfg, key, field) && latest !== wanted
-      }).map(function ([key, field]) { return field === null ? key : key + '.' + field })
+      var conflicts = patchConflicts(current.cfg, baseValues.cfg, patch)
       if (changedSource && current.raw !== baseValues.raw && (recovery || current.state === 'corrupt' || baseValues.state === 'invalid')) {
         conflicts.push('config')
       }
@@ -127,15 +118,17 @@ export function createConfigStore(now, environment = globalThis) {
       if (current.state === 'unavailable' || current.state === 'corrupt' && !recovery ||
           current.state === 'invalid' && !recovery) { return { status: 'blocked', current: current } }
       if (recovery === 'reset') { return { status: 'saved', current: save(blankConfig(), 'reset') } }
-      var next = mergeCfg(current.cfg, patch)
-      var checked = configSnapshot(next, 1, undefined, new Date(now()))
-      if (checked.state === 'invalid' || next.onboard === 'done' && validateDraft(next, new Date(now()))) {
+      const at = new Date(now())
+      const merged = mergeConfigPatch(current.cfg, patch, at)
+      if (merged.issue) return { status: 'invalid', current, issue: merged.issue, field: merged.field, conflict: merged.conflict }
+      const next = merged.cfg
+      const checked = rosterSnapshot(persistedConfig(next), 1, undefined, at)
+      if (checked.state === 'invalid' || checked.state === 'unsupported') {
         return { status: 'invalid', current: current }
       }
-      var changed = entries.some(function ([key, field]) {
-        return patchValue(next, key, field) !== patchValue(current.cfg, key, field)
-      })
-      if (current.authoritative && !changed && !recovery) { return { status: 'saved', current: current } }
+      if (current.authoritative && !current.needsUpgrade && sameConfig(next, current.cfg) && !recovery) {
+        return { status: 'saved', current }
+      }
       return { status: 'saved', current: save(next, 'migrated') }
     })
   }

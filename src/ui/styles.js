@@ -282,6 +282,14 @@ export var CSS = [
   '@media (max-width:420px){.nt-pv-grid{grid-template-columns:1fr}.nt-cal{gap:2px}.nt-cal-d{font-size:10px;padding:4px 0 5px}}',
   '@media (max-width:480px){.nt-toast{max-width:min(94vw,340px);font-size:12px}}',
   '@media (prefers-reduced-motion:reduce){.nt-reminder{animation:none}.nt-cal-d{transition:none}.nt-toast{animation:none;transition:none}}',
+  '.nt-roster,.nt-roster-advanced,.nt-roster-intervals{display:grid;gap:8px;min-width:0}',
+  '.nt-roster-advanced:not([open]){display:block}',
+  '.nt-roster-row,.nt-roster-week{display:flex;gap:8px;align-items:center;flex-wrap:wrap;min-width:0}',
+  '.nt-roster-intervals,.nt-roster-segment,.nt-roster-week{margin:0;padding:8px;border:1px solid var(--nt-line);border-radius:8px;min-width:0}',
+  '.nt-roster input:not([type=checkbox]),.nt-roster select,.nt-roster-segment input:not([type=checkbox]){max-width:100%;color:var(--nt-ink);background:var(--nt-input-bg);border:1px solid var(--nt-line);border-radius:6px}',
+  '.nt-roster-intervals button,.nt-roster button{justify-self:start}',
+  '.nt-roster-day-mark{display:block;font-size:8px;line-height:1;pointer-events:none}',
+  '.nt-row2[hidden]{display:none}',
 ].join('\n')
 
 export function installStyles(document) {

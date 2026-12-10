@@ -1,3 +1,5 @@
+import { dueReminders, formatBoundary, monthPlan, rosterDay, timelineAt } from '../core/roster.js'
+import { normalizeRoster } from '../core/roster-config.js'
 import { CLIENT_VERSION } from '../version.js'
 import { getDayType, monthWorkdays, workdaysBeforeToday } from '../core/calendar.js'
 import { blankConfig, CHIP_FIELDS, cloneDefaults, draftErrorField, draftOf, ERR_KEY, sameDraft, validSalary, validateDraft } from '../core/config.js'
@@ -9,7 +11,7 @@ import { timelineOf } from '../core/schedule.js'
 import { resolveTheme, systemPrefersDark } from '../host/theme.js'
 import { OVERTIME_SIGNAL } from '../services/overtime-service.js'
 import { DATA_SIGNAL } from '../services/storage.js'
-import { clockTxt, countdownTxt, currency, durTxt, money } from './format.js'
+import { clockTxt, countdownTxt, currency, describeConflict, durTxt, money } from './format.js'
 import { overlayBottom, watchAnchor } from './layout.js'
 import { createLatestCallback } from './hooks/latest-callback.js'
 import { chipFields, createChip } from './components/chip.js'
@@ -219,17 +221,20 @@ export function createTimer(host, services) {
     }, [locale])
 
     var now = new Date(tick)
-    var estimateConfig = trusted ? cfg : Object.assign({}, cfg, { salary: '', start: '', end: '' })
-    var tl = timelineOf(estimateConfig, now)
+    var estimateConfig = trusted ? cfg : Object.assign({}, cfg, { salary: '', start: '', end: '', schedule: null })
+    var tl = estimateConfig.schedule ? timelineAt(estimateConfig.schedule, now) : timelineOf(estimateConfig, now)
     var todayKey = dateKey(now)
     const calendarDay = React.useMemo(() => now, [todayKey])
+    const serviceDate = tl.serviceDate || todayKey
+    const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone
     var calendar = React.useMemo(function () {
+      if (estimateConfig.schedule) return monthPlan(estimateConfig.schedule, serviceDate)
       return { total: monthWorkdays(now, cfg.overrides), elapsed: workdaysBeforeToday(now, cfg.overrides) }
-    }, [todayKey, cfg.overrides])
+    }, [todayKey, cfg.overrides, estimateConfig.schedule, serviceDate, timeZone])
     var r = compute(estimateConfig, now, tl, calendar)
     var active = trusted && overtimeIsValid(overtime, cfg, now, r)
     var statusKey = !trusted ? 'tlNoSchedule' : active ? 'stOvertime' : {
-      working: 'stWorking', break: 'stBreak', off: 'stOff', idle: 'stIdle',
+      working: 'stWorking', break: tl.serviceDate && !tl.simple ? 'scheduleIntervalBreak' : 'stBreak', off: 'stOff', idle: 'stIdle',
       rest: 'stRest', invalid: 'tlNoSchedule'
     }[r.status]
     var stampClass = 'nt-stamp' + (r.status === 'break' ? ' blue' : r.status === 'off' ? ' green'
@@ -238,7 +243,7 @@ export function createTimer(host, services) {
     var nt = resolveTheme(cfg.theme, sysDark)
     var subLine = r.incomeIssue ? T(r.incomeIssue)
       : r.status === 'rest' ? T('restLine')
-        : r.status === 'idle' ? T('idleLine', { t: cfg.start })
+        : r.status === 'idle' ? T('idleLine', { t: tl.serviceDate ? boundary(tl.start, tl.serviceDate) : cfg.start })
           : r.status === 'off' ? T('offLineHid')
             : T('workedLine', { a: durTxt(r.worked, T), b: durTxt(r.remainingWork, T) })
     var capped = r.status === 'off' || r.status === 'rest'
@@ -386,55 +391,70 @@ export function createTimer(host, services) {
         T(active ? 'otStop' : 'otStart'))
     ) : null
 
-    var ledgerHealthy = React.useState(true)
-    function reminderCandidate(saved, at) {
-      if (!mounted.current || saved.state !== 'valid' || !saved.authoritative ||
-          !saved.cfg.notify.preEnd && !saved.cfg.notify.atEnd) { return null }
-      var date = new Date(at)
-      if (getDayType(saved.cfg.overrides, date) === 'rest') { return null }
-      var timeline = timelineOf(saved.cfg, date)
-      if (timeline.scheduleIssue) { return null }
-      var result = { untilEnd: Math.max(0, timeline.endSec - timeline.nowSec), pastEnd: timeline.nowSec - timeline.endSec }
-      var kind = reminderKind(saved.cfg.notify, result)
-      return kind ? { day: dateKey(date), kind: kind, revision: saved.revision, cfg: saved.cfg, result: result } : null
+    function boundary(at, serviceDate) {
+      const label = formatBoundary(at, serviceDate)
+      return label.nextDay ? T('scheduleNextTime', { time: label.time }) : label.time
     }
 
-    var lastReminderCheck = React.useRef(null)
-    reminderTick.current = function () {
-      var at = clock.now()
-      var candidate = ready && reminderCandidate(snapshotRef.current, at)
-      var version = mountVersion.current
-      function live() { return mounted.current && version === mountVersion.current }
-      function storageStatus(healthy) { if (live()) { ledgerHealthy[1](healthy) } }
-      if (!candidate || localReminders.has(candidate.day + ':' + candidate.kind)) {
-        if (pendingLedgerSync.size && (lastReminderCheck.current?.at ?? 0) + 15000 <= at) {
-          lastReminderCheck.current = { at: at }
-          syncPendingLedger(dateKey(new Date(at)), storageStatus)
-        }
-        return
+    var ledgerHealthy = React.useState(true)
+    function reminderCandidates(saved, at) {
+      if (!mounted.current || saved.state !== 'valid' || !saved.authoritative ||
+          !saved.cfg.notify.preEnd && !saved.cfg.notify.atEnd) return []
+      const date = new Date(at)
+      if (saved.cfg.schedule) {
+        return dueReminders(saved.cfg.schedule, saved.cfg.notify, date).map(due => ({
+          day: due.day, kind: due.kind, revision: saved.revision, cfg: saved.cfg,
+          untilEnd: due.left, end: boundary(due.plan.end, due.day),
+        }))
       }
-      var previous = lastReminderCheck.current
-      if (previous && previous.day === candidate.day && previous.kind === candidate.kind &&
-          previous.revision === candidate.revision && at >= previous.at && at - previous.at < 15000) { return }
-      candidate.at = at
-      lastReminderCheck.current = candidate
-      deliverReminder(candidate, async function () {
-        if (!live()) { return null }
-        var latest = await loadConfig(false)
-        return live() ? reminderCandidate(latest, clock.now()) : null
-      }, function (latest) {
-        if (!live() || snapshotRef.current.revision > latest.revision) { return false }
-        var actual = reminderCandidate({ state: 'valid', authoritative: true, cfg: latest.cfg, revision: latest.revision }, clock.now())
-        if (!actual || actual.day !== latest.day || actual.kind !== latest.kind) { return false }
-        var text = actual.kind === 'preEnd'
-          ? T('remPreEnd', { t: countdownTxt(actual.result.untilEnd, T) })
-          : T('remAtEnd', { t: actual.cfg.end })
-        setBanner({ kind: actual.kind, text: text })
-        systemNotify(T('notifyTitle'), text, actual.kind)
-        return true
-      }, storageStatus).then(function () {
-        if (live() && localReminders.has(candidate.day + ':' + candidate.kind)) { planClock(clock.now()) }
-      })
+      if (getDayType(saved.cfg.overrides, date) === 'rest') return []
+      const timeline = timelineOf(saved.cfg, date)
+      if (timeline.scheduleIssue) return []
+      const untilEnd = Math.max(0, timeline.endSec - timeline.nowSec)
+      const kind = reminderKind(saved.cfg.notify, { untilEnd, pastEnd: timeline.nowSec - timeline.endSec })
+      return kind ? [{ day: dateKey(date), kind, revision: saved.revision, cfg: saved.cfg, untilEnd, end: saved.cfg.end }] : []
+    }
+
+    const lastReminderCheck = React.useRef(new Map())
+    const lastLedgerSync = React.useRef(0)
+    reminderTick.current = function () {
+      const at = clock.now()
+      const candidates = ready ? reminderCandidates(snapshotRef.current, at) : []
+      const version = mountVersion.current
+      const live = () => mounted.current && version === mountVersion.current
+      const storageStatus = healthy => { if (live()) ledgerHealthy[1](healthy) }
+      const matches = (other, candidate) => other.day === candidate.day && other.kind === candidate.kind
+      const valid = candidates.filter(candidate => !localReminders.has(candidate.day + ':' + candidate.kind))
+      const recent = lastReminderCheck.current
+      for (const [key, previous] of recent) {
+        if (at < previous.at || at - previous.at >= 15000) recent.delete(key)
+      }
+      if (!valid.length && pendingLedgerSync.size && at - lastLedgerSync.current >= 15000) {
+        lastLedgerSync.current = at
+        syncPendingLedger(dateKey(new Date(at)), storageStatus)
+      }
+      for (const candidate of valid) {
+        const key = candidate.day + ':' + candidate.kind
+        if (recent.get(key)?.revision === candidate.revision) continue
+        recent.set(key, { at, revision: candidate.revision })
+        deliverReminder(candidate, async function () {
+          if (!live()) return null
+          const latest = await loadConfig(false)
+          return live() ? reminderCandidates(latest, clock.now()).find(item => matches(item, candidate)) : null
+        }, function (latest) {
+          if (!live() || snapshotRef.current.revision > latest.revision) return false
+          const actual = reminderCandidates({ state: 'valid', authoritative: true, cfg: latest.cfg, revision: latest.revision }, clock.now())
+            .find(item => matches(item, latest))
+          if (!actual) return false
+          const text = actual.kind === 'preEnd' ? T('remPreEnd', { t: countdownTxt(actual.untilEnd, T) })
+            : T('remAtEnd', { t: actual.end })
+          setBanner({ kind: actual.kind, text })
+          systemNotify(T('notifyTitle'), text, actual.kind)
+          return true
+        }, storageStatus).then(function () {
+          if (live() && localReminders.has(key)) planClock(clock.now())
+        })
+      }
     }
 
     // Rebuild the calendar cells only when the panel is visible and the day or overrides change.
@@ -445,13 +465,13 @@ export function createTimer(host, services) {
       var dayCount = new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate()
       for (var d = 1; d <= dayCount; d++) {
         var date = new Date(now.getFullYear(), now.getMonth(), d)
-        var dayType = getDayType(ovMap, date)
+        var dayType = cfg.schedule ? rosterDay(cfg.schedule, dateKey(date)).kind : getDayType(ovMap, date)
         var kind = dayType === 'rest' ? 'rest'
           : (d < now.getDate() ? 'done' : (d === now.getDate() ? 'today' : 'pending'))
         dots.push(h(Day, { key: d, kind: kind }))
       }
       return dots
-    }, [open, todayKey, cfg.overrides])
+    }, [open, todayKey, cfg.overrides, cfg.schedule])
 
     // ---------- 分区切换与未保存保护 ----------
     var focusState = React.useState(null)
@@ -460,7 +480,8 @@ export function createTimer(host, services) {
 
     function repairEstimate() {
       var code = !validSalary(cfg.salary) ? 'salary' : tl.scheduleIssue
-      var field = r.incomeIssue === 'pvZeroDays' ? 'calendar' : draftErrorField(code, tl) || 'salary'
+      var field = r.incomeIssue === 'pvZeroDays' ? 'calendar' : r.incomeIssue === 'scheduleUnavailable' ? 'schedule'
+        : draftErrorField(code, tl) || 'salary'
       goto('form')
       setFocusRequest({ field: field })
     }
@@ -512,6 +533,10 @@ export function createTimer(host, services) {
         }
         if (result.status !== 'saved') {
           acceptConfig(result.current, true)
+          if (result.issue) {
+            const where = describeConflict(result.conflict, T) || result.field
+            setErr(T(result.issue) + (where ? ' · ' + where : ''))
+          }
           setProblem(result.status === 'invalid' ? 'cfgInvalid' : 'errSave')
           return false
         }
@@ -532,15 +557,30 @@ export function createTimer(host, services) {
     }
 
     function saveDraft() {
-      var code = validateDraft(draft, now)
+      const selectedRules = draft.schedule
+      const proposed = selectedRules && { ...selectedRules,
+        simple: selectedRules.simple ? Object.fromEntries(['start','end','breakStart','breakMin'].map(key => [key, draft[key]])) : null }
+      const normalized = proposed && normalizeRoster(proposed)
+      var code = !validSalary(draft.salary) ? 'salary' : !proposed || proposed.simple ? validateDraft(draft, now) : ''
       if (code) {
         setErr(T(ERR_KEY[code]))
         setSavedFlag(false)
         focusField(draftErrorField(code, timelineOf(draft, now)))
         return Promise.resolve(false)
       }
+      if (normalized?.issue) {
+        setErr(T(normalized.issue) + (normalized.field ? ' · ' + normalized.field : ''))
+        focusField('schedule')
+        return Promise.resolve(false)
+      }
       var base = draftBase.current
       var patch = setupValues(draft)
+      if (normalized?.schedule) {
+        for (const key of ['start','end','breakStart','breakMin']) delete patch[key]
+        if (!sameDraft({ ...draft, schedule: normalized.schedule }, { ...draft, schedule: base.cfg.schedule })) {
+          patch.schedule = normalized.schedule
+        }
+      }
       if (base.state === 'valid') {
         Object.keys(patch).forEach(function (key) { if (patch[key] === base.cfg[key]) { delete patch[key] } })
       }
@@ -569,9 +609,12 @@ export function createTimer(host, services) {
       setSavedFlag(false)
     }, [setErr, setSavedFlag])
 
-    const setDayTypes = useLatestCallback(function (keys, kind) {
+    const setDayTypes = useLatestCallback(async function (keys, kind) {
+      if (dirty) {
+        if (!window.confirm(T('scheduleSaveBeforeDate')) || !await saveDraft()) return false
+      }
       var overrides = Object.fromEntries(keys.map(function (key) { return [key, kind] }))
-      return saveChange({ overrides: overrides }, snapshot, null,
+      return saveChange({ overrides: overrides }, snapshotRef.current, null,
         function () { showToast(T('calendarSaved', { n: keys.length })) })
     })
 
@@ -603,6 +646,11 @@ export function createTimer(host, services) {
         if (flag) { showToast(T(notify[flag] ? 'fbNotifyOn' : 'fbNotifyOff')) }
       })
     })
+
+    function changeSchedule(schedule) {
+      setDraft(previous => ({ ...previous, schedule }))
+      onEdit()
+    }
 
     function setupValues(values) {
       return { salary: Number(values.salary), start: values.start, end: values.end,
@@ -639,7 +687,7 @@ export function createTimer(host, services) {
 
     var configFieldNames = {
       salary: 'salaryLabel', start: 'startLabel', end: 'endLabel', breakStart: 'breakStartLabel',
-      breakMin: 'breakMinLabel', overrides: 'workdaysLabel', mode: 'displayTitle',
+      breakMin: 'breakMinLabel', overrides: 'workdaysLabel', schedule: 'schedulePattern', mode: 'displayTitle',
       notify: 'notifyTitle', fields: 'displayTitle', theme: 'displayTitle',
       hidden: 'displayTitle', place: 'displayTitle', density: 'displayTitle', hideMoney: 'displayTitle'
     }
@@ -703,6 +751,11 @@ export function createTimer(host, services) {
     }, [cfg, T, statusKey, isSample, r.status, r.netSec, r.incomeIssue,
       Math.round(r.progress * 100), Math.floor(r.untilEnd / 60),
       money(r.todayEarn), money(r.monthEarn), r.secPay])
+    const carried = tl.serviceDate && tl.start <= tick && tick < tl.end &&
+      dateKey(new Date(tl.end)) !== tl.serviceDate
+    if (carried) chipModel = { fixedCount: chipModel.fixedCount + 1, items: [
+      { id: 'serviceDate', label: T('scheduleServiceDate', { date: tl.serviceDate }), className: 'nt-chip-progress',
+        content: tl.serviceDate }, ...chipModel.items] }
     var chip = h(Chip, {
       cfg: cfg, model: chipModel, T: T, anchorRef: chipRef, open: open,
       onClick: toggle, onKeyDown: onKeyDown
@@ -747,6 +800,9 @@ export function createTimer(host, services) {
           ? h('div', { className: 'nt-rate' }, capped ? T('capped') : T('perSec', { v: money(r.secPay, 4) }))
           : null,
         h('div', { className: 'nt-sub' }, subLine),
+        carried ? h('p', { className:'nt-note' }, T('scheduleServiceDate', { date:tl.serviceDate })) : null,
+        tl.previous ? h('p', { className:'nt-note' }, T('schedulePrevious', { date:tl.previous.serviceDate })) : null,
+        r.missingHolidayYear ? h('p', { className:'nt-note' }, T('scheduleMissingYear', { year:serviceDate.slice(0,4) })) : null,
         h(EstimateBasis, { T: T, result: r, salary: trusted ? cfg.salary : '', hideMoney: moneyHidden, onRepair: repairEstimate }),
         h('p', { className: 'nt-note nt-estimate-note' }, T('estimateNote'), ' ', T('recalcNote')),
 
@@ -802,6 +858,8 @@ export function createTimer(host, services) {
           onEdit: onEdit,
           onSubmit: saveDraft,
           onSetDays: setDayTypes,
+          onSchedule: changeSchedule,
+          onCancel: discardDraft,
           focusRequest: focusRequest
         }) : null,
 

@@ -1,8 +1,10 @@
 import { getDayType, monthWorkdays, workdaysBeforeToday } from './calendar.js'
 import { validSalary } from './config.js'
 import { timelineOf } from './schedule.js'
+import { monthPlan, timelineAt } from './roster.js'
 
 export function compute(cfg, now, tl, calendar) {
+  if (cfg.schedule) return scheduledIncome(cfg, now, tl, calendar)
   tl = tl || timelineOf(cfg, now)
   var ov = cfg.overrides || {}
   var totalWorkdays = calendar ? calendar.total : monthWorkdays(now, ov)
@@ -48,4 +50,24 @@ export function compute(cfg, now, tl, calendar) {
     salary: salary,
     netSec: tl.planned
   }
+}
+
+
+function scheduledIncome(cfg, now, timeline, month) {
+  const plan = timeline?.serviceDate ? timeline : timelineAt(cfg.schedule, now)
+  const calendar = month?.seconds === undefined ? monthPlan(cfg.schedule, plan.serviceDate) : month
+  const salary = Number(cfg.salary)
+  const incomeIssue = plan.scheduleIssue || calendar.invalid ? 'scheduleUnavailable'
+    : !validSalary(cfg.salary) ? 'pvNeedValid' : !calendar.total ? 'pvZeroDays' : ''
+  const dayPay = incomeIssue ? null : salary / calendar.total
+  const progress = plan.ratio
+  const status = plan.kind === 'rest' ? 'rest' : plan.scheduleIssue ? 'invalid' :
+    plan.phase === 'before' ? 'idle' : plan.phase === 'after' ? 'off' : plan.working ? 'working' : 'break'
+  const todayEarn = incomeIssue ? null : dayPay * progress
+  const secPay = incomeIssue || !plan.planned ? null : dayPay / plan.planned
+  return { status, incomeIssue, dayPay, secPay, hourPay: secPay === null ? null : secPay * 3600, todayEarn,
+    monthEarn: incomeIssue ? null : Math.min(salary, dayPay * calendar.elapsed + todayEarn),
+    worked: plan.worked, remainingWork: Math.max(0, plan.planned - plan.worked), untilEnd: plan.untilEnd, pastEnd: plan.pastEnd,
+    progress, netSec: plan.planned, salary, totalWorkdays: calendar.total, doneDays: calendar.elapsed,
+    serviceDate: plan.serviceDate, calendarDate: plan.calendarDate, missingHolidayYear: calendar.missingHolidayYear }
 }

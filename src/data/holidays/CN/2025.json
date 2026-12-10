@@ -1,0 +1,143 @@
+{
+  "region": "CN",
+  "year": 2025,
+  "datasetVersion": 1,
+  "sourceTitle": "国务院办公厅关于2025年部分节假日安排的通知",
+  "sourceUrl": "https://www.forestry.gov.cn/c/www/szxx/594663.jhtml",
+  "publishedAt": "2024-11-12",
+  "verifiedAt": "2026-12-10",
+  "days": {
+    "2025-01-01": {
+      "kind": "holiday",
+      "name": "元旦"
+    },
+    "2025-01-26": {
+      "kind": "makeupWorkday",
+      "name": "补班"
+    },
+    "2025-01-28": {
+      "kind": "holiday",
+      "name": "春节"
+    },
+    "2025-01-29": {
+      "kind": "holiday",
+      "name": "春节"
+    },
+    "2025-01-30": {
+      "kind": "holiday",
+      "name": "春节"
+    },
+    "2025-01-31": {
+      "kind": "holiday",
+      "name": "春节"
+    },
+    "2025-02-01": {
+      "kind": "holiday",
+      "name": "春节"
+    },
+    "2025-02-02": {
+      "kind": "holiday",
+      "name": "春节"
+    },
+    "2025-02-03": {
+      "kind": "holiday",
+      "name": "春节"
+    },
+    "2025-02-04": {
+      "kind": "holiday",
+      "name": "春节"
+    },
+    "2025-02-08": {
+      "kind": "makeupWorkday",
+      "name": "补班"
+    },
+    "2025-04-04": {
+      "kind": "holiday",
+      "name": "清明节"
+    },
+    "2025-04-05": {
+      "kind": "holiday",
+      "name": "清明节"
+    },
+    "2025-04-06": {
+      "kind": "holiday",
+      "name": "清明节"
+    },
+    "2025-04-27": {
+      "kind": "makeupWorkday",
+      "name": "补班"
+    },
+    "2025-05-01": {
+      "kind": "holiday",
+      "name": "劳动节"
+    },
+    "2025-05-02": {
+      "kind": "holiday",
+      "name": "劳动节"
+    },
+    "2025-05-03": {
+      "kind": "holiday",
+      "name": "劳动节"
+    },
+    "2025-05-04": {
+      "kind": "holiday",
+      "name": "劳动节"
+    },
+    "2025-05-05": {
+      "kind": "holiday",
+      "name": "劳动节"
+    },
+    "2025-05-31": {
+      "kind": "holiday",
+      "name": "端午节"
+    },
+    "2025-06-01": {
+      "kind": "holiday",
+      "name": "端午节"
+    },
+    "2025-06-02": {
+      "kind": "holiday",
+      "name": "端午节"
+    },
+    "2025-09-28": {
+      "kind": "makeupWorkday",
+      "name": "补班"
+    },
+    "2025-10-01": {
+      "kind": "holiday",
+      "name": "国庆节、中秋节"
+    },
+    "2025-10-02": {
+      "kind": "holiday",
+      "name": "国庆节、中秋节"
+    },
+    "2025-10-03": {
+      "kind": "holiday",
+      "name": "国庆节、中秋节"
+    },
+    "2025-10-04": {
+      "kind": "holiday",
+      "name": "国庆节、中秋节"
+    },
+    "2025-10-05": {
+      "kind": "holiday",
+      "name": "国庆节、中秋节"
+    },
+    "2025-10-06": {
+      "kind": "holiday",
+      "name": "国庆节、中秋节"
+    },
+    "2025-10-07": {
+      "kind": "holiday",
+      "name": "国庆节、中秋节"
+    },
+    "2025-10-08": {
+      "kind": "holiday",
+      "name": "国庆节、中秋节"
+    },
+    "2025-10-11": {
+      "kind": "makeupWorkday",
+      "name": "补班"
+    }
+  }
+}

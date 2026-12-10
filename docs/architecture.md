@@ -24,10 +24,10 @@ flowchart TD
 | `ui/` | 应用用户操作、渲染预估、设置、日历与诊断。共享时钟继续驱动预估，输入字段和日历只读相关状态，保留草稿和聚焦逻辑。 |
 | `locale/` | `src/locale/strings.js` 管理 UI 双语字典。公开的 `locale/*.json` 保持 DSH 包元数据格式。 |
 
-已验证的存储契约为 `dsh-niuma-timer.data` schema 2、`meta/overtime-active` schema 1 和 `dsh-niuma-timer.reminders/fired`。迁移仍保留原始旧键、备份和重试路径。
+配置数据库仍为 IndexedDB 结构版本 1，`config/current` 记录升为 schema 3。事务同时保存 schema 2 原始记录至 `meta/backup-schema-2` 和迁移标记。加班活动及提醒账本格式沿用前一阶段。排班由 `core/roster-config.js` 规范化，由 `core/roster.js` 统一求值，官方日历数据在构建时纳入客户端。旧字段只为简单表单及兼容调用派生，持久化只保存权威的 `schedule`。[TOP3 验收记录](qa/top3-checklist.md)
 
 ## 构建和验证
 
 使用 `npm ci` 安装锁定的开发依赖。更新源码后运行 `npm run build`，并把生成文件与源码一起提交。`npm run check:build` 重新生成并逐字节比较。`npm run test:unit` 覆盖源码和包清单，`npm run test:all` 还在 Chromium 检查实际存储、生命周期及发布入口。`npm pack --dry-run` 同时执行版本和产物检查。
 
-本地打包只包含 `package.json` 白名单文件。测试服务在独立构建入口中注入依赖，正式产物仅包含项目源码和 DSH 的加载调用。回滚时安装上一阶段 1.9.2 包并重启宿主，保留同一 profile 的配置备份。 [TOP2 验收记录](qa/top2-checklist.md)
+本地打包只包含 `package.json` 白名单文件。测试服务在独立构建入口中注入依赖，正式产物仅包含项目源码和 DSH 的加载调用。从 schema 3 回退时需先备份当前 profile，再使用支持 schema 3 的兼容版本，或从旧格式备份恢复后启动旧版。[TOP2 验收记录](qa/top2-checklist.md)

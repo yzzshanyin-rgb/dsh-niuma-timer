@@ -164,7 +164,9 @@ test('Chromium shares configuration, claims and clock resources across the expec
         tx.objectStore('config').put(record, 'current')
       }
       request.onerror = () => reject(request.error)
-    }), { schemaVersion: 2, revision: cleared.current.revision, payload: cleared.current.cfg })
+    }), { schemaVersion: 3, revision: cleared.current.revision, payload: Object.fromEntries(
+      Object.entries(cleared.current.cfg).filter(([key]) => !['start','end','breakStart','breakMin','overrides'].includes(key))
+    ) })
     const overtimeAt = new Date(2026, 11, 7, 18, 12).getTime()
     const action = (page, kind, revision, at = overtimeAt) => page.evaluate(([kind, revision, at]) => {
       timer.clock.now = () => at
@@ -416,6 +418,76 @@ test('Chromium shares configuration, claims and clock resources across the expec
         assert.deepEqual(snapshots.stores, ['config', 'meta'])
       } finally { await context.close() }
     }
+
+    const rosterUpgrade = await browser.newContext()
+    try {
+      const a = await rosterUpgrade.newPage()
+      const b = await rosterUpgrade.newPage()
+      const origin = 'http://127.0.0.1:' + server.address().port
+      await Promise.all([a.goto(origin), b.goto(origin)])
+      const oldRecord = { schemaVersion: 2, revision: 8, payload: {
+        salary: 12000, onboard: 'done', start: '09:00', end: '18:00', breakStart: '12:00', breakMin: 60,
+        hideMoney: true, notify: { preEnd: true }, overrides: { '2027-01-01': 'rest' },
+      } }
+      const result = await a.evaluate(async old => {
+        await timer.loadConfig(true)
+        const db = await new Promise((resolve,reject) => {
+          const request = indexedDB.open('dsh-niuma-timer.data')
+          request.onsuccess = () => resolve(request.result)
+          request.onerror = () => reject(request.error)
+        })
+        try {
+          await new Promise((resolve,reject) => {
+            const tx = db.transaction('config', 'readwrite')
+            tx.objectStore('config').put(old, 'current')
+            tx.oncomplete = resolve
+            tx.onabort = () => reject(tx.error)
+          })
+          const read = () => new Promise((resolve,reject) => {
+            const tx = db.transaction(['config','meta'])
+            const record = tx.objectStore('config').get('current')
+            const backup = tx.objectStore('meta').get('backup-schema-2')
+            tx.oncomplete = () => resolve({ record:record.result, backup:backup.result ?? null })
+            tx.onabort = () => reject(tx.error)
+          })
+          const put = IDBObjectStore.prototype.put
+          IDBObjectStore.prototype.put = function (value, key) {
+            if (key === 'backup-schema-2') throw new DOMException('injected quota error', 'QuotaExceededError')
+            return put.call(this, value, key)
+          }
+          let refused = false
+          try { await timer.loadConfig(true) } catch (error) { refused = error.name === 'QuotaExceededError' }
+          finally { IDBObjectStore.prototype.put = put }
+          const afterAbort = await read()
+          const upgraded = await timer.loadConfig(true)
+          const afterUpgrade = await read()
+          return { refused, afterAbort, upgraded, afterUpgrade }
+        } finally { db.close() }
+      }, oldRecord)
+      assert(result.refused)
+      assert.deepEqual(result.afterAbort, { record:oldRecord, backup:null })
+      assert.equal(result.upgraded.revision, 9)
+      assert.equal(result.afterUpgrade.record.schemaVersion, 3)
+      assert.deepEqual(result.afterUpgrade.backup.record, oldRecord)
+      assert.equal(result.afterUpgrade.record.payload.start, undefined)
+      assert.equal(result.upgraded.cfg.hideMoney, true)
+      assert.equal(result.upgraded.cfg.notify.preEnd, true)
+      assert.equal(result.upgraded.cfg.schedule.holiday.enabled, false)
+      assert.deepEqual(result.upgraded.cfg.schedule.dateOverrides, { '2027-01-01': { kind:'rest' } })
+      assert.equal((await load(b)).revision, 9)
+      const results = await Promise.all([
+        save(a, result.upgraded, { overrides: { '2026-12-07': { kind:'custom',
+          intervals:[{start:'22:00',end:'06:00',endDayOffset:1}] } } }),
+        save(b, result.upgraded, { overrides: { '2026-12-08': { kind:'custom',
+          intervals:[{start:'05:00',end:'10:00',endDayOffset:0}] } } }),
+      ])
+      assert.deepEqual(results.map(item => item.status).sort(), ['invalid','saved'])
+      assert.deepEqual(results.find(item => item.status === 'invalid').conflict.days, ['2026-12-07','2026-12-08'])
+      const latest = await load(a)
+      assert.equal(latest.revision, 10)
+      assert.equal(Object.keys(latest.cfg.schedule.dateOverrides).length, 2)
+      assert.deepEqual(latest.cfg.schedule.dateOverrides['2027-01-01'], { kind:'rest' })
+    } finally { await rosterUpgrade.close() }
 
     const kept = await first.evaluate(() => {
       const oldKey = '2026-12-08:atEnd'
