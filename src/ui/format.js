@@ -1,4 +1,11 @@
-import { pad2 } from '../core/date.js'
+import { dateKey, pad2 } from '../core/date.js'
+
+export function estimateLabelKey(timeline) {
+  if (!timeline?.serviceDate) return 'chipLabel'
+  const crossesMidnight = Number.isFinite(timeline.end) &&
+    dateKey(new Date(timeline.end)) !== timeline.serviceDate
+  return crossesMidnight || (timeline.previous && timeline.phase === 'before') ? 'chipShiftLabel' : 'chipLabel'
+}
 
 function splitDur(sec) {
   sec = Math.max(0, Math.floor(sec))

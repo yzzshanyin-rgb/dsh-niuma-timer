@@ -7,6 +7,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
       - uses: actions/setup-node@v4
         with:
           node-version: 22
@@ -14,6 +16,8 @@ jobs:
       - run: npm run check:build
       - run: node --check client.js
       - run: npm run check:version
+      - if: startsWith(github.ref, 'refs/tags/v')
+        run: npm run check:release
       - run: npm install --no-save --package-lock=false playwright@1.62.1
       - run: npx playwright install --with-deps chromium
       - run: npm run test:all

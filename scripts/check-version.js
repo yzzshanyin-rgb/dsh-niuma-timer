@@ -1,7 +1,10 @@
 import { readFileSync } from 'node:fs'
+import { execFileSync } from 'node:child_process'
+
+const root = new URL('../', import.meta.url)
 
 function read(path) {
-  return readFileSync(new URL('../' + path, import.meta.url), 'utf8')
+  return readFileSync(new URL(path, root), 'utf8')
 }
 
 const { name, version } = JSON.parse(read('package.json'))
@@ -16,6 +19,29 @@ for (const [file, documented] of Object.entries(versions)) {
     process.exitCode = 1
   } else if (documented !== version) {
     console.error(`${file}: ${documented ?? '(missing)'} differs from package.json: ${version}`)
+    process.exitCode = 1
+  }
+}
+
+if (!process.exitCode && process.argv.includes('--release')) {
+  const tag = 'v' + version
+  const rev = ref => execFileSync('git', ['rev-parse', '--verify', ref + '^{commit}'],
+    { cwd:root, encoding:'utf8', stdio:['ignore','pipe','ignore'] }).trim()
+  try {
+    if (rev('refs/tags/' + tag) !== rev('HEAD')) throw new Error('tag differs from HEAD')
+  } catch {
+    console.error(`Release tag ${tag} must point to HEAD before publishing.`)
+    process.exitCode = 1
+  }
+}
+
+if (!process.exitCode && process.argv.includes('--published')) {
+  try {
+    const latest = JSON.parse(execFileSync('npm', ['view', name, 'dist-tags.latest', '--json'],
+      { cwd:root, encoding:'utf8', stdio:['ignore','pipe','ignore'] }))
+    if (latest !== version) throw new Error(`latest is ${latest ?? '(missing)'}`)
+  } catch (error) {
+    console.error(`Could not confirm npm latest for ${name}@${version}: ${error.message}`)
     process.exitCode = 1
   }
 }

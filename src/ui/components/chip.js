@@ -3,7 +3,7 @@ import { clamp } from '../../core/schedule.js'
 import { countdownTxt, currency, money } from '../format.js'
 import { guardLayout, layoutContainer, layoutItems, observeLayout } from '../layout.js'
 
-export function chipFields(cfg, result, statusKey, isSample, T, h) {
+export function chipFields(cfg, result, statusKey, isSample, T, h, estimateKey = 'chipLabel') {
   var items = []
   function add(id, label, className, content) {
     items.push({ id: id, label: label, className: className, content: content || label })
@@ -25,8 +25,8 @@ export function chipFields(cfg, result, statusKey, isSample, T, h) {
   priority.forEach(function (id) {
     if (enabled.indexOf(id) < 0) { return }
     if (id === 'amount') {
-      add(id, T('chipLabel') + ' ' + currency(result.todayEarn), '',
-        [T('chipLabel') + ' ', h('b', { key: 'value', className: 'nt-chip-value' }, currency(result.todayEarn))])
+      add(id, T(estimateKey) + ' ' + currency(result.todayEarn), '',
+        [T(estimateKey) + ' ', h('b', { key: 'value', className: 'nt-chip-value' }, currency(result.todayEarn))])
     } else if (id === 'status' && result.status !== 'off') {
       add(id, T(statusKey), 'nt-chip-badge' + (result.status === 'break' ? ' red' : result.status === 'working' ? '' : ' grey'))
     } else if (id === 'progress' && result.netSec && result.status !== 'rest') {

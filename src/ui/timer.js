@@ -12,7 +12,7 @@ import { resolveTheme, systemPrefersDark } from '../host/theme.js'
 import { HISTORY_SIGNAL } from '../services/history-db.js'
 import { OVERTIME_SIGNAL } from '../services/overtime-service.js'
 import { DATA_SIGNAL } from '../services/storage.js'
-import { clockTxt, countdownTxt, currency, describeConflict, durTxt, money } from './format.js'
+import { clockTxt, countdownTxt, currency, describeConflict, durTxt, estimateLabelKey, money } from './format.js'
 import { overlayBottom, watchAnchor } from './layout.js'
 import { createLatestCallback } from './hooks/latest-callback.js'
 import { chipFields, createChip } from './components/chip.js'
@@ -837,9 +837,11 @@ export function createTimer(host, services) {
       }
     }
 
+    const estimateKey = estimateLabelKey(tl)
+    const estimateTitle = estimateKey === 'chipShiftLabel' ? estimateKey : 'title'
     var chipModel = React.useMemo(function () {
-      return chipFields(cfg, r, statusKey, isSample, T, h)
-    }, [cfg, T, statusKey, isSample, r.status, r.netSec, r.incomeIssue,
+      return chipFields(cfg, r, statusKey, isSample, T, h, estimateKey)
+    }, [cfg, T, statusKey, isSample, estimateKey, r.status, r.netSec, r.incomeIssue,
       Math.round(r.progress * 100), Math.floor(r.untilEnd / 60),
       money(r.todayEarn), money(r.monthEarn), r.secPay])
     const carried = tl.serviceDate && tl.start <= tick && tick < tl.end &&
@@ -861,11 +863,11 @@ export function createTimer(host, services) {
       }, label)
     }
 
-    var body = !open ? null : h(FloatingPanel, { anchor: chipRef.current, onClose: close, label: T('title'), nt: nt, modalOpen: askLeave, place: cfg.place },
+    var body = !open ? null : h(FloatingPanel, { anchor: chipRef.current, onClose: close, label: T(estimateTitle), nt: nt, modalOpen: askLeave, place: cfg.place },
       h('div', { className: 'nt-tape' }),
       h('div', { className: 'nt-body' },
         h('div', { className: 'nt-head' },
-          h('span', { className: 'nt-title' }, T('title')),
+          h('span', { className: 'nt-title' }, T(estimateTitle)),
           isSample ? h('span', { className: 'nt-sample' }, T('cfgSetup')) : null,
           h('span', { className: stampClass }, T(statusKey)),
           h('button', { className: 'nt-btn', type: 'button', onClick: close, 'aria-label': T('close') }, '×')
@@ -894,7 +896,7 @@ export function createTimer(host, services) {
         carried ? h('p', { className:'nt-note' }, T('scheduleServiceDate', { date:tl.serviceDate })) : null,
         tl.previous ? h('p', { className:'nt-note' }, T('schedulePrevious', { date:tl.previous.serviceDate })) : null,
         r.missingHolidayYear ? h('p', { className:'nt-note' }, T('scheduleMissingYear', { year:serviceDate.slice(0,4) })) : null,
-        h(EstimateBasis, { T: T, result: r, salary: trusted ? cfg.salary : '', hideMoney: moneyHidden, onRepair: repairEstimate }),
+        h(EstimateBasis, { T: T, result: r, estimateTitle, salary: trusted ? cfg.salary : '', hideMoney: moneyHidden, onRepair: repairEstimate }),
         h('p', { className: 'nt-note nt-estimate-note' }, T('estimateNote'), ' ', T('recalcNote')),
 
         r.netSec ? h('div', { className: 'nt-bar' },

@@ -101,7 +101,7 @@ var niumaClient = (() => {
       scheduleUnavailable: "\u6392\u73ED\u6709\u5F85\u4FEE\u590D\uFF0C\u6682\u65E0\u6CD5\u4F30\u7B97\u6536\u5165\u3002",
       scheduleMissingYear: "{year} \u5E74\u6682\u65E0\u53EF\u7528\u7684\u5B98\u65B9\u65E5\u5386\uFF0C\u6682\u6309\u5DE5\u4F5C\u5236\u548C\u624B\u52A8\u8986\u76D6\u8BA1\u7B97\u3002",
       scheduleServiceDate: "\u6536\u5165\u5F52\u5C5E {date}",
-      schedulePrevious: "\u4E0A\u4E00\u8DE8\u591C\u73ED\u6B21\u5DF2\u7ED3\u675F\uFF0C\u5F52\u5C5E {date}\u3002",
+      schedulePrevious: "\u4E0A\u4E00\u8DE8\u591C\u73ED\u6B21\u5DF2\u7ED3\u675F\uFF0C\u4F30\u7B97\u8BA1\u5165 {date} \u6240\u5728\u6708\u4EFD\u7684\u7D2F\u8BA1\u3002",
       scheduleNextTime: "\u6B21\u65E5 {time}",
       scheduleSaveBeforeDate: "\u5148\u4FDD\u5B58\u57FA\u7840\u8BBE\u7F6E\u8349\u7A3F\uFF0C\u518D\u5E94\u7528\u6B64\u65E5\u671F\u8986\u76D6\uFF1F",
       scheduleCancelDraft: "\u653E\u5F03\u8349\u7A3F",
@@ -159,10 +159,10 @@ var niumaClient = (() => {
       recalcNote: "\u66F4\u6539\u914D\u7F6E\u4F1A\u91CD\u65B0\u8BA1\u7B97\u5F53\u6708\u9884\u4F30\u503C\uFF0C\u8FC7\u53BB\u65E5\u671F\u4E0D\u4F1A\u4FDD\u7559\u65E7\u4F30\u503C\u3002",
       otStart: "\u6211\u8FD8\u5728\u5DE5\u4F5C \xB7 \u5F00\u542F\u52A0\u73ED\u8BA1\u65F6",
       otStop: "\u7ED3\u675F\u52A0\u73ED",
-      otConfirmed: "\u5DF2\u786E\u8BA4\u6301\u7EED {n} \u5206\u949F",
       otStarted: "\u52A0\u73ED\u8BA1\u65F6\u5DF2\u5F00\u542F",
       otStopped: "\u52A0\u73ED\u8BA1\u65F6\u5DF2\u7ED3\u675F",
       chipLabel: "\u4ECA\u65E5\u9884\u4F30",
+      chipShiftLabel: "\u672C\u73ED\u9884\u4F30",
       chipToday: "\u4ECA\u65E5 {p}%",
       chipMonth: "\u672C\u6708\u7D2F\u8BA1\u9884\u4F30 {v}",
       title: "\u4ECA\u65E5\u6536\u5165\u9884\u4F30",
@@ -417,7 +417,7 @@ var niumaClient = (() => {
       scheduleUnavailable: "Fix the schedule to resume earnings estimates.",
       scheduleMissingYear: "Official dates for {year} are unavailable. Estimates use the workweek and manual overrides.",
       scheduleServiceDate: "Earnings for {date}",
-      schedulePrevious: "The previous overnight shift ended. Its earnings belong to {date}.",
+      schedulePrevious: "The previous overnight shift ended. Its estimate counts toward the month containing {date}.",
       scheduleNextTime: "Next day {time}",
       scheduleSaveBeforeDate: "Save the settings draft before applying this date override?",
       scheduleCancelDraft: "Discard draft",
@@ -475,10 +475,10 @@ var niumaClient = (() => {
       recalcNote: "Changes recalculate this month\u2019s estimates, including past dates.",
       otStart: "Still working \xB7 Start overtime timer",
       otStop: "Stop overtime timer",
-      otConfirmed: "Confirmed for {n} min",
       otStarted: "Overtime timer started",
       otStopped: "Overtime timer stopped",
       chipLabel: "Est. today",
+      chipShiftLabel: "Shift est.",
       chipToday: "today {p}%",
       chipMonth: "Month-to-date est. {v}",
       title: "Estimated income today",
@@ -3194,7 +3194,7 @@ var niumaClient = (() => {
   }
 
   // src/version.js
-  var CLIENT_VERSION = "1.12.0";
+  var CLIENT_VERSION = "1.12.1";
 
   // src/host/theme.js
   function systemPrefersDark() {
@@ -3216,6 +3216,11 @@ var niumaClient = (() => {
   }
 
   // src/ui/format.js
+  function estimateLabelKey(timeline) {
+    if (!timeline?.serviceDate) return "chipLabel";
+    const crossesMidnight = Number.isFinite(timeline.end) && dateKey(new Date(timeline.end)) !== timeline.serviceDate;
+    return crossesMidnight || timeline.previous && timeline.phase === "before" ? "chipShiftLabel" : "chipLabel";
+  }
   function splitDur(sec) {
     sec = Math.max(0, Math.floor(sec));
     return { h: Math.floor(sec / 3600), m: Math.floor(sec % 3600 / 60), s: sec % 60 };
@@ -3403,7 +3408,7 @@ var niumaClient = (() => {
   }
 
   // src/ui/components/chip.js
-  function chipFields(cfg, result, statusKey, isSample, T, h) {
+  function chipFields(cfg, result, statusKey, isSample, T, h, estimateKey = "chipLabel") {
     var items = [];
     function add(id, label, className, content) {
       items.push({ id, label, className, content: content || label });
@@ -3431,9 +3436,9 @@ var niumaClient = (() => {
       if (id === "amount") {
         add(
           id,
-          T("chipLabel") + " " + currency(result.todayEarn),
+          T(estimateKey) + " " + currency(result.todayEarn),
           "",
-          [T("chipLabel") + " ", h("b", { key: "value", className: "nt-chip-value" }, currency(result.todayEarn))]
+          [T(estimateKey) + " ", h("b", { key: "value", className: "nt-chip-value" }, currency(result.todayEarn))]
         );
       } else if (id === "status" && result.status !== "off") {
         add(id, T(statusKey), "nt-chip-badge" + (result.status === "break" ? " red" : result.status === "working" ? "" : " grey"));
@@ -3867,7 +3872,7 @@ var niumaClient = (() => {
           item("net", T("pvNet"), pr.netSec ? durTxt(pr.netSec, T) : "\u2014"),
           summary ? item("scheduleMonthHours", T("scheduleMonthHours"), durTxt(summary.seconds, T)) : null,
           summary ? item("scheduleMonthOverrides", T("scheduleMonthOverrides"), summary.overrides) : null,
-          !hideMoney ? item("today", T("title"), currency(pr.todayEarn)) : null,
+          !hideMoney ? item("today", T(estimateLabelKey(tl) === "chipShiftLabel" ? "chipShiftLabel" : "title"), currency(pr.todayEarn)) : null,
           !hideMoney ? item("month", T("monthTotal"), currency(pr.monthEarn)) : null,
           !hideMoney ? item("day", T("pvDayPay"), currency(pr.dayPay)) : null,
           !hideMoney ? item("hour", T("pvHourPay"), currency(pr.hourPay, 1)) : null,
@@ -3920,7 +3925,7 @@ var niumaClient = (() => {
             null,
             line("basisSalary", currency(validSalary(props.salary) ? Number(props.salary) : null)),
             line("dayPay", currency(r.dayPay)),
-            line("title", currency(r.todayEarn)),
+            line(props.estimateTitle || "title", currency(r.todayEarn)),
             line("monthTotal", currency(r.monthEarn))
           ) : null
         ),
@@ -6383,13 +6388,16 @@ var niumaClient = (() => {
           toggle();
         }
       }
+      const estimateKey = estimateLabelKey(tl);
+      const estimateTitle = estimateKey === "chipShiftLabel" ? estimateKey : "title";
       var chipModel = React.useMemo(function() {
-        return chipFields(cfg, r, statusKey, isSample, T, h);
+        return chipFields(cfg, r, statusKey, isSample, T, h, estimateKey);
       }, [
         cfg,
         T,
         statusKey,
         isSample,
+        estimateKey,
         r.status,
         r.netSec,
         r.incomeIssue,
@@ -6430,7 +6438,7 @@ var niumaClient = (() => {
       }
       var body = !open ? null : h(
         FloatingPanel,
-        { anchor: chipRef.current, onClose: close, label: T("title"), nt, modalOpen: askLeave, place: cfg.place },
+        { anchor: chipRef.current, onClose: close, label: T(estimateTitle), nt, modalOpen: askLeave, place: cfg.place },
         h("div", { className: "nt-tape" }),
         h(
           "div",
@@ -6438,7 +6446,7 @@ var niumaClient = (() => {
           h(
             "div",
             { className: "nt-head" },
-            h("span", { className: "nt-title" }, T("title")),
+            h("span", { className: "nt-title" }, T(estimateTitle)),
             isSample ? h("span", { className: "nt-sample" }, T("cfgSetup")) : null,
             h("span", { className: stampClass }, T(statusKey)),
             h("button", { className: "nt-btn", type: "button", onClick: close, "aria-label": T("close") }, "\xD7")
@@ -6469,7 +6477,7 @@ var niumaClient = (() => {
           carried ? h("p", { className: "nt-note" }, T("scheduleServiceDate", { date: tl.serviceDate })) : null,
           tl.previous ? h("p", { className: "nt-note" }, T("schedulePrevious", { date: tl.previous.serviceDate })) : null,
           r.missingHolidayYear ? h("p", { className: "nt-note" }, T("scheduleMissingYear", { year: serviceDate.slice(0, 4) })) : null,
-          h(EstimateBasis, { T, result: r, salary: trusted ? cfg.salary : "", hideMoney: moneyHidden, onRepair: repairEstimate }),
+          h(EstimateBasis, { T, result: r, estimateTitle, salary: trusted ? cfg.salary : "", hideMoney: moneyHidden, onRepair: repairEstimate }),
           h("p", { className: "nt-note nt-estimate-note" }, T("estimateNote"), " ", T("recalcNote")),
           r.netSec ? h(
             "div",

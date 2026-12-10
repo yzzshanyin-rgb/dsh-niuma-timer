@@ -4,7 +4,7 @@ import { mergeConfigPatch } from '../../services/roster-config-store.js'
 import { mergeCfg, validSalary } from '../../core/config.js'
 import { compute } from '../../core/income.js'
 import { timelineOf } from '../../core/schedule.js'
-import { clockTxt, currency, describeConflict, durTxt, hmTxt, money } from '../format.js'
+import { clockTxt, currency, describeConflict, durTxt, estimateLabelKey, hmTxt, money } from '../format.js'
 
 export function createEstimate({ React, h }) {
   function RosterTimeline({ T, tl }) {
@@ -148,7 +148,7 @@ export function createEstimate({ React, h }) {
         item('net', T('pvNet'), pr.netSec ? durTxt(pr.netSec, T) : '—'),
         summary ? item('scheduleMonthHours', T('scheduleMonthHours'), durTxt(summary.seconds,T)) : null,
         summary ? item('scheduleMonthOverrides', T('scheduleMonthOverrides'), summary.overrides) : null,
-        !hideMoney ? item('today', T('title'), currency(pr.todayEarn)) : null,
+        !hideMoney ? item('today', T(estimateLabelKey(tl) === 'chipShiftLabel' ? 'chipShiftLabel' : 'title'), currency(pr.todayEarn)) : null,
         !hideMoney ? item('month', T('monthTotal'), currency(pr.monthEarn)) : null,
         !hideMoney ? item('day', T('pvDayPay'), currency(pr.dayPay)) : null,
         !hideMoney ? item('hour', T('pvHourPay'), currency(pr.hourPay, 1)) : null,
@@ -187,7 +187,7 @@ export function createEstimate({ React, h }) {
         line('fieldProgress', r.netSec ? (r.progress * 100).toFixed(1) + '%' : '—'),
         !props.hideMoney ? h(React.Fragment, null,
           line('basisSalary', currency(validSalary(props.salary) ? Number(props.salary) : null)),
-          line('dayPay', currency(r.dayPay)), line('title', currency(r.todayEarn)),
+          line('dayPay', currency(r.dayPay)), line(props.estimateTitle || 'title', currency(r.todayEarn)),
           line('monthTotal', currency(r.monthEarn))) : null),
       h('p', { className: 'nt-note' }, T('estimateNote'), ' ', T('recalcNote')),
       r.incomeIssue ? h('div', null,

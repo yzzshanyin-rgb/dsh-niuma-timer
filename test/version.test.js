@@ -28,3 +28,25 @@ test('an Unreleased heading blocks packing under the previous version', () => {
     rmSync(root, { recursive: true, force: true })
   }
 })
+
+test('release validation requires the version tag on the current commit', () => {
+  const root = mkdtempSync(join(tmpdir(), 'niuma-release-version-'))
+  const command = (...args) => spawnSync('git', args, { cwd:root, encoding:'utf8' })
+  try {
+    mkdirSync(join(root,'scripts'))
+    const script = join(root,'scripts','check-version.js')
+    copyFileSync(new URL('../scripts/check-version.js',import.meta.url),script)
+    writeFileSync(join(root,'package.json'), JSON.stringify({ name:'niuma-test',version:'1.12.1',type:'module' }))
+    writeFileSync(join(root,'README.md'), '当前版本 `1.12.1`\n')
+    writeFileSync(join(root,'CHANGELOG.md'), '## [1.12.1]\n')
+    assert.equal(command('init','-q').status,0)
+    assert.equal(command('add','.').status,0)
+    assert.equal(command('-c','user.name=Fixture','-c','user.email=fixture@example.invalid','commit','-qm','candidate').status,0)
+    const check=() => spawnSync(process.execPath,[script,'--release','--quiet'],{ cwd:tmpdir(),encoding:'utf8' })
+    assert.match(check().stderr,/v1\.12\.1.*HEAD/)
+    assert.equal(command('tag','v1.12.1').status,0)
+    assert.equal(check().status,0)
+    assert.equal(command('-c','user.name=Fixture','-c','user.email=fixture@example.invalid','commit','--allow-empty','-qm','newer candidate').status,0)
+    assert.equal(check().status,1)
+  } finally { rmSync(root,{ recursive:true,force:true }) }
+})

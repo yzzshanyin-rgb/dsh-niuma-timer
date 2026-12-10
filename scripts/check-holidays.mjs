@@ -3,6 +3,10 @@ import { readdir, readFile } from 'node:fs/promises'
 import { validDateKey } from '../src/core/date.js'
 import { cnCalendar } from '../src/data/holidays.js'
 
+export function missingCalendarYears(calendar, currentYear) {
+  return [currentYear, currentYear + 1].filter(year => !Object.hasOwn(calendar, year))
+}
+
 export async function validateHolidayDatasets() {
   const directory = new URL('../src/data/holidays/CN/', import.meta.url)
   const filenames = (await readdir(directory)).filter(name => name.endsWith('.json'))
@@ -25,5 +29,9 @@ export async function validateHolidayDatasets() {
       assert(validDateKey(day) && day.startsWith(dataset.year + '-'))
       assert(['holiday','makeupWorkday'].includes(value.kind) && typeof value.name === 'string' && value.name.trim())
     }
+  }
+  const currentYear = Number(new Intl.DateTimeFormat('en', { timeZone:'Asia/Shanghai', year:'numeric' }).format(new Date()))
+  for (const year of missingCalendarYears(cnCalendar, currentYear)) {
+    console.warn(`::warning::China holiday data for ${year} is missing. Add it once the official schedule is published.`)
   }
 }
