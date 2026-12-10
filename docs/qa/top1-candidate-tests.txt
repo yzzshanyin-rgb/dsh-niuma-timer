@@ -1,0 +1,163 @@
+
+> dsh-niuma-timer@1.9.2 test:all
+> npm run test:unit && node --test scripts/browser-check.mjs
+
+
+> dsh-niuma-timer@1.9.2 test:unit
+> npm test && node --test scripts/package-check.mjs
+
+
+> dsh-niuma-timer@1.9.2 test
+> node --test
+
+✔ STB-T10 diagnostics serialize only known codes and capability flags (3.004916ms)
+✔ STB-T01 fixed schedule matches the baseline at each phase boundary (1.868ms)
+✔ STB-T02 invalid pay or a month without work never produces nonfinite earnings (1.296625ms)
+✔ STB-T03 and T04 local month and year rollover and a clock rollback recompute from scratch (1.283583ms)
+✔ lunch boundaries reject a blank duration and lunch starting at closing (0.333667ms)
+✔ breaks extending beyond the workday report an error without clipping (0.260791ms)
+✔ reminders and toasts follow the capsule above both compact and tall composers (0.117292ms)
+✔ short viewports keep the measured reminder and toast stack on screen (0.081375ms)
+✔ IndexedDB opens again after rejection and closes a late blocked connection (1.3285ms)
+✔ reminder cleanup uses a thirty-day cutoff across month and year boundaries (0.148666ms)
+✔ lunch freezes earnings and a completed day caps at daily pay (0.803583ms)
+✔ corrupt saved fields are explicit, with valid legacy settings retained (0.939959ms)
+✔ overtime expires on rollover, schedule shortening or clock rollback (1.052375ms)
+✔ host registers the capsule in the native conversation input dock (1.11675ms)
+✔ wall-clock countdown advances through lunch while remaining work pauses (0.562416ms)
+✔ workday overrides and valid schedule determine countdown and reminder availability (0.806458ms)
+✔ reminder windows use exact local time and independently enabled types (0.439541ms)
+✔ playful capsule shows the wall countdown in both languages and with pay hidden (0.50475ms)
+✔ income labels use month-to-date wording and respect hidden amounts (37.298125ms)
+✔ unavailable shared ledger honors legacy records and limits repeat alerts in this window (2.129958ms)
+✔ configuration health distinguishes absent, corrupted and inaccessible data (4.19175ms)
+✔ unset chip suppresses every sample amount and shows a setup entry (0.155333ms)
+✔ clock keeps second ticks in the foreground and wakes for the first reminder boundary (0.682667ms)
+✔ clock skips a presented reminder only for the same date and kind (0.2695ms)
+✔ system sends only with permission and uses separate tags for formal and test alerts (3.436542ms)
+✔ large estimates use grouped digits rather than scientific notation (0.276834ms)
+✔ text and boundary tokens meet audited contrast thresholds (0.727958ms)
+✔ badges and secondary text meet contrast on composited backgrounds (0.543583ms)
+✔ an Unreleased heading blocks packing under the previous version (112.164708ms)
+ℹ tests 29
+ℹ suites 0
+ℹ pass 29
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 188.271291
+✔ packed client, docs, patch and assets match the declared package allowlist (466.297875ms)
+ℹ tests 1
+ℹ suites 0
+ℹ pass 1
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 519.684084
+✔ Chromium shares configuration, claims and clock resources across the expected lifecycles (2757.0845ms)
+ℹ tests 1
+ℹ suites 0
+ℹ pass 1
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 3300.491417
+
+> dsh-niuma-timer@1.9.2 check:version
+> node scripts/check-version.js
+
+Version 1.9.2 matches. Expected tarball: dsh-niuma-timer-1.9.2.tgz
+[
+  {
+    "id": "dsh-niuma-timer@1.9.2",
+    "name": "dsh-niuma-timer",
+    "version": "1.9.2",
+    "size": 359151,
+    "unpackedSize": 525578,
+    "shasum": "c16034e2d939177de3edb1b827725cc75d8e3292",
+    "integrity": "sha512-H4/XJ3ceud7IzXi3+zPuQSg1/uC9P1ZqlwDha85JSnzLfqFXiHYg+S0059P8Rc5RYGkmNiTh5LFJ0j9gExcJfA==",
+    "filename": "dsh-niuma-timer-1.9.2.tgz",
+    "files": [
+      {
+        "path": "CHANGELOG.md",
+        "size": 5208,
+        "mode": 420
+      },
+      {
+        "path": "LICENSE",
+        "size": 1085,
+        "mode": 420
+      },
+      {
+        "path": "README.md",
+        "size": 21155,
+        "mode": 420
+      },
+      {
+        "path": "assets/screenshots/hide-money.png",
+        "size": 98874,
+        "mode": 420
+      },
+      {
+        "path": "assets/screenshots/overtime.png",
+        "size": 99433,
+        "mode": 420
+      },
+      {
+        "path": "assets/screenshots/preview-open.png",
+        "size": 99988,
+        "mode": 420
+      },
+      {
+        "path": "client.js",
+        "size": 194091,
+        "mode": 420
+      },
+      {
+        "path": "cordis.patch.yml",
+        "size": 262,
+        "mode": 420
+      },
+      {
+        "path": "icon.svg",
+        "size": 979,
+        "mode": 420
+      },
+      {
+        "path": "index.js",
+        "size": 292,
+        "mode": 420
+      },
+      {
+        "path": "locale/en.json",
+        "size": 260,
+        "mode": 420
+      },
+      {
+        "path": "locale/zh.json",
+        "size": 224,
+        "mode": 420
+      },
+      {
+        "path": "package.json",
+        "size": 1927,
+        "mode": 420
+      },
+      {
+        "path": "scripts/check-version.js",
+        "size": 949,
+        "mode": 420
+      },
+      {
+        "path": "scripts/install.sh",
+        "size": 851,
+        "mode": 420
+      }
+    ],
+    "entryCount": 15,
+    "bundled": []
+  }
+]

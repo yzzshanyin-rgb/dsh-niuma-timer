@@ -9,6 +9,8 @@ test('packed client, docs, patch and assets match the declared package allowlist
   const [pack] = JSON.parse(execFileSync('npm', ['pack', '--dry-run', '--json', '--ignore-scripts'], { cwd }))
   const allowed = pkg.files.flatMap(item => item === 'locale/*.json' ? ['locale/en.json', 'locale/zh.json'] : [item])
   assert.equal(pack.version, pkg.version)
+  const client = readFileSync(new URL(pkg.exports['./client'], cwd), 'utf8')
+  assert.equal(client.match(/var CLIENT_VERSION = '([^']+)'/)?.[1], pkg.version)
   assert.deepEqual(pack.files.map(file => file.path).sort(), [...allowed, 'package.json'].sort())
   for (const entry of ['./client', './icon', '.']) {
     assert(allowed.includes(pkg.exports[entry].slice(2)))

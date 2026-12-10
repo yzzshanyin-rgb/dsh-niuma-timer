@@ -8,7 +8,7 @@ const marker = '    // ---------- plugin ----------'
 const source = await readFile(new URL('../client.js', import.meta.url), 'utf8')
 assert(source.includes(marker))
 const fixture = source.replace(marker, `    window.timer = {
-      readLegacyConfig, loadConfig, commitPatch, deliverReminder, updateLedger, clock, subscribeClock, nextClockTime, localReminders, pendingLedgerSync
+      readLegacyConfig, loadConfig, commitPatch, deliverReminder, updateLedger, clock, subscribeClock, nextClockTime, localReminders, pendingLedgerSync, changeOvertime, dateKey, scheduleSignature, observeLayout, diagnosticData
     };
 ` + marker)
 
@@ -44,7 +44,7 @@ test('Chromium shares configuration, claims and clock resources across the expec
     assert.equal(baseA.cfg.onboard, 'done')
 
     const merged = await Promise.all([
-      save(first, baseA, { theme: 'dark' }),
+      save(first, baseA, { theme: 'dark', notify: { atEnd: true } }),
       save(second, baseB, { salary: 13000, overrides: { '2026-12-06': 'work' } })
     ])
     assert(merged.every(result => result.status === 'saved'))
@@ -52,6 +52,7 @@ test('Chromium shares configuration, claims and clock resources across the expec
     assert.equal(latest.revision, 3)
     assert.equal(latest.cfg.theme, 'dark')
     assert.equal(latest.cfg.salary, 13000)
+    assert.equal(latest.cfg.notify.atEnd, true)
 
     await save(first, latest, { salary: 14000 })
     const conflict = await save(second, latest, { salary: 15000, hidden: true })
@@ -97,12 +98,138 @@ test('Chromium shares configuration, claims and clock resources across the expec
     assert.equal((await load(second)).revision, cleared.current.revision)
     assert.equal((await load(second)).cfg.theme, 'dark')
 
+    // Inject a later writer's authoritative schema and prove neither recovery action can replace it.
+    const future = { schemaVersion: 9, revision: 42, payload: { sentinel: 'future fixture' } }
+    await first.evaluate(future => new Promise((resolve, reject) => {
+      const request = indexedDB.open('dsh-niuma-timer.data')
+      request.onsuccess = () => {
+        const db = request.result
+        const tx = db.transaction('config', 'readwrite')
+        tx.oncomplete = () => { db.close(); resolve() }
+        tx.onabort = () => { db.close(); reject(tx.error) }
+        tx.objectStore('config').put(future, 'current')
+      }
+      request.onerror = () => reject(request.error)
+    }), future)
+    const incompatible = await load(second)
+    assert.equal(incompatible.state, 'unsupported')
+    for (const recovery of ['reset', 'repair']) {
+      const blocked = await second.evaluate(([base, recovery]) => timer.commitPatch({}, base.revision, base, recovery), [incompatible, recovery])
+      assert.equal(blocked.status, 'blocked')
+      assert.deepEqual(JSON.parse(blocked.current.raw), future)
+    }
+    await first.evaluate(record => new Promise((resolve, reject) => {
+      const request = indexedDB.open('dsh-niuma-timer.data')
+      request.onsuccess = () => {
+        const db = request.result
+        const tx = db.transaction('config', 'readwrite')
+        tx.oncomplete = () => { db.close(); resolve() }
+        tx.onabort = () => { db.close(); reject(tx.error) }
+        tx.objectStore('config').put(record, 'current')
+      }
+      request.onerror = () => reject(request.error)
+    }), { schemaVersion: 2, revision: cleared.current.revision, payload: cleared.current.cfg })
+    const overtimeAt = new Date(2026, 11, 7, 18, 12).getTime()
+    const action = (page, kind, revision, at = overtimeAt) => page.evaluate(([kind, revision, at]) => {
+      timer.clock.now = () => at
+      return timer.changeOvertime(kind, revision, at)
+    }, [kind, revision, at])
+    await first.evaluate(async at => {
+      const { cfg } = await timer.loadConfig(false)
+      const date = new Date(at - 120000)
+      localStorage.setItem('dsh-niuma-timer.overtime.v1', JSON.stringify({
+        active: true, date: timer.dateKey(date), scheduleSignature: timer.scheduleSignature(cfg, date), confirmedAt: date.toISOString()
+      }))
+    }, overtimeAt)
+    const legacyActive = await action(first, 'recover')
+    assert(legacyActive.record.entry)
+    assert.equal((await action(second, 'recover')).record.revision, legacyActive.record.revision)
+    const stops = await Promise.all([first, second].map(page => action(page, 'stop', legacyActive.record.revision)))
+    assert.equal(stops.filter(result => result.status === 'saved').length, 1)
+    assert(stops.every(result => !result.record.entry))
+    const stopped = (await action(first, 'recover')).record
+    assert.equal(stopped.entry, null)
+    const starts = await Promise.all([first, second].map(page => action(page, 'start', stopped.revision)))
+    assert.equal(starts.filter(result => result.status === 'saved').length, 1)
+    const running = (await action(first, 'recover')).record
+    assert(running.entry)
+    await second.reload()
+    assert.deepEqual((await action(second, 'recover')).record, running)
+    const staleStop = await action(second, 'stop', legacyActive.record.revision)
+    assert.equal(staleStop.status, 'conflict')
+    assert.deepEqual(staleStop.record, running)
+    const failedStop = await first.evaluate(async ([revision, at]) => {
+      const original = IDBObjectStore.prototype.put
+      IDBObjectStore.prototype.put = function (...args) {
+        if (this.name === 'meta') { throw new DOMException('fixture', 'QuotaExceededError') }
+        return original.apply(this, args)
+      }
+      try { await timer.changeOvertime('stop', revision, at); return false }
+      catch { return true }
+      finally { IDBObjectStore.prototype.put = original }
+    }, [running.revision, overtimeAt])
+    assert.equal(failedStop, true)
+    assert.deepEqual((await action(second, 'recover')).record, running)
+    assert.equal((await action(first, 'stop', running.revision)).status, 'saved')
+    assert.equal((await action(second, 'recover')).record.entry, null)
+    const fresh = (await action(first, 'recover')).record
+    assert.equal((await action(second, 'start', fresh.revision)).status, 'saved')
+    assert.equal((await action(first, 'recover', undefined, new Date(2026, 11, 8).getTime())).record.entry, null)
+    assert.equal((await action(second, 'recover')).record.entry, null)
+
     const show = (page, day, kind) => page.evaluate(async ([day, kind]) => {
       const candidate = { day, kind, revision: 1 }
       let presented = false
       await timer.deliverReminder(candidate, () => candidate, () => { presented = true; return true }, () => {})
       return presented
     }, [day, kind])
+    const third = await context.newPage()
+    await third.goto('http://127.0.0.1:' + server.address().port)
+    assert.equal((await Promise.all([first, second, third].map(page => show(page, '2026-12-09', 'atEnd')))).filter(Boolean).length, 1)
+    await third.close()
+
+    const degraded = await browser.newContext()
+    try {
+      const page = await degraded.newPage()
+      await page.goto('http://127.0.0.1:' + server.address().port)
+      const state = await page.evaluate(async () => {
+        const original = IDBFactory.prototype.open
+        IDBFactory.prototype.open = function (name, ...args) {
+          if (name === 'dsh-niuma-timer.reminders') { throw new DOMException('synthetic', 'SecurityError') }
+          return original.call(this, name, ...args)
+        }
+        let count = 0
+        const signals = []
+        const due = { day: '2026-12-09', kind: 'atEnd', revision: 1 }
+        try {
+          for (let i = 0; i < 2; i++) {
+            await timer.deliverReminder(due, () => due, () => { count++; return true }, healthy => signals.push(healthy))
+          }
+        } finally { IDBFactory.prototype.open = original }
+        return { count, signals }
+      })
+      assert.equal(state.count, 1)
+      assert(state.signals.length && state.signals.every(signal => signal === false))
+    } finally { await degraded.close() }
+
+    const observerFailure = await first.evaluate(() => {
+      const RealObserver = window.ResizeObserver
+      let disconnected = 0
+      const codes = []
+      window.ResizeObserver = class {
+        observe() { throw new Error('sensitive fixture string') }
+        disconnect() { disconnected++ }
+      }
+      try {
+        timer.observeLayout([document.body], () => {}, code => codes.push(code))
+        document.body.append('composer still available')
+        return { disconnected, codes, diagnostic: timer.diagnosticData(codes[0], 'unknown', 1) }
+      } finally { window.ResizeObserver = RealObserver }
+    })
+    assert.equal(observerFailure.disconnected, 1)
+    assert.deepEqual(observerFailure.codes, ['LAYOUT_OBSERVER'])
+    assert(!JSON.stringify(observerFailure.diagnostic).includes('sensitive fixture string'))
+
     const day = '2026-12-07'
     const nextWake = (page, hour, minute) => page.evaluate(async ([hour, minute]) => {
       const { cfg } = await timer.loadConfig(false)
@@ -175,6 +302,40 @@ test('Chromium shares configuration, claims and clock resources across the expec
       assert.equal((await load(page)).state, 'empty')
       assert.equal((await load(page)).revision, reset.current.revision)
     } finally { await recovery.close() }
+
+    const deniedMigration = await browser.newContext()
+    try {
+      const page = await deniedMigration.newPage()
+      await page.goto('http://127.0.0.1:' + server.address().port)
+      const result = await page.evaluate(async legacy => {
+        const key = 'dsh-niuma-timer.v1'
+        localStorage.setItem(key, legacy)
+        const getItem = Storage.prototype.getItem
+        Storage.prototype.getItem = function (name) {
+          if (name === key) throw new DOMException('synthetic permission failure', 'SecurityError')
+          return getItem.call(this, name)
+        }
+        let denied
+        try { denied = await timer.loadConfig(true) }
+        finally { Storage.prototype.getItem = getItem }
+        const put = IDBObjectStore.prototype.put
+        IDBObjectStore.prototype.put = function (...args) {
+          if (this.name === 'config') throw new DOMException('synthetic quota error', 'QuotaExceededError')
+          return put.apply(this, args)
+        }
+        let quotaRefused = false
+        try { await timer.loadConfig(true) }
+        catch (error) { quotaRefused = /QuotaExceededError/.test(String(error)) }
+        finally { IDBObjectStore.prototype.put = put }
+        return { denied, quotaRefused, recovered: await timer.loadConfig(true), raw: localStorage.getItem(key) }
+      }, legacy)
+      assert.equal(result.denied.state, 'unavailable')
+      assert.equal(result.denied.revision, 0)
+      assert.equal(result.quotaRefused, true)
+      assert.equal(result.recovered.revision, 1)
+      assert.equal(result.recovered.cfg.salary, 12000)
+      assert.equal(result.raw, legacy)
+    } finally { await deniedMigration.close() }
 
     const migrationCases = [
       { raw: null, state: 'empty', theme: 'auto' },
@@ -260,7 +421,7 @@ test('Chromium shares configuration, claims and clock resources across the expec
       window.clearTimeout = handle => { clear(handle); timers.delete(handle) }
       let wakeups = 0
       const next = now => now + 60000
-      for (let i = 0; i < 20; i++) {
+      for (let i = 0; i < 30; i++) {
         const stopA = timer.subscribeClock({ next, refresh: () => wakeups++ })
         const stopB = timer.subscribeClock({ next, refresh: () => wakeups++ })
         if (timers.size !== 1) { throw new Error('duplicate clocks') }
@@ -270,9 +431,38 @@ test('Chromium shares configuration, claims and clock resources across the expec
       }
       return { listeners: active.size, timers: timers.size, wakeups }
     })
-    assert.deepEqual(counts, { listeners: 0, timers: 0, wakeups: 40 })
+    assert.deepEqual(counts, { listeners: 0, timers: 0, wakeups: 60 })
+    // Both old connections must release the upgrade, then refuse to write a newer database.
+    const upgradedStores = await thirdPartyUpgrade(first)
+    assert.deepEqual(upgradedStores, ['config', 'meta'])
+    await assert.rejects(load(second), /VersionError|requested version/)
+    const understood = await first.evaluate(() => new Promise((resolve, reject) => {
+      const open = indexedDB.open('dsh-niuma-timer.data')
+      open.onerror = () => reject(open.error)
+      open.onsuccess = () => {
+        const db = open.result
+        const read = db.transaction('config').objectStore('config').get('current')
+        read.onsuccess = () => { db.close(); resolve(read.result) }
+        read.onerror = () => { db.close(); reject(read.error) }
+      }
+    }))
+    assert.equal(understood.payload.salary, cleared.current.cfg.salary)
+    assert.equal(understood.revision, cleared.current.revision)
   } finally {
     if (browser) { await browser.close() }
     await new Promise(resolve => server.close(resolve))
   }
 })
+
+function thirdPartyUpgrade(page) {
+  return page.evaluate(() => new Promise((resolve, reject) => {
+    const open = indexedDB.open('dsh-niuma-timer.data', 2)
+    open.onblocked = () => reject(Error('The previous client did not release its connection'))
+    open.onerror = () => reject(open.error)
+    open.onsuccess = () => {
+      const db = open.result
+      resolve(Array.from(db.objectStoreNames))
+      db.close()
+    }
+  }))
+}

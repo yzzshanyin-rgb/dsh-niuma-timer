@@ -27,8 +27,11 @@ window.__ModuleLoader__.load({
     } catch (e) { ReactDOM = null }
 
     // ---------- constants ----------
+    var CLIENT_VERSION = '1.9.2'
     var STORE_KEY = 'dsh-niuma-timer.v1'
     var OVERTIME_KEY = 'dsh-niuma-timer.overtime.v1'
+    var OVERTIME_RECORD = 'overtime-active'
+    var OVERTIME_SIGNAL = OVERTIME_KEY + '.revision'
     var DEFAULTS = {
       salary: 12000,
       start: '09:00',
@@ -145,7 +148,8 @@ window.__ModuleLoader__.load({
         calendarCancel: "退出多选",
         calendarAbort: "取消",
         calendarSaved: "已更新 {n} 天",
-        otClearFailed: "加班已在当前会话停止，但浏览器未能清除保存的状态。",
+        otSaveFailed: "加班状态未保存。请重试。",
+        otConflict: "另一窗口已更新加班状态，请查看最新状态。",
         estimateNote: "按当前月薪和计划工作日、工时折算，非实际到账工资。",
         recalcNote: "更改配置会重新计算当月预估值，过去日期不会保留旧估值。",
         otStart: "我还在工作 · 开启加班计时",
@@ -153,7 +157,6 @@ window.__ModuleLoader__.load({
         otConfirmed: "已确认持续 {n} 分钟",
         otStarted: "加班计时已开启",
         otStopped: "加班计时已结束",
-        otSession: "加班计时仅在当前会话生效。",
         chipLabel: "今日预估",
         chipToday: '今日 {p}%',
         chipMonth: "本月累计预估 {v}",
@@ -193,6 +196,11 @@ window.__ModuleLoader__.load({
         cfgSample: '查看示例预览',
         cfgSession: '仅本次会话预览，示例金额与排班不会保存。',
         cfgInvalid: '部分配置需要修复。有效字段已保留，正式预估和提醒暂不可用。',
+        diagUnavailable: '插件暂时不可用',
+        diagCopy: '复制诊断',
+        diagCopied: '诊断已复制',
+        diagMaskedPay: '留空保留，填写仅用于修改',
+        cfgUnsupported: '配置来自较新的版本。请使用支持该配置的插件版本。',
         cfgCorrupt: '无法读取配置，原始数据已保留。',
         storageUnavailable: '本地存储不可用。当前内容仅供查看，设置暂无法保存。',
         cfgRetry: '重试读取',
@@ -379,7 +387,8 @@ window.__ModuleLoader__.load({
         calendarCancel: "Exit multi-select",
         calendarAbort: "Cancel",
         calendarSaved: "Updated {n} dates",
-        otClearFailed: "Stopped in this session. The browser could not clear the saved timer.",
+        otSaveFailed: "The overtime status was not saved. Try again.",
+        otConflict: "Another window changed overtime. Review the latest status.",
         estimateNote: "Estimates use current monthly pay, planned workdays and hours. They do not represent actual payments.",
         recalcNote: "Changes recalculate this month’s estimates, including past dates.",
         otStart: "Still working · Start overtime timer",
@@ -387,7 +396,6 @@ window.__ModuleLoader__.load({
         otConfirmed: "Confirmed for {n} min",
         otStarted: "Overtime timer started",
         otStopped: "Overtime timer stopped",
-        otSession: "Overtime timer is available for this session only.",
         chipLabel: "Est. today",
         chipToday: 'today {p}%',
         chipMonth: "Month-to-date est. {v}",
@@ -427,6 +435,11 @@ window.__ModuleLoader__.load({
         cfgSample: 'Open sample preview',
         cfgSession: 'This preview is for this session only. Sample pay and hours will not be saved.',
         cfgInvalid: 'Some settings need repair. Valid fields are retained. Estimates and scheduled reminders are paused.',
+        diagUnavailable: 'Plugin temporarily unavailable',
+        diagCopy: 'Copy diagnostics',
+        diagCopied: 'Diagnostics copied',
+        diagMaskedPay: 'Leave blank to keep the saved amount',
+        cfgUnsupported: 'These settings require a newer plugin version.',
         cfgCorrupt: 'Settings could not be read. The original data has been retained.',
         storageUnavailable: 'Local storage is unavailable. You can view settings but cannot save them right now.',
         cfgRetry: 'Retry reading settings',
@@ -726,24 +739,28 @@ window.__ModuleLoader__.load({
       db.createObjectStore('meta')
     })
 
-    function openConfigTransaction(db, mode, operate) {
+    function openConfigTransaction(db, mode, operate, includeOvertime) {
       return new Promise(function (resolve, reject) {
         var tx = db.transaction(['config', 'meta'], mode)
         var store = tx.objectStore('config')
         var meta = tx.objectStore('meta')
         var record = store.get('current')
         var migration = meta.get('migration')
+        var overtimeRequest = includeOvertime ? meta.get(OVERTIME_RECORD) : null
         var result
         var failure
         tx.oncomplete = function () { resolve(result) }
         tx.onabort = function () { reject(failure || tx.error || new Error('Configuration transaction aborted')) }
-        migration.onsuccess = function () {
+        var lastRead = overtimeRequest || migration
+        lastRead.onsuccess = function () {
           try {
             var value = record.result
             var previous = migration.result
             var current
             if (value !== undefined) {
-              if (!isObject(value) || value.schemaVersion !== 2 || !Number.isSafeInteger(value.revision) ||
+              if (Number.isSafeInteger(value?.schemaVersion) && value.schemaVersion !== 2) {
+                current = { cfg: blankConfig(), state: 'unsupported', revision: 0, raw: JSON.stringify(value), authoritative: true }
+              } else if (!isObject(value) || value.schemaVersion !== 2 || !Number.isSafeInteger(value.revision) ||
                   value.revision < 1 || !isObject(value.payload)) {
                 current = { cfg: blankConfig(), state: 'corrupt', revision: 0, raw: JSON.stringify(value), authoritative: true }
               } else {
@@ -773,7 +790,9 @@ window.__ModuleLoader__.load({
               meta.put(marker, 'migration')
               return Object.assign(configSnapshot(cfg, revision, state === 'reset' ? null : JSON.stringify(cfg)), { authoritative: true })
             }
-            result = operate(current, save)
+            result = includeOvertime ? operate(current, overtimeRequest.result, function (activity) {
+              meta.put(activity, OVERTIME_RECORD)
+            }) : operate(current, save)
           } catch (error) { failure = error; tx.abort() }
         }
       })
@@ -804,6 +823,7 @@ window.__ModuleLoader__.load({
     async function commitPatch(patch, baseRev, baseValues, recovery) {
       var db = await configDB.open()
       return openConfigTransaction(db, 'readwrite', function (current, save) {
+        if (current.state === 'unsupported') { return { status: 'blocked', current: current } }
         var entries = patchEntries(patch)
         var changedSource = current.state === 'corrupt' || baseValues.state === 'corrupt' ||
           current.revision === 0 && baseRev === 0
@@ -1271,24 +1291,68 @@ window.__ModuleLoader__.load({
       return JSON.stringify([toSec(cfg.start), toSec(cfg.end), getDayType(cfg.overrides, now)])
     }
 
-    function readOvertime() {
-      try { return JSON.parse(localStorage.getItem(OVERTIME_KEY)) } catch (e) { return null }
+    function readLegacyOvertime() {
+      var raw = localStorage.getItem(OVERTIME_KEY)
+      try { return JSON.parse(raw) } catch (e) { return null }
     }
 
-    function writeOvertime(entry, expired) {
-      try {
-        if (entry) { localStorage.setItem(OVERTIME_KEY, JSON.stringify(entry)) }
-        else if (!expired || JSON.stringify(readOvertime()) === JSON.stringify(expired)) {
-          localStorage.removeItem(OVERTIME_KEY)
+    async function changeOvertime(action, expected, startedAt) {
+      var db = await configDB.open()
+      return openConfigTransaction(db, 'readwrite', function (config, record, write) {
+        if (record !== undefined && (!isObject(record) || record.schemaVersion !== 1 ||
+            !Number.isSafeInteger(record.revision) || record.revision < 1 ||
+            record.entry !== null && !isOvertimeEntry(record.entry))) {
+          throw new Error('Overtime record unsupported')
         }
-        return true
-      } catch (e) { return false }
+        var current = record || { revision: 0, entry: null }
+        if (config.state !== 'valid' || !config.authoritative) {
+          return { status: 'blocked', record: current }
+        }
+        var now = new Date(clock.now())
+        var result = compute(config.cfg, now)
+        var valid = function (entry) { return overtimeIsValid(entry, config.cfg, now, result) }
+        var entry = current.entry
+        function save(next) {
+          var value = { schemaVersion: 1, revision: current.revision + 1, entry: next }
+          write(value)
+          return { status: 'saved', record: value }
+        }
+        if (action === 'recover') {
+          if (!record) {
+            var legacy = readLegacyOvertime()
+            return save(valid(legacy) ? {
+              active: true, date: legacy.date, scheduleSignature: legacy.scheduleSignature, confirmedAt: legacy.confirmedAt
+            } : null)
+          }
+          return entry && !valid(entry) ? save(null) : { status: 'unchanged', record: current }
+        }
+        if (!record) { return { status: 'blocked', record: current } }
+        if (action === 'stop' && !entry) { return { status: 'unchanged', record: current } }
+        if (expected !== current.revision) { return { status: 'conflict', record: current } }
+        if (action === 'stop') { return save(null) }
+        if (action !== 'start' || entry || result.status !== 'off' || result.incomeIssue ||
+            !Number.isFinite(startedAt) || startedAt > now.getTime()) {
+          return { status: 'blocked', record: current }
+        }
+        var started = new Date(startedAt)
+        if (dateKey(started) !== dateKey(now) || compute(config.cfg, started).status !== 'off') {
+          return { status: 'blocked', record: current }
+        }
+        return save({
+          active: true, date: dateKey(now), scheduleSignature: scheduleSignature(config.cfg, now), confirmedAt: started.toISOString()
+        })
+      }, true)
+    }
+
+    function isOvertimeEntry(entry) {
+      return isObject(entry) && entry.active === true && typeof entry.date === 'string' && validDateKey(entry.date) &&
+        typeof entry.scheduleSignature === 'string' &&
+        typeof entry.confirmedAt === 'string' && Number.isFinite(Date.parse(entry.confirmedAt))
     }
 
     function overtimeIsValid(entry, cfg, now, result) {
-      return !!entry && entry.active === true && entry.date === dateKey(now) &&
-        result.status === 'off' && entry.scheduleSignature === scheduleSignature(cfg, now) &&
-        typeof entry.confirmedAt === 'string' && Date.parse(entry.confirmedAt) <= now.getTime()
+      return isOvertimeEntry(entry) && entry.date === dateKey(now) && result.status === 'off' &&
+        entry.scheduleSignature === scheduleSignature(cfg, now) && Date.parse(entry.confirmedAt) <= now.getTime()
     }
 
     // ---------- 基础设置的草稿模型 ----------
@@ -1345,6 +1409,8 @@ window.__ModuleLoader__.load({
       /* 焦点环走令牌：浅色蓝、深色浅青，两者对各自底色都过 3:1 */
       /* conversation.input.dock places the chip on its own row above the editor. */
       '.nt-wrap{display:flex;flex-direction:column;align-items:center;gap:8px;font-family:"Kaiti SC","Songti SC",system-ui,sans-serif;box-sizing:border-box;flex:0 1 auto;min-width:0;max-width:100%;align-self:center}',
+      '.nt-diagnostic{flex-direction:row;flex-wrap:wrap;padding:4px;color:var(--nt-ink)}',
+      '.nt-diagnostic textarea,.nt-config-status textarea{max-width:100%;box-sizing:border-box}',
       '.nt-wrap *,.nt-wrap *::before,.nt-wrap *::after{box-sizing:border-box}',
 
       /* collapsed chip */
@@ -1622,19 +1688,25 @@ window.__ModuleLoader__.load({
       function field(key, label, type, step, min) {
         var id = props.prefix + key
         var invalid = key === props.errorField
+        var masked = key === 'salary' && props.hideMoney
         return h('div', { className: 'nt-field' },
           h('label', { htmlFor: id }, T(label)),
           h('input', {
             id: id,
-            type: key === 'salary' && props.hideMoney ? 'password' : type,
-            inputMode: key === 'salary' && props.hideMoney ? 'decimal' : undefined,
+            type: masked ? 'password' : type,
+            inputMode: masked ? 'decimal' : undefined,
             autoComplete: key === 'salary' ? 'off' : undefined,
-            value: props.draft[key],
+            value: masked ? undefined : props.draft[key],
+            key: masked ? 'masked' : 'visible',
+            placeholder: masked ? T('diagMaskedPay') : undefined,
             step: step,
             min: min,
             'aria-invalid': invalid || undefined,
             'aria-describedby': invalid ? id + '-error' : undefined,
-            onChange: function (e) { props.onChange(key, e.target.value) }
+            onChange: function (e) {
+              var value = e.target.value
+              props.onChange(key, masked && !value ? String(props.savedSalary ?? '') : value)
+            }
           }),
           invalid ? h('span', { id: id + '-error', className: 'nt-err' }, props.errorText) : null)
       }
@@ -1674,7 +1746,7 @@ window.__ModuleLoader__.load({
           flag: props.dirty ? T('unsaved') : T('needsSave'),
           note: T('sectBasicNote')
         },
-          h(ScheduleFields, { T: T, draft: draft, hideMoney: cfg.hideMoney, prefix: 'nt-in-', onChange: patch }),
+          h(ScheduleFields, { T: T, draft: draft, hideMoney: cfg.hideMoney, savedSalary: cfg.salary, prefix: 'nt-in-', onChange: patch }),
           h('span', { id: 'nt-in-calendar', tabIndex: -1, className: 'nt-dot-title nt-cal-heading',
             style: { margin: '11px 0 2px' } }, T('workdaysLabel')),
           h(MonthCalendar, {
@@ -1784,7 +1856,68 @@ window.__ModuleLoader__.load({
       })
     }
 
+    var DiagnosticContext = React.createContext ? React.createContext(null) : null
+
+    function diagnosticData(code, storage, retries) {
+      var errorCodes = ['RENDER_FAILED', 'LAYOUT_OBSERVER', 'CONFIG_UNAVAILABLE', 'CONFIG_UNSUPPORTED', 'OVERTIME_WRITE', 'REMINDER_LOCAL']
+      return {
+        pluginVersion: CLIENT_VERSION,
+        hostVersion: null,
+        platform: typeof navigator === 'object' && /\bElectron\//.test(navigator.userAgent) ? 'desktop' : 'web',
+        capabilities: { portal: !!ReactDOM, resizeObserver: typeof ResizeObserver === 'function',
+          indexedDB: typeof indexedDB !== 'undefined', broadcastChannel: typeof BroadcastChannel === 'function' },
+        storage: ['unknown', 'available', 'unavailable', 'unsupported'].includes(storage) ? storage : 'unknown',
+        errorCode: errorCodes.includes(code) ? code : 'UNKNOWN',
+        retryCount: Number.isSafeInteger(retries) && retries >= 0 ? retries : 0
+      }
+    }
+
+    function DiagnosticCopy(props) {
+      var state = React.useState('')
+      var status = state[0], setStatus = state[1]
+      var field = React.useRef(null)
+      React.useLayoutEffect(function () {
+        if (status === 'select' && field.current) { field.current.focus(); field.current.select() }
+      }, [status])
+      var text = JSON.stringify(diagnosticData(props.code, props.storage, props.retries), null, 2)
+      async function copy() {
+        try { await navigator.clipboard.writeText(text); setStatus('copied') }
+        catch (e) { setStatus('select') }
+      }
+      return h(React.Fragment, null,
+        h('button', { className: 'nt-btn', type: 'button', onClick: copy }, props.T('diagCopy')),
+        status === 'copied' ? h('span', { role: 'status' }, props.T('diagCopied')) : null,
+        status === 'select' ? h('textarea', { value: text, readOnly: true, 'aria-label': props.T('diagCopy'),
+          rows: 4, ref: field }) : null)
+    }
+
+    function layoutDiagnostics() {
+      return DiagnosticContext ? React.useContext(DiagnosticContext) : null
+    }
+
+    function guardLayout(callback, report) {
+      return function () {
+        try { return callback.apply(null, arguments) }
+        catch (e) { report?.('LAYOUT_OBSERVER') }
+      }
+    }
+
+    function observeLayout(targets, callback, report) {
+      if (typeof ResizeObserver !== 'function') { return null }
+      var observer
+      try {
+        observer = new ResizeObserver(guardLayout(callback, report))
+        targets.forEach(function (target) { observer.observe(target) })
+        return observer
+      } catch (e) {
+        observer?.disconnect()
+        report?.('LAYOUT_OBSERVER')
+        return null
+      }
+    }
+
     function Chip(props) {
+      var report = layoutDiagnostics()
       var items = props.model.items
       var fixedCount = props.model.fixedCount
       var visibleRef = React.useRef(null)
@@ -1833,32 +1966,36 @@ window.__ModuleLoader__.load({
         }
 
         fit()
-        if (typeof ResizeObserver === 'function') {
-          var observer = new ResizeObserver(fit)
-          observer.observe(container)
+        var observer = observeLayout([container].concat(Array.from(children)), fit, report)
+        if (observer) {
           function observeItems() {
             layoutItems(container).forEach(function (item) {
               if (item !== wrap && !item.contains(wrap)) { observer.observe(item) }
             })
           }
-          observeItems()
-          Array.from(children).forEach(function (child) { observer.observe(child) })
-          var mutations = !props.preview && typeof MutationObserver === 'function'
-            ? new MutationObserver(function (records) {
-              if (records.some(function (record) { return !wrap.contains(record.target) })) {
-                observeItems()
-                fit()
-              }
-            }) : null
-          if (mutations) { mutations.observe(container, { childList: true, subtree: true }) }
+          var mutations
+          function observeMutations() {
+            observeItems()
+            if (!props.preview && typeof MutationObserver === 'function') {
+              mutations = new MutationObserver(guardLayout(function (records) {
+                if (records.some(function (record) { return !wrap.contains(record.target) })) {
+                  observeItems()
+                  fit()
+                }
+              }, report))
+              mutations.observe(container, { childList: true, subtree: true })
+            }
+          }
+          guardLayout(observeMutations, report)()
           return function () {
             if (mutations) { mutations.disconnect() }
             observer.disconnect()
           }
         }
-        window.addEventListener('resize', fit)
-        return function () { window.removeEventListener('resize', fit) }
-      }, [keys, fixedCount, props.preview])
+        var onResize = guardLayout(fit, report)
+        window.addEventListener('resize', onResize)
+        return function () { window.removeEventListener('resize', onResize) }
+      }, [keys, fixedCount, props.preview, report])
 
       var visible = items.slice(0, count)
       var labels = [props.T('chipName')].concat(visible.map(function (item) { return item.label })
@@ -2173,16 +2310,15 @@ window.__ModuleLoader__.load({
     // 成功与即时变更的统一反馈：2.4 秒自动消失，不阻塞、不抢焦点、同文案不堆叠。
     // portal 到 body，所以胶囊被隐藏时也看得见（「胶囊已隐藏」必须说给用户听）。
     function useOverlayHeight(text, onMeasure) {
+      var report = layoutDiagnostics()
       var ref = React.useRef(null)
       React.useLayoutEffect(function () {
         var el = ref.current
         function remeasure() { onMeasure(el.offsetHeight) }
         remeasure()
-        if (typeof ResizeObserver !== 'function') { return }
-        var observer = new ResizeObserver(remeasure)
-        observer.observe(el)
-        return function () { observer.disconnect() }
-      }, [text, onMeasure])
+        var observer = observeLayout([el], remeasure, report)
+        return function () { observer?.disconnect() }
+      }, [text, onMeasure, report])
       return ref
     }
 
@@ -2617,24 +2753,19 @@ window.__ModuleLoader__.load({
       return out
     }
 
-    function watchAnchor(anchor, remeasure) {
+    function watchAnchor(anchor, remeasure, report) {
       remeasure()
       var frame = null
       function enqueue() {
         if (frame !== null) { return }
-        frame = window.requestAnimationFrame(function () { frame = null; remeasure() })
+        frame = window.requestAnimationFrame(guardLayout(function () { frame = null; remeasure() }, report))
       }
-      var observer = anchor && typeof ResizeObserver === 'function' ? new ResizeObserver(enqueue) : null
-      if (observer) {
-        observer.observe(anchor)
-        var parent = layoutContainer(anchor)
-        if (parent) { observer.observe(parent) }
+      var observer = null
+      if (anchor) {
         var composer = anchor.closest('[data-slot="conversation.composer"]')
-        if (composer) {
-          observer.observe(composer)
-          var editor = composer.querySelector('[contenteditable="true"], textarea')
-          if (editor) { observer.observe(editor) }
-        }
+        var targets = [anchor, layoutContainer(anchor), composer,
+          composer?.querySelector('[contenteditable="true"], textarea')]
+        observer = observeLayout(targets.filter(Boolean), enqueue, report)
       }
       window.addEventListener('resize', enqueue)
       window.addEventListener('scroll', enqueue, true)
@@ -2656,6 +2787,7 @@ window.__ModuleLoader__.load({
     }
 
     function FloatingPanel(props) {
+      var report = layoutDiagnostics()
       var anchor = props.anchor
       var onClose = props.onClose
       var card = React.useRef(null)
@@ -2676,8 +2808,8 @@ window.__ModuleLoader__.load({
             return Object.keys(next).every(function (key) { return previous[key] === next[key] }) ? previous : next
           })
         }
-        return watchAnchor(anchor, remeasure)
-      }, [anchor, props.place])
+        return watchAnchor(anchor, remeasure, report)
+      }, [anchor, props.place, report])
 
       React.useEffect(function () {
         if (props.modalOpen) { return }
@@ -2794,6 +2926,7 @@ window.__ModuleLoader__.load({
     }
 
     function NiumaTimer() {
+      var report = layoutDiagnostics()
       var cfgState = React.useState(function () {
         return { cfg: blankConfig(), state: 'empty', revision: 0 }
       })
@@ -2818,12 +2951,11 @@ window.__ModuleLoader__.load({
       var tickState = React.useState(function () { return clock.now() })
       var tick = tickState[0]
       var setTick = tickState[1]
-      var overtimeState = React.useState(readOvertime)
-      var overtime = overtimeState[0]
-      var setOvertime = overtimeState[1]
-      var sessionState = React.useState(false)
-      var sessionOnly = sessionState[0]
-      var setSessionOnly = sessionState[1]
+      var overtimeState = React.useState(null)
+      var overtimeRecord = overtimeState[0]
+      var overtime = overtimeRecord?.entry
+      var overtimePending = React.useRef(false)
+      var overtimeError = React.useState('')
       // 草稿放在这里而不是 Settings 里面：切分区、关面板都不会丢，
       // 「继续编辑」才能真的回到原处；「放弃修改」只要重设草稿即可。
       var draftState = React.useState(function () { return draftOf(cfg) })
@@ -2883,8 +3015,8 @@ window.__ModuleLoader__.load({
         var anchor = chipRef.current
         return watchAnchor(anchor, function () {
           overlayOffset[1](overlayBottom(anchor, window.innerHeight, overlayHeight))
-        })
-      }, [overlayVisible, overlayHeight, cfg.hidden, cfg.place, open])
+        }, report)
+      }, [overlayVisible, overlayHeight, cfg.hidden, cfg.place, open, report])
 
       function showToast(text, kind) {
         if (!text) { return }
@@ -3020,16 +3152,12 @@ window.__ModuleLoader__.load({
         : null
 
       React.useEffect(function () {
-        if (ready && trusted && overtime != null && !active) {
-          writeOvertime(null, overtime)
-          setOvertime(null)
-          setSessionOnly(false)
-        }
-      }, [overtime, active, ready, trusted])
+        if (ready && trusted) { refreshOvertime() }
+      }, [todayKey, snapshot.revision, ready, trusted, active])
 
       function acceptConfig(saved, keepDraft) {
         var previous = snapshotRef.current
-        if (saved.revision < previous.revision && saved.state !== 'corrupt') { return }
+        if (saved.revision < previous.revision && saved.state !== 'corrupt' && saved.state !== 'unsupported') { return }
         var edited = !sameDraft(draftRef.current, draftOf(draftBase.current.cfg))
         if (!edited && !keepDraft) {
           draftBase.current = saved
@@ -3076,25 +3204,26 @@ window.__ModuleLoader__.load({
         try {
           if (typeof BroadcastChannel === 'function') {
             channel.current = new BroadcastChannel(DATA_SIGNAL)
-            channel.current.onmessage = refreshConfig
+            channel.current.onmessage = function (event) {
+              if (event.data === OVERTIME_SIGNAL) { refreshOvertime() }
+              else { refreshConfig() }
+            }
           }
         } catch (e) { /* Focus and storage events also refresh the authoritative record. */ }
         function onStorage(event) {
-          if (event.key === OVERTIME_KEY || event.key === null) {
-            setOvertime(readOvertime())
-            setSessionOnly(false)
-          }
+          if (event.key === OVERTIME_SIGNAL || event.key === null) { refreshOvertime() }
           if (event.key === DATA_SIGNAL || event.key === null) { refreshConfig() }
         }
+        function onResume() { refreshConfig(); refreshOvertime() }
         window.addEventListener('storage', onStorage)
-        window.addEventListener('focus', refreshConfig)
-        window.addEventListener('pageshow', refreshConfig)
+        window.addEventListener('focus', onResume)
+        window.addEventListener('pageshow', onResume)
         refreshConfig()
         return function () {
           mounted.current = false
           window.removeEventListener('storage', onStorage)
-          window.removeEventListener('focus', refreshConfig)
-          window.removeEventListener('pageshow', refreshConfig)
+          window.removeEventListener('focus', onResume)
+          window.removeEventListener('pageshow', onResume)
           if (channel.current) { channel.current.close(); channel.current = null }
         }
       }, [])
@@ -3107,35 +3236,55 @@ window.__ModuleLoader__.load({
         catch (e) { /* Focus and pageshow still reload the record. */ }
       }
 
-      function toggleOvertime() {
-        if (!trusted || !ready || problem) { return }
-        var clicked = new Date(clock.now())
-        var result = compute(cfg, clicked)
-        setTick(clicked.getTime())
-        if (overtimeIsValid(overtime, cfg, clicked, result)) {
-          var cleared = writeOvertime(null)
-          setOvertime(null)
-          setSessionOnly(false)
-          showToast(T('otStopped') + (cleared ? '' : ' ' + T('otClearFailed')), cleared ? undefined : 'err')
-        } else if (result.status === 'off') {
-          var entry = {
-            active: true,
-            date: dateKey(clicked),
-            scheduleSignature: scheduleSignature(cfg, clicked),
-            confirmedAt: clicked.toISOString()
-          }
-          var saved = writeOvertime(entry)
-          setOvertime(entry)
-          setSessionOnly(!saved)
-          showToast(T(saved ? 'otStarted' : 'otSession'))
+      function acceptOvertime(result) {
+        overtimeState[1](function (previous) {
+          return !previous || result.record.revision > previous.revision ? result.record : previous
+        })
+        if (result.status !== 'saved') { return }
+        try { channel.current?.postMessage(OVERTIME_SIGNAL) } catch (e) { /* Storage event fallback. */ }
+        try { localStorage.setItem(OVERTIME_SIGNAL, String(result.record.revision)) }
+        catch (e) { /* Resume reads the authoritative record. */ }
+      }
+
+      async function refreshOvertime() {
+        if (!mounted.current || snapshotRef.current.state !== 'valid') { return }
+        var version = mountVersion.current
+        try {
+          var result = await changeOvertime('recover')
+          if (mounted.current && version === mountVersion.current) { acceptOvertime(result) }
+        } catch (e) {
+          if (mounted.current && version === mountVersion.current) { overtimeError[1]('otSaveFailed') }
         }
       }
 
-      var overtimeControls = trusted && ready && !problem && r.status === 'off' ? h('div', { className: 'nt-actions' },
+      async function toggleOvertime() {
+        if (overtimePending.current) { return }
+        var action = active ? 'stop' : 'start'
+        var clicked = clock.now()
+        var version = mountVersion.current
+        function live() { return mounted.current && version === mountVersion.current }
+        overtimePending.current = true
+        try {
+          var known = overtimeRecord?.revision ? overtimeRecord : (await changeOvertime('recover')).record
+          var result = await changeOvertime(action, known.revision, clicked)
+          if (!live()) { return }
+          acceptOvertime(result)
+          setTick(clock.now())
+          var error = result.status === 'conflict' ? 'otConflict' : result.status === 'blocked' ? 'otSaveFailed' : ''
+          overtimeError[1](error)
+          if (result.status === 'saved') { showToast(T(action === 'stop' ? 'otStopped' : 'otStarted')) }
+        } catch (e) {
+          if (live()) { overtimeError[1]('otSaveFailed') }
+        } finally { overtimePending.current = false }
+      }
+
+      var overtimeControls = trusted && ready && !problem && r.status === 'off' && !r.incomeIssue ? h('div', { className: 'nt-actions' },
         active ? h('span', { className: 'nt-note' }, T('otConfirmed', {
           n: Math.floor((tick - Date.parse(overtime.confirmedAt)) / 60000)
-        }), sessionOnly ? ' ' + T('otSession') : '') : null,
-        h('button', { className: 'nt-btn', type: 'button', onClick: toggleOvertime },
+        })) : null,
+        overtimeError[0] ? h('span', { className: 'nt-err', role: 'alert' }, T(overtimeError[0])) : null,
+        overtimeError[0] === 'otSaveFailed' ? h(DiagnosticCopy, { T: T, code: 'OVERTIME_WRITE', storage: 'unavailable' }) : null,
+        h('button', { key: active ? 'stop' : 'start', className: 'nt-btn', type: 'button', onClick: toggleOvertime },
           T(active ? 'otStop' : 'otStart'))
       ) : null
 
@@ -3403,12 +3552,16 @@ window.__ModuleLoader__.load({
         }))).join(', ')
       }
 
-      var recoveryControls = (problem || snapshot.state === 'corrupt' || snapshot.state === 'invalid' || newer || conflict)
+      var recoveryControls = (problem || snapshot.state === 'corrupt' || snapshot.state === 'invalid' || snapshot.state === 'unsupported' || newer || conflict)
         ? h('div', { className: 'nt-pv nt-config-status' },
           problem ? h('p', { className: 'nt-err', role: 'alert' }, T(problem)) : null,
           snapshot.state === 'corrupt' || snapshot.state === 'invalid'
             ? h('p', { className: 'nt-pv-warn', role: 'status' }, T(snapshot.state === 'corrupt' ? 'cfgCorrupt' : 'cfgInvalid'),
               snapshot.issues?.length ? ' ' + fieldNames(snapshot.issues) : '') : null,
+          snapshot.state === 'unsupported' ? h('p', { className: 'nt-pv-warn', role: 'status' }, T('cfgUnsupported')) : null,
+          problem || snapshot.state === 'unsupported' ? h(DiagnosticCopy, { T: T,
+            code: snapshot.state === 'unsupported' ? 'CONFIG_UNSUPPORTED' : 'CONFIG_UNAVAILABLE',
+            storage: snapshot.state === 'unsupported' ? 'unsupported' : 'unavailable' }) : null,
           newer ? h('p', { role: 'status' }, T('cfgNewer')) : null,
           h('div', { className: 'nt-actions' },
             h('button', { className: 'nt-btn', type: 'button', onClick: refreshConfig }, T('cfgRetry')),
@@ -3417,7 +3570,8 @@ window.__ModuleLoader__.load({
               if (!intent || !window.confirm(T('cfgRetryConfirm'))) { return }
               await saveChange(intent.patch, intent.base, intent.recovery, intent.onSaved)
             } }, T('cfgRetrySave')) : null,
-            h('button', { className: 'nt-btn', type: 'button', onClick: repairEstimate }, T('fixSettings')),
+            snapshot.state !== 'unsupported'
+              ? h('button', { className: 'nt-btn', type: 'button', onClick: repairEstimate }, T('fixSettings')) : null,
             snapshot.raw != null ? h('button', { className: 'nt-btn', type: 'button', onClick: downloadRaw }, T('cfgBackup')) : null,
             snapshot.state === 'invalid' || snapshot.state === 'corrupt'
               ? h('button', { className: 'nt-btn', type: 'button', onClick: resetConfiguration }, T('cfgReset')) : null),
@@ -3476,7 +3630,9 @@ window.__ModuleLoader__.load({
           ),
 
           recoveryControls,
-          !ledgerHealthy[0] ? h('p', { className: 'nt-err', role: 'status' }, T('remLocalOnly')) : null,
+          !ledgerHealthy[0] ? h('div', null,
+            h('p', { className: 'nt-err', role: 'status' }, T('remLocalOnly')),
+            h(DiagnosticCopy, { T: T, code: 'REMINDER_LOCAL', storage: 'unavailable' })) : null,
           isSample ? h('details', { className: 'nt-pv' },
             h('summary', null, T('cfgSample')),
             h('p', { className: 'nt-note' }, T('cfgSession')),
@@ -3636,8 +3792,32 @@ window.__ModuleLoader__.load({
     }
 
     var PluginBoundary = React.Component ? class extends React.Component {
-      static getDerivedStateFromError() { return { failed: true } }
-      render() { return this.state?.failed ? null : this.props.children }
+      constructor(props) {
+        super(props)
+        this.state = { errorCode: '', retryCount: 0 }
+        this.lastRetry = -Infinity
+        this.report = code => this.setState({ errorCode: code })
+        this.retry = () => {
+          var now = performance.now()
+          if (now - this.lastRetry < 1000) { return }
+          this.lastRetry = now
+          this.setState(previous => ({ errorCode: '', retryCount: previous.retryCount + 1 }))
+        }
+      }
+      static getDerivedStateFromError() { return { errorCode: 'RENDER_FAILED' } }
+      render() {
+        var state = this.state
+        if (!state.errorCode) {
+          return h(DiagnosticContext.Provider, { value: this.report }, this.props.children)
+        }
+        // The fallback avoids reading any user settings or invoking the host locale service.
+        var locale = /^zh(?:-|$)/i.test(document.documentElement.lang) ? 'zh' : 'en'
+        var T = function (key) { return tr(locale, key) }
+        return h('div', { className: 'nt-wrap nt-diagnostic', 'data-nt': 'light' },
+          h('span', { role: 'alert' }, T('diagUnavailable')),
+          h('button', { className: 'nt-btn', type: 'button', onClick: this.retry }, T('cfgRetry')),
+          h(DiagnosticCopy, { T: T, code: state.errorCode, storage: 'unknown', retries: state.retryCount }))
+      }
     } : null
 
     // ---------- plugin ----------
@@ -3645,7 +3825,10 @@ window.__ModuleLoader__.load({
       inject: ['slots', 'locale'],
       apply(ctx) {
         localeService = ctx.locale || null
-        if (!React || typeof React.createElement !== 'function' || !ctx.slots?.inject || !ctx.slots?.register || !ctx.effect) { return }
+        if (typeof React.createElement !== 'function' || !ctx.slots?.inject || !ctx.slots?.register || !ctx.effect) {
+          console.warn('[dsh-niuma-timer] HOST_UNAVAILABLE')
+          return
+        }
         configDB.close()
         reminderDatabase.close()
         ctx.effect(function () {
@@ -3675,7 +3858,7 @@ window.__ModuleLoader__.load({
             locale: LOCALE_NS,
             order: 60
           }, function TimerSlot() {
-            return React.Component ? h(PluginBoundary, null, h(NiumaTimer)) : h(NiumaTimer)
+            return PluginBoundary && DiagnosticContext ? h(PluginBoundary, null, h(NiumaTimer)) : h(NiumaTimer)
           })
         })
       }

@@ -1,0 +1,175 @@
+import assert from 'node:assert/strict'
+import { execFileSync, spawn } from 'node:child_process'
+import { once } from 'node:events'
+import { mkdtempSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import vm from 'node:vm'
+
+const [baseline, candidate, mode = 'full'] = process.argv.slice(2)
+assert(baseline && candidate && ['full', 'smoke'].includes(mode), 'Usage: node scripts/top1-perf.mjs BASELINE_TARBALL CANDIDATE_TARBALL [full|smoke]')
+const chip = '.nt-chip:not(.nt-preview-chip)'
+const schedule = { salary: 12000, start: '00:00', end: '23:59', breakStart: '', breakMin: 0, onboard: 'done' }
+const percentile = (data, quantile) => [...data].sort((a,b) => a-b)[Math.max(0, Math.ceil(data.length*quantile)-1)]
+const statistics = data => ({ count: data.length, median: percentile(data, .5), p95: percentile(data, .95) })
+const out = (kind, value) => console.log(JSON.stringify({ mode, kind, ...value }))
+
+function core(source) {
+  const sample = { window: { __ModuleLoader__: { load(module) { sample.factory = module.factory } } } }
+  const marker = '    // ---------- plugin ----------'
+  assert(source.includes(marker))
+  vm.runInNewContext(source.replace(marker, '    globalThis.bench = { cloneDefaults, compute };\n' + marker), sample)
+  const initialize = Array.from({ length: 300 }, () => {
+    const start = performance.now()
+    sample.factory(() => ({}))
+    return performance.now() - start
+  })
+  const { cloneDefaults, compute } = sample.bench
+  const cfg = cloneDefaults()
+  const dates = [new Date(2027, 1, 20, 14), new Date(2028, 1, 29, 18), new Date(2026, 11, 10, 10)]
+  for (let i=0; i<300; i++) compute(cfg, dates[i%dates.length])
+  const work = Array.from({ length: 3000 }, (_, i) => {
+    const start = performance.now()
+    compute(cfg, dates[i%dates.length])
+    return performance.now() - start
+  })
+  return { initialize: statistics(initialize), compute: statistics(work) }
+}
+for (const path of [baseline, candidate]) {
+  const pkg = JSON.parse(execFileSync('tar', ['-xzOf', path, 'package/package.json'], { encoding: 'utf8' }))
+  const results = core(execFileSync('tar', ['-xzOf', path, 'package/client.js'], { encoding: 'utf8' }))
+  out('core-ms', { version: pkg.version, ...results })
+}
+
+const { chromium } = await import(process.env.PLAYWRIGHT_MODULE || 'playwright')
+const cli = process.env.DSH_CLI || 'dsh'
+const store = mkdtempSync(join(tmpdir(), 'niuma-top1-perf-'))
+const env = { ...process.env, DSH_HOME: store, XDG_CACHE_HOME: join(store, 'cache') }
+const browser = await chromium.launch({
+  executablePath: process.env.CHROMIUM_EXECUTABLE,
+  headless: process.env.NIUMA_PERF_HEADED !== '1',
+  ignoreDefaultArgs: ['--disable-background-timer-throttling', '--disable-renderer-backgrounding', '--disable-backgrounding-occluded-windows']
+})
+const repeats = 3
+const phases = mode === 'full' ? { foreground:600000, background:600000, heap:1800000 }
+  : { foreground:3000, background:3000, heap:5000 }
+
+function boot(child) {
+  return new Promise((resolve, reject) => {
+    let buffer = ''
+    const deadline = setTimeout(() => reject(Error('DSH Web did not start')), 15000)
+    child.once('error', reject)
+    child.once('exit', code => { clearTimeout(deadline); reject(Error('DSH Web exited ' + code)) })
+    function read(chunk) {
+      buffer = (buffer + chunk).slice(-15000)
+      const url=buffer.match(/http:\/\/127\.0\.0\.1:\d+\/\?token=[-\w]+/)
+      if (url) { clearTimeout(deadline); resolve(url[0]) }
+    }
+    child.stdout.on('data',read)
+    child.stderr.on('data',read)
+  })
+}
+async function collect(snapshot, phase, before, duration, page) {
+  await new Promise(resolve => setTimeout(resolve, duration))
+  const after = await snapshot()
+  const tasks = await page.evaluate(() => window.__top1LongTasks?.splice(0) || [])
+  return { phase, elapsedMs: after.elapsed-before.elapsed,
+    rendererCpuPercent: (after.task-before.task)*100000/(after.elapsed-before.elapsed),
+    heapBytes: after.heap, pluginClockWakes: after.wakes-before.wakes, longTasksMs: tasks }
+}
+async function scenario(label, tarball) {
+  if (tarball) execFileSync(cli,['plugin','--profile','web','add','file:'+tarball],{env,stdio:'pipe',timeout:45000})
+  const child = spawn(cli,['web','--host','127.0.0.1','--port','0','--no-open'],{env,stdio:['ignore','pipe','pipe']})
+  try {
+    const url = await boot(child)
+    for (let run=1; run<=repeats; run++) {
+      const context = await browser.newContext({viewport:{width:1000,height:720},reducedMotion:'reduce'})
+      try {
+        await context.addInitScript(fixture => {
+          if (location.protocol !== 'http:') return
+          localStorage.setItem('dsh-niuma-timer.v1', JSON.stringify(fixture))
+          window.__top1ClockWakes = 0
+          const original = window.setTimeout
+          window.setTimeout = function (callback, ...args) {
+            const wrapped = typeof callback === 'function' && callback.name === 'refreshClock' ? function (...values) {
+              window.__top1ClockWakes++
+              return Reflect.apply(callback, this, values)
+            } : callback
+            return original.call(this, wrapped, ...args)
+          }
+        }, schedule)
+        const page = await context.newPage()
+        await page.goto(url)
+        await page.locator('[data-slot="conversation.input.dock"]').waitFor({state:'attached'})
+        if (tarball) await page.locator(chip).first().waitFor()
+        else assert.equal(await page.locator(chip).count(),0)
+        const cdp = await context.newCDPSession(page)
+        await cdp.send('Performance.enable')
+        const snapshot = async () => {
+          const { metrics } = await cdp.send('Performance.getMetrics')
+          const values = Object.fromEntries(metrics.map(({name,value}) => [name,value]))
+          return { elapsed:performance.now(), task:values.TaskDuration, heap:values.JSHeapUsedSize, wakes:await page.evaluate(() => window.__top1ClockWakes) }
+        }
+        await page.evaluate(() => {
+          window.__top1LongTasks = []
+          new PerformanceObserver(entries => {
+            window.__top1LongTasks.push(...entries.getEntries().map(item=>item.duration))
+          }).observe({type:'longtask'})
+        })
+        const active = await collect(snapshot,'foreground',await snapshot(),phases.foreground,page)
+        out('host', {label,run,...active})
+        const cover = await context.newPage()
+        await cover.bringToFront()
+        if (await page.evaluate(() => document.hidden)) {
+          out('host', {label,run,...await collect(snapshot,'background',await snapshot(),phases.background,page)})
+        } else { out('host',{label,run,phase:'background',status:'BLOCKED',reason:'Chromium page stayed visible'}) }
+        await cover.close()
+        await page.bringToFront()
+        if (tarball) {
+          const interactions = await page.evaluate(async () => {
+            const durations=[]
+            const frame=()=>new Promise(resolve => requestAnimationFrame(resolve))
+            for (let i=0;i<50;i++) {
+              for (const [selector,visible] of [['.nt-chip:not(.nt-preview-chip)',true],['.nt-panel .nt-head button',false]]) {
+                const element=document.querySelector(selector)
+                const start=performance.now()
+                element.click()
+                for(let retry=0;Boolean(document.querySelector('.nt-panel'))!==visible && retry<15;retry++) await frame()
+                if (Boolean(document.querySelector('.nt-panel'))!==visible) throw Error('Detail visibility failed')
+                await frame()
+                durations.push(performance.now()-start)
+              }
+            }
+            return durations
+          })
+          out('interactions-ms',{label,run,...statistics(interactions)})
+        }
+        const heapAfterGc = async () => {
+          await cdp.send('HeapProfiler.collectGarbage')
+          return (await cdp.send('Runtime.getHeapUsage')).usedSize
+        }
+        const heap = [await heapAfterGc()]
+        for (let interval=0;interval<3;interval++) {
+          await new Promise(resolve=>setTimeout(resolve,phases.heap/3))
+          heap.push(await heapAfterGc())
+        }
+        out('heap-after-gc',{label,run,observedMs:phases.heap,samples:heap})
+      } finally { await context.close() }
+    }
+  } finally {
+    if (child.exitCode === null && child.signalCode === null) {
+      const exited = once(child, 'exit')
+      child.kill()
+      await exited
+    }
+  }
+}
+try {
+  await scenario('plugin-off', null)
+  await scenario('baseline', baseline)
+  await scenario('candidate', candidate)
+} catch (error) {
+  // The bootstrap URL contains a private temporary session token.
+  console.error(String(error.message).replace(/token=[^\s&]+/g,'token=[filtered]'))
+  process.exitCode=1
+} finally { await browser.close() }

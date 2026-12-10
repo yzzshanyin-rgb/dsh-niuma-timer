@@ -15,11 +15,70 @@ function loadTimer(globals = {}) {
     ...globals,
   }
   vm.runInNewContext(source.replace(marker,
-    '    globalThis.timer = { cloneDefaults, compute, countdownTxt, chipFields, dateKey, money, notificationPermission, openReminderDB, overlayBottom, readLegacyConfig, validDateKey, validateDraft, nextClockTime, reminderCutoff, reminderKind, scheduleSignature, systemNotify, deliverReminder, timelineOf, tr, overtimeIsValid, CSS };\n' + marker), context)
+    '    globalThis.timer = { cloneDefaults, compute, countdownTxt, chipFields, dateKey, money, notificationPermission, openReminderDB, overlayBottom, readLegacyConfig, validDateKey, validateDraft, nextClockTime, reminderCutoff, reminderKind, scheduleSignature, systemNotify, deliverReminder, timelineOf, tr, overtimeIsValid, diagnosticData: typeof diagnosticData === "function" ? diagnosticData : undefined, CSS };\n' + marker), context)
   return { ...context.timer, plugin }
 }
 const { cloneDefaults, compute, countdownTxt, chipFields, dateKey, money, overlayBottom, readLegacyConfig, validDateKey, validateDraft, nextClockTime, reminderCutoff, reminderKind, scheduleSignature, timelineOf, tr, overtimeIsValid, CSS } = loadTimer()
 const monday = (hour, minute = 0) => new Date(2026, 10, 30, hour, minute)
+
+test('STB-T10 diagnostics serialize only known codes and capability flags', () => {
+  const { diagnosticData } = loadTimer()
+  const sensitive = 'salary=98765.43, path=/secret, message=private'
+  const safe = diagnosticData(sensitive, sensitive, 2)
+  assert.deepEqual(Object.keys(safe).sort(), ['capabilities', 'errorCode', 'hostVersion', 'platform', 'pluginVersion', 'retryCount', 'storage'])
+  assert.equal(safe.hostVersion, null)
+  assert.equal(safe.errorCode, 'UNKNOWN')
+  assert.equal(safe.storage, 'unknown')
+  assert.equal(safe.retryCount, 2)
+  assert(!JSON.stringify(safe).includes(sensitive))
+})
+
+test('STB-T01 fixed schedule matches the baseline at each phase boundary', () => {
+  const cfg = { ...cloneDefaults(), salary: 12000, start: '09:00', end: '18:00', breakStart: '12:00', breakMin: 60 }
+  const cases = [
+    [8, 59, 59, 'idle', 0], [9, 0, 0, 'working', 0],
+    [11, 59, 59, 'working', 10799], [12, 0, 0, 'break', 10800],
+    [13, 0, 0, 'working', 10800], [18, 0, 0, 'off', 28800]
+  ]
+  for (const [hour, minute, second, status, worked] of cases) {
+    const value = compute(cfg, new Date(2028, 1, 29, hour, minute, second))
+    assert.equal(value.status, status)
+    assert.equal(value.worked, worked)
+    assert.equal(value.netSec, 28800)
+    assert.equal(value.progress, worked / 28800)
+    assert.equal(value.todayEarn, value.dayPay * value.progress)
+  }
+})
+
+test('STB-T02 invalid pay or a month without work never produces nonfinite earnings', () => {
+  const cfg = cloneDefaults()
+  const now = new Date(2028, 1, 29, 18)
+  const noWorkdays = Object.fromEntries(Array.from({ length: 29 }, (_, i) => [dateKey(new Date(2028, 1, i + 1)), 'rest']))
+  for (const patch of [{ salary: 0 }, { salary: -1 }, { salary: 10000001 }, { salary: 'x' },
+    { end: cfg.start }, { breakStart: '17:45', breakMin: 60 }, { overrides: noWorkdays }]) {
+    const value = compute({ ...cfg, ...patch }, now)
+    assert(value.incomeIssue)
+    assert.equal(value.todayEarn, null)
+    assert.equal(value.monthEarn, null)
+    assert(value.worked >= 0)
+  }
+})
+
+test('STB-T03 and T04 local month and year rollover and a clock rollback recompute from scratch', () => {
+  const cfg = cloneDefaults()
+  for (const [last, first] of [
+    [new Date(2028, 1, 29, 23, 59), new Date(2028, 2, 1)],
+    [new Date(2026, 11, 31, 23, 59), new Date(2027, 0, 1)]
+  ]) {
+    const final = compute(cfg, last)
+    assert(Math.abs(final.monthEarn - cfg.salary) < 1e-8)
+    const start = compute(cfg, first)
+    assert.equal(start.monthEarn, 0)
+    assert.equal(start.worked, 0)
+    assert.notEqual(dateKey(last), dateKey(first))
+    assert.equal(compute(cfg, last).monthEarn, final.monthEarn)
+  }
+})
 
 test('lunch boundaries reject a blank duration and lunch starting at closing', () => {
   const cfg = cloneDefaults()

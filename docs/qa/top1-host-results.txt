@@ -1,0 +1,22 @@
+DSH Web 0.2.2-rc.5 / Chromium 158.0.8127.108
+Fresh install and skipped setup remain in sample mode
+Initial form times [ '09:00', '18:00', '12:00' ] [ '09:00', '18:00', '12:00' ]
+First window saved its salary while second window retained its draft
+Conflict receives visible focus and Tab reaches the resolution buttons
+Native overtime: dual start, refresh, quota failure kept active, retry stopped both
+Native calendar, masked pay DOM and accessible tree, denied/default notification preview
+Observer fallback recovered
+Render fallback diagnostic code verified
+Native 30 reload mounts retained one capsule and one style, no stale portal or external plugin requests
+Native narrow/normal/wide layout at 100/125/150% equivalent CSS viewport, layout failure isolation, allowlist and remount
+Candidate Web: fresh setup and skip, original slot, legacy migration, two-window salary conflict and re-confirmation, single reminder, 360×400 panel close and editor input
+Uninstalled candidate: no capsule or plugin style, native editor accepts input
+
+DSH Desktop 0.2.2-rc.5 / Chromium 152.0.7977.130
+Initialized temporary desktop profile true
+Desktop renderer Chromium 152.0.7977.130
+DSH Desktop 0.2.2-rc.5: fixed-SHA 1.9.1 tarball mounted
+Desktop renderer Chromium 152.0.7977.130
+DSH Desktop 0.2.2-rc.5: candidate upgrades original slot, old settings visible, detail closes and editor accepts input
+Desktop renderer Chromium 152.0.7977.130
+DSH Desktop 0.2.2-rc.5: removal restores plain native slot and input
