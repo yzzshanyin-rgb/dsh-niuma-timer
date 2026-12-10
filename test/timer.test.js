@@ -3,22 +3,41 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import vm from 'node:vm'
 
+import { cloneDefaults, validateDraft as validate } from '../src/core/config.js'
+import { dateKey, validDateKey } from '../src/core/date.js'
+import { compute } from '../src/core/income.js'
+import { overtimeIsValid, scheduleSignature } from '../src/core/overtime.js'
+import { nextClockTime, reminderCutoff, reminderKind } from '../src/core/reminder.js'
+import { timelineOf } from '../src/core/schedule.js'
+import { createHost } from '../src/host/adapter.js'
+import { tr } from '../src/locale/strings.js'
+import { createServices } from '../src/services/index.js'
+import { chipFields as createChipFields } from '../src/ui/components/chip.js'
+import { createDiagnostics } from '../src/ui/components/diagnostics.js'
+import { countdownTxt, money } from '../src/ui/format.js'
+import { overlayBottom } from '../src/ui/layout.js'
+import { CSS } from '../src/ui/styles.js'
+import { CLIENT_VERSION } from '../src/version.js'
+
 const source = readFileSync(new URL('../client.js', import.meta.url), 'utf8')
-const marker = '    // ---------- plugin ----------'
-assert(source.includes(marker))
+const validateDraft = draft => validate(draft, new Date(2026, 11, 2))
 let stored = null
+const mockRequire = name => name === 'react' ? { createElement() {} } : null
+const chipFields = (cfg, result, status, sample, T) => createChipFields(cfg, result, status, sample, T, mockRequire('react').createElement)
+const readLegacyConfig = () => loadTimer().readLegacyConfig()
+
 function loadTimer(globals = {}) {
-  let plugin
-  const context = {
-    window: { __ModuleLoader__: { load(module) { plugin = module.factory(() => ({ createElement() {} })) } } },
+  const environment = {
     localStorage: { getItem() { return stored } },
     ...globals,
   }
-  vm.runInNewContext(source.replace(marker,
-    '    globalThis.timer = { cloneDefaults, compute, countdownTxt, chipFields, dateKey, money, notificationPermission, openReminderDB, overlayBottom, readLegacyConfig, validDateKey, validateDraft, nextClockTime, reminderCutoff, reminderKind, scheduleSignature, systemNotify, deliverReminder, timelineOf, tr, overtimeIsValid, diagnosticData: typeof diagnosticData === "function" ? diagnosticData : undefined, CSS };\n' + marker), context)
-  return { ...context.timer, plugin }
+  const services = createServices(environment)
+  const host = createHost(mockRequire, environment)
+  return { ...services.store, ...services.reminders,
+    ...createDiagnostics(host, CLIENT_VERSION, environment),
+    notificationPermission: host.notificationPermission, systemNotify: host.systemNotify }
 }
-const { cloneDefaults, compute, countdownTxt, chipFields, dateKey, money, overlayBottom, readLegacyConfig, validDateKey, validateDraft, nextClockTime, reminderCutoff, reminderKind, scheduleSignature, timelineOf, tr, overtimeIsValid, CSS } = loadTimer()
+
 const monday = (hour, minute = 0) => new Date(2026, 10, 30, hour, minute)
 
 test('STB-T10 diagnostics serialize only known codes and capability flags', () => {
@@ -201,7 +220,12 @@ test('overtime expires on rollover, schedule shortening or clock rollback', () =
 })
 
 test('host registers the capsule in the native conversation input dock', () => {
-  const { plugin } = loadTimer()
+  let module
+  const context = { window: { __ModuleLoader__: { load(entry) { module = entry } } },
+    clearTimeout, setTimeout }
+  vm.runInNewContext(source, context)
+  assert.equal(module.id, 'dsh-niuma-timer')
+  const plugin = module.factory(mockRequire)
   const registrations = []
   plugin.apply({
     effect(install) { install() },
@@ -217,6 +241,7 @@ test('host registers the capsule in the native conversation input dock', () => {
   assert.equal(registrations[0][0].name, 'conversation.input.dock')
   assert.equal(registrations[0][0].id, 'niuma-timer')
   assert.equal(typeof registrations[0][1], 'function')
+  assert(!Object.hasOwn(context, 'timer'))
 })
 
 const wednesday = (hour, minute = 0, second = 0, ms = 0) => new Date(2026, 11, 2, hour, minute, second, ms)

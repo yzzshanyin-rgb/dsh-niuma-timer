@@ -1,0 +1,163 @@
+import { CHIP_FIELDS, MONEY_FIELDS } from '../../core/config.js'
+import { clamp } from '../../core/schedule.js'
+import { countdownTxt, currency, money } from '../format.js'
+import { guardLayout, layoutContainer, layoutItems, observeLayout } from '../layout.js'
+
+export function chipFields(cfg, result, statusKey, isSample, T, h) {
+  var items = []
+  function add(id, label, className, content) {
+    items.push({ id: id, label: label, className: className, content: content || label })
+  }
+  if (cfg.mode === 'fun') { add('icon', '', '', '🐮') }
+  if (isSample) {
+    add('setup', T('cfgSetup'))
+    add('placeholder', '—', 'nt-chip-progress')
+    return { items: items, fixedCount: items.length }
+  }
+  if (result.status === 'off') { add('end', T(statusKey), 'nt-chip-badge grey') }
+  var fixedCount = items.length
+
+  var enabled = CHIP_FIELDS[cfg.mode].filter(function (id) {
+    return cfg.fields[id] && !(cfg.hideMoney && MONEY_FIELDS.indexOf(id) >= 0)
+  })
+  // Keep settings order independent from the layout priority.
+  var priority = ['amount', 'status', 'progress', 'month', 'remain', 'rate']
+  priority.forEach(function (id) {
+    if (enabled.indexOf(id) < 0) { return }
+    if (id === 'amount') {
+      add(id, T('chipLabel') + ' ' + currency(result.todayEarn), '',
+        [T('chipLabel') + ' ', h('b', { key: 'value', className: 'nt-chip-value' }, currency(result.todayEarn))])
+    } else if (id === 'status' && result.status !== 'off') {
+      add(id, T(statusKey), 'nt-chip-badge' + (result.status === 'break' ? ' red' : result.status === 'working' ? '' : ' grey'))
+    } else if (id === 'progress' && result.netSec && result.status !== 'rest') {
+      var pct = Math.round(clamp(result.progress, 0, 1) * 100)
+      add(id, T('chipToday', { p: pct }), 'nt-chip-progress',
+        [h('span', { key: 'track', className: 'nt-chip-track' },
+          h('span', { className: 'nt-chip-fill', style: { width: pct + '%' } })), pct + '%'])
+    } else if (id === 'month') {
+      add(id, T('chipMonth', { v: currency(result.monthEarn) }))
+    } else if (id === 'remain' && result.untilEnd > 0) {
+      add(id, T('remainBadge', { t: countdownTxt(result.untilEnd, T) }), 'nt-chip-badge red')
+    } else if (id === 'rate' && result.status === 'working' && !result.incomeIssue) {
+      add(id, T('perSec', { v: money(result.secPay, 4) }))
+    }
+  })
+  if (items.length === fixedCount && result.status !== 'off') {
+    add('entry', T('chipName'))
+  }
+  return { items: items, fixedCount: fixedCount }
+}
+
+export function createChip({ React, h }, layoutDiagnostics) {
+  function Chip(props) {
+    var report = layoutDiagnostics()
+    var items = props.model.items
+    var fixedCount = props.model.fixedCount
+    var visibleRef = React.useRef(null)
+    var measureRef = React.useRef(null)
+    var widthState = React.useState(Infinity)
+    var count = widthState[0]
+    var setCount = widthState[1]
+    var keys = items.map(function (item) { return item.id }).join(',')
+
+    React.useLayoutEffect(function () {
+      var row = visibleRef.current
+      var chip = row.parentElement
+      var wrap = props.preview ? chip : chip.parentElement
+      var container = layoutContainer(wrap)
+      var children = measureRef.current.children
+      if (!container) { return }
+      function width(element) { return element.getBoundingClientRect().width }
+      function px(value) { return parseFloat(value) || 0 }
+
+      function fit() {
+        var css = window.getComputedStyle(chip)
+        var host = window.getComputedStyle(container)
+        var usable = container.clientWidth - px(host.paddingLeft) - px(host.paddingRight)
+        var gap = px(css.columnGap)
+        if (!props.preview && host.display.includes('flex') && host.flexDirection.startsWith('row')) {
+          var siblings = layoutItems(container).filter(function (item) {
+            if (item === wrap || item.contains(wrap)) { return false }
+            var style = window.getComputedStyle(item)
+            return style.position !== 'absolute' && style.position !== 'fixed'
+          })
+          var occupied = siblings.reduce(function (total, item) { return total + width(item) + px(host.columnGap) }, 0)
+          var minChip = Math.min(160, usable)
+          // A wrapping dock can give the chip its own row when there is no usable shared row.
+          if (host.flexWrap === 'nowrap' || usable - occupied >= minChip) { usable -= occupied }
+        }
+        var border = px(css.paddingLeft) + px(css.paddingRight) + px(css.borderLeftWidth) + px(css.borderRightWidth)
+        var budget = usable - border - width(children[children.length - 1])
+        var shown = 0
+        for (var i = 0; i < children.length - 1; i++) {
+          budget -= children[i].getBoundingClientRect().width + gap
+          // Required status and the first configured field may be shortened.
+          if (i > fixedCount && budget < -0.5) { break }
+          shown++
+        }
+        setCount(shown)
+      }
+
+      fit()
+      var observer = observeLayout([container].concat(Array.from(children)), fit, report)
+      if (observer) {
+        function observeItems() {
+          layoutItems(container).forEach(function (item) {
+            if (item !== wrap && !item.contains(wrap)) { observer.observe(item) }
+          })
+        }
+        var mutations
+        function observeMutations() {
+          observeItems()
+          if (!props.preview && typeof MutationObserver === 'function') {
+            mutations = new MutationObserver(guardLayout(function (records) {
+              if (records.some(function (record) { return !wrap.contains(record.target) })) {
+                observeItems()
+                fit()
+              }
+            }, report))
+            mutations.observe(container, { childList: true, subtree: true })
+          }
+        }
+        guardLayout(observeMutations, report)()
+        return function () {
+          if (mutations) { mutations.disconnect() }
+          observer.disconnect()
+        }
+      }
+      var onResize = guardLayout(fit, report)
+      window.addEventListener('resize', onResize)
+      return function () { window.removeEventListener('resize', onResize) }
+    }, [keys, fixedCount, props.preview, report])
+
+    var visible = items.slice(0, count)
+    var labels = [props.T('chipName')].concat(visible.map(function (item) { return item.label })
+      .filter(function (label) { return label && label !== props.T('chipName') }))
+    var label = labels.join(' · ')
+    function renderRow(list, sizing) {
+      return h('span', {
+        ref: sizing ? measureRef : visibleRef,
+        className: 'nt-chip-row ' + (sizing ? 'nt-chip-measure' : 'nt-chip-visible'),
+        'aria-hidden': 'true'
+      }, list.map(function (item) {
+        return h('span', { key: item.id, className: 'nt-chip-item ' + (item.className || ''),
+          'data-field': sizing ? undefined : item.id }, item.content)
+      }), h('span', { className: 'nt-caret' }, props.open ? '▲' : '▼'))
+    }
+
+    return h('div', {
+      className: 'nt-chip nt-chip--' + props.cfg.mode + (props.preview ? ' nt-preview-chip' : ''),
+      'data-density': props.cfg.density,
+      ref: props.anchorRef,
+      role: props.preview ? 'img' : 'button',
+      tabIndex: props.preview ? undefined : 0,
+      'aria-expanded': props.preview ? undefined : props.open,
+      'aria-label': props.preview ? props.T('chipPreview') + ' · ' + label : label,
+      title: props.preview ? undefined : label,
+      onClick: props.onClick,
+      onKeyDown: props.onKeyDown
+    }, renderRow(items, true), renderRow(visible, false))
+  }
+
+  return { Chip }
+}

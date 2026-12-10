@@ -5,6 +5,7 @@ import { mkdtempSync } from 'node:fs'
 import { readFile, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { fileURLToPath } from 'node:url'
 import vm from 'node:vm'
 
 const [baseline, candidate, mode = 'full'] = process.argv.slice(2)
@@ -25,11 +26,23 @@ function recordPhase(kind, result) {
   }
 }
 
-function core(source) {
+async function core(source) {
   const sample = { window: { __ModuleLoader__: { load(module) { sample.factory = module.factory } } } }
   const marker = '    // ---------- plugin ----------'
-  assert(source.includes(marker))
-  vm.runInNewContext(source.replace(marker, '    globalThis.bench = { cloneDefaults, compute };\n' + marker), sample)
+  if (source.includes(marker)) {
+    vm.runInNewContext(source.replace(marker, '    globalThis.bench = { cloneDefaults, compute };\n' + marker), sample)
+  } else {
+    const root = new URL('../', import.meta.url)
+    assert.equal(source, await readFile(new URL('client.js', root), 'utf8'),
+      'Benchmark source must match the modular client in the tested tarball')
+    const { build } = await import('esbuild')
+    const { outputFiles: [fixture] } = await build({
+      stdin: { contents: "export { cloneDefaults } from './src/core/config.js'; export { compute } from './src/core/income.js'",
+        resolveDir: fileURLToPath(root) },
+      globalName:'bench', bundle:true, format:'iife', write:false
+    })
+    vm.runInNewContext(fixture.text + '\n' + source, sample)
+  }
   const initialize = Array.from({ length: 300 }, () => {
     const start = performance.now()
     sample.factory(() => ({}))
@@ -48,7 +61,7 @@ function core(source) {
 }
 for (const path of [baseline, candidate]) {
   const pkg = JSON.parse(execFileSync('tar', ['-xzOf', path, 'package/package.json'], { encoding: 'utf8' }))
-  const results = core(execFileSync('tar', ['-xzOf', path, 'package/client.js'], { encoding: 'utf8' }))
+  const results = await core(execFileSync('tar', ['-xzOf', path, 'package/client.js'], { encoding: 'utf8' }))
   out('core-ms', { version: pkg.version, ...results })
 }
 

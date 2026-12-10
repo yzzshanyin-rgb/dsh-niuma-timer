@@ -2,7 +2,7 @@
 
 DeepSeek Harness（DSH）插件，在会话输入框上方显示基于计划工时的收入预估，并提供工作日日历、今日时间轴、下班提醒与主动加班计时。
 
-当前版本 `1.9.2`
+当前版本 `1.10.0`
 
 [安装与排查](#安装)
 
@@ -231,11 +231,14 @@ tarball="$(npm pack --silent)" &&
 
 ## 开发与打包
 
-源码即产物，无需构建。打包前会核对 `package.json`、README 当前版本和 CHANGELOG 最新版本。将 `[Unreleased]` 整理成正式版本后即可打包。
+开发源码位于 `src/`。构建生成仓库中的 `client.js`，供 DSH 和发布包直接使用。安装插件无需另外构建。打包前会检查产物及 `package.json`、README、CHANGELOG 的版本一致性。开发时修改源码后请同步提交生成的 `client.js`。 [架构与构建说明](docs/architecture.md)
 
 `assets/icon-180.png` 是供插件市场从 GitHub 读取的卡片图标。安装包使用 `icon.svg`。
 
 ```bash
+npm ci
+npm run build
+npm run check:build
 npm run test:unit
 npm run check:version
 npm pack --dry-run

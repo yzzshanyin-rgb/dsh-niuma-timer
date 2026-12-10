@@ -1,0 +1,470 @@
+import { getDayType, monthWorkdays } from '../../core/calendar.js'
+import { CHIP_FIELDS, DENSITIES, FIELD_HINTS, FIELD_LABELS, LEADS, MODES, MONEY_FIELDS, PLACES, THEMES } from '../../core/config.js'
+import { dateKey } from '../../core/date.js'
+
+export function createSettings({ React, h, notificationPermission, systemNotify }, Chip, Preview) {
+  const memo = typeof React.memo === 'function' ? React.memo : component => component
+
+  function Day(props) {
+    return h('span', { className: 'nt-day ' + props.kind })
+  }
+
+  const ScheduleFields = memo(function ScheduleFields(props) {
+    var T = props.T
+    function field(key, label, type, step, min) {
+      var id = props.prefix + key
+      var invalid = key === props.errorField
+      var masked = key === 'salary' && props.hideMoney
+      return h('div', { className: 'nt-field' },
+        h('label', { htmlFor: id }, T(label)),
+        h('input', {
+          id: id,
+          type: masked ? 'password' : type,
+          inputMode: masked ? 'decimal' : undefined,
+          autoComplete: key === 'salary' ? 'off' : undefined,
+          value: masked ? undefined : props.draft[key],
+          key: masked ? 'masked' : 'visible',
+          placeholder: masked ? T('diagMaskedPay') : undefined,
+          step: step,
+          min: min,
+          'aria-invalid': invalid || undefined,
+          'aria-describedby': invalid ? id + '-error' : undefined,
+          onChange: function (e) {
+            var value = e.target.value
+            props.onChange(key, masked && !value ? String(props.savedSalary ?? '') : value)
+          }
+        }),
+        invalid ? h('span', { id: id + '-error', className: 'nt-err' }, props.errorText) : null)
+    }
+
+    return h(React.Fragment, null,
+      h('div', { className: 'nt-row' }, field('salary', 'salaryLabel', 'number', 0.01, 0.01)),
+      h('div', { className: 'nt-row2' }, field('start', 'startLabel', 'time'), field('end', 'endLabel', 'time')),
+      h('div', { className: 'nt-row2' }, field('breakStart', 'breakStartLabel', 'time'),
+        field('breakMin', 'breakMinLabel', 'number', 1, 0)))
+  })
+
+  function Settings(props) {
+    var T = props.T
+    var cfg = props.cfg
+    var draft = props.draft
+    var setDraft = props.setDraft
+
+    const patch = React.useCallback(function (key, value) {
+      setDraft(function (prev) {
+        var next = {}
+        for (var k in prev) { next[k] = prev[k] }
+        next[key] = value
+        return next
+      })
+      props.onEdit()
+    }, [setDraft, props.onEdit])
+
+    React.useLayoutEffect(function () {
+      if (!props.focusRequest) { return }
+      var el = document.getElementById('nt-in-' + props.focusRequest.field)
+      if (el) { el.focus() }
+    }, [props.focusRequest])
+
+    return h('div', { className: 'nt-form' },
+      h(Sect, {
+        title: T('sectBasic'),
+        flag: props.dirty ? T('unsaved') : T('needsSave'),
+        note: T('sectBasicNote')
+      },
+        h(ScheduleFields, { T: T, draft: draft, hideMoney: cfg.hideMoney, savedSalary: cfg.salary, prefix: 'nt-in-', onChange: patch }),
+        h('span', { id: 'nt-in-calendar', tabIndex: -1, className: 'nt-dot-title nt-cal-heading',
+          style: { margin: '11px 0 2px' } }, T('workdaysLabel')),
+        h(MonthCalendar, {
+          T: T,
+          overrides: cfg.overrides || {},
+          now: props.calendarDay,
+          resetView: props.focusRequest && props.focusRequest.field === 'calendar' ? props.focusRequest : null,
+          onSet: props.onSetDays
+        }),
+
+        h(Preview, {
+          T: T,
+          cfg: cfg,
+          draft: draft,
+          hideMoney: props.hideMoney,
+          isSample: props.isSample,
+          now: props.now
+        }),
+
+        h('div', { className: 'nt-err' }, props.errMsg),
+        h('div', { className: 'nt-actions' },
+          props.saved ? h('span', { className: 'nt-hint', style: { alignSelf: 'center', marginRight: 'auto' } }, T('saved')) : null,
+          h('button', { className: 'nt-btn primary', type: 'button', onClick: props.onSubmit }, T('save')))
+      )
+    )
+  }
+
+  // ---------- display settings ----------
+  // 「显示方案 / 字段 / 密度 / 位置 / 隐藏」都在这一块里改，改完立即生效并落盘。
+  function Seg(props) {
+    var T = props.T
+    var options = props.options   // [[value, labelKey], ...]
+    var value = props.value
+    return h('div', { className: 'nt-seg', role: 'group', 'aria-label': props.label },
+      options.map(function (pair) {
+        var v = pair[0]
+        var on = v === value
+        return h('button', {
+          key: v,
+          type: 'button',
+          'aria-pressed': on,
+          onClick: function () { props.onChange(v) }
+        }, T(pair[1]))
+      })
+    )
+  }
+  function DisplaySettings(props) {
+    var T = props.T
+    var cfg = props.cfg
+    var onChange = props.onChange
+
+    var modes = [['mini', 'modeMini'], ['full', 'modeFull'], ['fun', 'modeFun']]
+    var modeHints = { mini: 'modeMiniHint', full: 'modeFullHint', fun: 'modeFunHint' }
+    var fields = CHIP_FIELDS[cfg.mode]
+
+    function toggleField(id) {
+      var patch = { fields: {} }
+      patch.fields[id] = !cfg.fields[id]
+      onChange(patch)
+    }
+
+
+    return h('div', { className: 'nt-display' },
+      h(Sect, {
+        title: T('sectDisplay'),
+        flag: T('instantSave'),
+        note: T('sectDisplayNote')
+      }),
+      h('div', { className: 'nt-rowseg' },
+        h('label', null, T('themeLabel')),
+        h(Seg, {
+          T: T,
+          label: T('themeLabel'),
+          value: cfg.theme,
+          options: [['auto', 'themeAuto'], ['light', 'themeLight'], ['dark', 'themeDark']],
+          onChange: function (v) { onChange({ theme: v }) }
+        })
+      ),
+      h('span', { className: 'nt-dot-title', style: { margin: '8px 0 6px' } }, T('mode')),
+      h('div', { className: 'nt-modes' },
+        modes.map(function (pair) {
+          var on = cfg.mode === pair[0]
+          return h('button', {
+            key: pair[0],
+            type: 'button',
+            'aria-pressed': on,
+            onClick: function () { onChange({ mode: pair[0] }) }
+          }, T(pair[1]))
+        })
+      ),
+      h('p', { className: 'nt-modehint' }, T(modeHints[cfg.mode] || 'modeFullHint')),
+
+      h('div', { className: 'nt-rowseg' },
+        h('label', null, T('densityLabel')),
+        h(Seg, {
+          T: T,
+          label: T('densityLabel'),
+          value: cfg.density,
+          options: [['compact', 'densityCompact'], ['cozy', 'densityCozy']],
+          onChange: function (v) { onChange({ density: v }) }
+        })
+      ),
+      h('div', { className: 'nt-rowseg' },
+        h('label', null, T('placeLabel')),
+        h(Seg, {
+          T: T,
+          label: T('placeLabel'),
+          value: cfg.place,
+          options: [['left', 'placeLeft'], ['center', 'placeCenter'], ['right', 'placeRight']],
+          onChange: function (v) { onChange({ place: v }) }
+        })
+      ),
+
+      h('span', { className: 'nt-dot-title', style: { margin: '10px 0 6px' } }, T('fieldsLabel')),
+      h('div', { className: 'nt-checks' },
+        fields.map(function (id) {
+          var hint = FIELD_HINTS[id]
+          var labelId = 'nt-chip-field-' + id
+          var hintId = labelId + '-hint'
+          return h('label', { key: id, className: 'nt-check' },
+            h('input', {
+              type: 'checkbox',
+              checked: cfg.fields[id] === true,
+              disabled: cfg.hideMoney && MONEY_FIELDS.indexOf(id) >= 0,
+              'aria-labelledby': labelId,
+              'aria-describedby': hint ? hintId : undefined,
+              onChange: function () { toggleField(id) }
+            }),
+            h('span', null, h('span', { id: labelId }, T(FIELD_LABELS[id])),
+              hint ? h('small', { id: hintId, className: 'nt-field-hint' }, T(hint)) : null))
+        })
+      ),
+      cfg.hideMoney ? h('p', { className: 'nt-note' }, T('fieldPrivacyHint')) : null,
+      h('p', { className: 'nt-note' }, T('chipPreview')),
+      h(Chip, { preview: true, cfg: cfg, model: props.chipModel, T: T }),
+
+      h('label', { className: 'nt-switch' },
+        h('input', {
+          type: 'checkbox',
+          checked: cfg.hideMoney === true,
+          onChange: function () { onChange({ hideMoney: !cfg.hideMoney }) }
+        }),
+        h('span', null, T('hideMoneyLabel'))
+      ),
+      h('label', { className: 'nt-switch' },
+        h('input', {
+          type: 'checkbox',
+          checked: false,
+          onChange: function () { onChange({ hidden: true }) }
+        }),
+        h('span', null, T('hideChipLabel'))
+      ),
+      h('p', { className: 'nt-hint', style: { margin: '-2px 0 0' } }, T('hideChipHint'))
+    )
+  }
+  // ---------- 下班保护设置 ----------
+  // 三项独立开关，默认全关；这里只改提醒策略，不碰排班与收入。
+  const NotifySettings = memo(function NotifySettings(props) {
+    var T = props.T
+    var notify = props.cfg.notify
+    var state = React.useState(null)
+    var test = state[0]
+    var setTest = state[1]
+    var permission = notificationPermission()
+
+    function testReminder() {
+      var current = notificationPermission()
+      if (current !== 'permissionGranted') {
+        setTest({ key: 'testUnavailable', permission: current })
+        return
+      }
+      var result = { key: 'testRequested' }
+      setTest(result)
+      var sent = systemNotify(T('notifyTitle'), T('testMessage'), 'test', function () {
+        setTest(function (previous) { return previous === result ? { key: 'testFailed' } : previous })
+      })
+      if (!sent) { setTest({ key: 'testFailed' }) }
+    }
+
+    function patch(part) { props.onChange({ notify: part }) }
+    function toggle(key) {
+      var p = {}
+      p[key] = !(notify[key] === true)
+      patch(p)
+    }
+
+    return h('div', { className: 'nt-display' },
+      h(Sect, {
+        title: T('sectNotify'),
+        flag: T('instantSave'),
+        note: T('sectNotifyNote')
+      }),
+
+      h('label', { className: 'nt-switch' },
+        h('input', {
+          type: 'checkbox',
+          checked: notify.preEnd === true,
+          onChange: function () { toggle('preEnd') }
+        }),
+        h('span', null, T('preEndLabel'))
+      ),
+      h('div', { className: 'nt-rowseg' },
+        h('label', null, T('leadLabel')),
+        h(Seg, {
+          T: T,
+          label: T('leadLabel'),
+          value: String(notify.lead),
+          options: [['5', 'lead5'], ['10', 'lead10'], ['15', 'lead15'], ['30', 'lead30']],
+          onChange: function (v) { patch({ lead: Number(v) }) }
+        })
+      ),
+      h('label', { className: 'nt-switch' },
+        h('input', {
+          type: 'checkbox',
+          checked: notify.atEnd === true,
+          onChange: function () { toggle('atEnd') }
+        }),
+        h('span', null, T('atEndLabel'))
+      ),
+      h('label', { className: 'nt-switch' },
+        h('input', {
+          type: 'checkbox',
+          checked: notify.overtime === true,
+          onChange: function () { toggle('overtime') }
+        }),
+        h('span', null, T('overtimeLabel'))
+      ),
+      h('p', { className: 'nt-note' }, T('overtimeHint')),
+      /* 状态 + 测试合成一个紧凑块：三段独立说明曾把「发送测试提醒」挤出可视区。 */
+      h('div', { className: 'nt-notify-state' },
+        h('p', { className: 'nt-note' }, T('panelReminder', {
+          state: T(notify.preEnd || notify.atEnd ? 'reminderOn' : 'reminderOff')
+        }), ' · ', T('systemReminder', { state: T(permission) })),
+        h('div', { className: 'nt-actions', style: { justifyContent: 'flex-start', marginTop: '2px' } },
+          h('button', { className: 'nt-btn', type: 'button', onClick: testReminder }, T('testReminder')))),
+      h('p', { className: 'nt-note', style: { marginBottom: '0' } }, T('notifyNote'), ' ', T('reminderAvailability')),
+      h('div', { role: 'status', 'aria-atomic': 'true' }, test ? h('div', { className: 'nt-pv' },
+        h('strong', null, T('testMessage')),
+        h('p', { className: 'nt-note' }, T(test.key, { state: test.permission ? T(test.permission) : '' }))) : null)
+    )
+  })
+  // ---------- 设置分区 ----------
+  // 三个分区共用同一套标题 + 一句说明 + 保存方式标记。分区只做组织，不新增能力：
+  // 「基础设置」影响收入与工时（要点保存），「显示偏好」「下班保护」改完立即生效。
+  function Sect(props) {
+    return h('div', { className: 'nt-sect' },
+      h('div', { className: 'nt-sect-head' },
+        h('span', { className: 'nt-sect-title' }, props.title),
+        props.flag ? h('span', { className: 'nt-sect-flag' }, props.flag) : null
+      ),
+      props.note ? h('p', { className: 'nt-sect-note' }, props.note) : null,
+      props.children
+    )
+  }
+
+  const MonthCalendar = memo(function MonthCalendar(props) {
+    var T = props.T
+    var overrides = props.overrides
+    var now = props.now
+    var viewState = React.useState(null)
+    var view = viewState[0] || now
+    var setView = viewState[1]
+    var multiState = React.useState(false)
+    var multi = multiState[0]
+    var setMulti = multiState[1]
+    var selection = React.useState([])
+    var selected = selection[0]
+    var setSelected = selection[1]
+    var confirmState = React.useState(false)
+    var confirming = confirmState[0]
+    var setConfirming = confirmState[1]
+    var errorState = React.useState(false)
+    var failed = errorState[0]
+    var setFailed = errorState[1]
+    var clearRef = React.useRef(null)
+    var confirmRef = React.useRef(null)
+    var y = view.getFullYear()
+    var m = view.getMonth()
+    var prefix = dateKey(new Date(y, m, 1)).slice(0, 7)
+    var monthLabel = T('calendarMonth', { y: y, m: m + 1 })
+    var isCurrentMonth = y === now.getFullYear() && m === now.getMonth()
+    var customDays = Object.keys(overrides).filter(function (key) { return key.slice(0, 7) === prefix })
+    var picked = selected.filter(function (key) { return key.slice(0, 7) === prefix })
+    var days = new Date(y, m + 1, 0).getDate()
+    var lead = (new Date(y, m, 1).getDay() + 6) % 7
+    var week = T('calWd').split('|')
+    var currentMonth = dateKey(now).slice(0, 7)
+
+    function resetSelection() {
+      setSelected([])
+      setConfirming(false)
+      setFailed(false)
+    }
+
+    React.useEffect(function () {
+      if (props.resetView) {
+        setView(null)
+        resetSelection()
+      }
+    }, [props.resetView])
+    React.useEffect(function () {
+      if (!viewState[0]) { resetSelection() }
+    }, [currentMonth])
+    React.useLayoutEffect(function () {
+      if (confirming && confirmRef.current) { confirmRef.current.focus() }
+    }, [confirming])
+
+    function changeMonth(value) {
+      setView(value)
+      resetSelection()
+    }
+
+    async function apply(keys, kind) {
+      if (!await props.onSet(keys, kind)) {
+        setFailed(true)
+        return false
+      }
+      resetSelection()
+      return true
+    }
+
+    function pick(key) {
+      setFailed(false)
+      setSelected(function (previous) {
+        var hasKey = previous.indexOf(key) >= 0
+        if (!multi) { return hasKey ? [] : [key] }
+        return hasKey ? previous.filter(function (value) { return value !== key }) : previous.concat(key)
+      })
+    }
+
+    var cells = week.map(function (label, i) { return h('span', { key: 'w' + i, className: 'nt-cal-wd' }, label) })
+    for (var i = 0; i < lead; i++) { cells.push(h('span', { key: 'b' + i })) }
+    for (var d = 1; d <= days; d++) {
+      let date = new Date(y, m, d)
+      let key = dateKey(date)
+      var kind = getDayType(overrides, date)
+      var custom = !!overrides[key]
+      var today = key === dateKey(now)
+      cells.push(h('button', {
+        key: key, type: 'button',
+        className: 'nt-cal-d ' + kind + (custom ? ' custom' : '') + (today ? ' today' : ''),
+        'aria-pressed': picked.indexOf(key) >= 0,
+        'aria-current': today ? 'date' : undefined,
+        'aria-label': key + ' · ' + T(kind === 'work' ? 'calWork' : 'calRest') + (custom ? ' · ' + T('calCustom') : ''),
+        onClick: function () { pick(key) }
+      }, String(d)))
+    }
+
+    function action(label, kind) {
+      return h('button', {
+        className: 'nt-cal-btn', type: 'button', disabled: !picked.length,
+        onClick: function () { apply(picked, kind) }
+      }, T(label))
+    }
+
+    return h('div', null,
+      h('div', { className: 'nt-cal-bar' },
+        h('button', { className: 'nt-cal-btn', type: 'button', 'aria-label': T('calendarPrev'),
+          onClick: function () { changeMonth(new Date(y, m - 1, 1)) } }, '‹'),
+        h('strong', { 'aria-live': 'polite' }, monthLabel),
+        h('button', { className: 'nt-cal-btn', type: 'button', 'aria-label': T('calendarNext'),
+          onClick: function () { changeMonth(new Date(y, m + 1, 1)) } }, '›'),
+        !isCurrentMonth ? h('button', { className: 'nt-cal-btn', type: 'button',
+          onClick: function () { changeMonth(null) } }, T('calendarCurrent')) : null),
+      h('p', { className: 'nt-note' }, T('calTotal', { n: monthWorkdays(view, overrides) }), ' · ',
+        T('calendarOverrides', { n: customDays.length })),
+      h('div', { className: 'nt-cal' }, cells),
+      h('div', { className: 'nt-cal-bar' },
+        h('button', { className: 'nt-cal-btn', type: 'button', 'aria-pressed': multi,
+          onClick: function () { setMulti(!multi); resetSelection() } }, T('calendarMulti')),
+        multi ? h('button', { className: 'nt-cal-btn', type: 'button',
+          onClick: function () { setMulti(false); resetSelection() } }, T('calendarCancel')) : null,
+        h('span', { className: 'nt-cal-sel', 'aria-live': 'polite' }, T('calendarPicked', { n: picked.length }))),
+      h('div', { className: 'nt-cal-bar' },
+        action('calSetWork', 'work'), action('calSetRest', 'rest'), action('calReset', null)),
+      h('div', { className: 'nt-cal-legend' },
+        h('span', null, h('i', { className: 'work' }), T('calWork')),
+        h('span', null, h('i', { className: 'rest' }), T('calRest')),
+        h('span', null, h('i', { className: 'custom' }), T('calCustom'))),
+      h('p', { className: 'nt-sect-note' }, T('calNote')),
+      h('button', { className: 'nt-cal-btn', type: 'button', ref: clearRef, disabled: !customDays.length,
+        'aria-expanded': confirming && customDays.length > 0,
+        onClick: function () { setFailed(false); setConfirming(true) } }, T('calendarClear')),
+      confirming && customDays.length ? h('div', { className: 'nt-pv', role: 'group', 'aria-label': T('calendarClear') },
+        h('p', { className: 'nt-note' }, T('calendarConfirm', { month: monthLabel })),
+        h('div', { className: 'nt-cal-bar' },
+          h('button', { className: 'nt-cal-btn', type: 'button', ref: confirmRef,
+            onClick: function () { setConfirming(false); setFailed(false); clearRef.current.focus() } }, T('calendarAbort')),
+          h('button', { className: 'nt-btn primary', type: 'button',
+            onClick: function () { apply(customDays, null) } }, T('calendarConfirmAction')))) : null,
+      failed ? h('p', { className: 'nt-err', role: 'alert' }, T('errSave')) : null)
+  })
+
+  return { Settings, ScheduleFields, DisplaySettings, NotifySettings, Day }
+}

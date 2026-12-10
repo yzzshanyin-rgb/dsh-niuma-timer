@@ -1,6 +1,6 @@
 {
   "name": "dsh-niuma-timer",
-  "version": "1.9.2",
+  "version": "1.10.0",
   "private": false,
   "type": "module",
   "description": "DSH 插件 · 按月薪与计划工时实时预估收入，提供工作日历、下班提醒与主动加班计时。浏览器本地运行，零第三方运行时依赖。",
@@ -66,9 +66,14 @@
   "author": "yzzshanyin-rgb",
   "scripts": {
     "check:version": "node scripts/check-version.js",
-    "prepack": "node scripts/check-version.js --quiet",
+    "prepack": "node scripts/check-version.js --quiet && npm run check:build",
     "test": "node --test",
     "test:unit": "npm test && node --test scripts/package-check.mjs",
-    "test:all": "npm run test:unit && node --test scripts/browser-check.mjs"
+    "test:all": "npm run test:unit && node --test scripts/browser-check.mjs",
+    "build": "node scripts/build-client.mjs",
+    "check:build": "node scripts/build-client.mjs --check"
+  },
+  "devDependencies": {
+    "esbuild": "0.25.12"
   }
 }

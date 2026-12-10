@@ -1,0 +1,894 @@
+import { CLIENT_VERSION } from '../version.js'
+import { getDayType, monthWorkdays, workdaysBeforeToday } from '../core/calendar.js'
+import { blankConfig, CHIP_FIELDS, cloneDefaults, draftErrorField, draftOf, ERR_KEY, sameDraft, validSalary, validateDraft } from '../core/config.js'
+import { dateKey } from '../core/date.js'
+import { compute } from '../core/income.js'
+import { overtimeIsValid } from '../core/overtime.js'
+import { nextClockTime, reminderKind } from '../core/reminder.js'
+import { timelineOf } from '../core/schedule.js'
+import { resolveTheme, systemPrefersDark } from '../host/theme.js'
+import { OVERTIME_SIGNAL } from '../services/overtime-service.js'
+import { DATA_SIGNAL } from '../services/storage.js'
+import { clockTxt, countdownTxt, currency, durTxt, money } from './format.js'
+import { overlayBottom, watchAnchor } from './layout.js'
+import { createLatestCallback } from './hooks/latest-callback.js'
+import { chipFields, createChip } from './components/chip.js'
+import { createDiagnostics } from './components/diagnostics.js'
+import { createEstimate } from './components/estimate.js'
+import { createOverlays } from './components/overlays.js'
+import { createSettings } from './components/settings.js'
+
+export function createTimer(host, services) {
+  const { React, h, readLocale, subscribeLocale, translate, systemNotify } = host
+  const { clock, store, overtime, reminders } = services
+  const { loadConfig, commitPatch, readLegacyConfig } = store
+  const { changeOvertime } = overtime
+  const { deliverReminder, localReminders, pendingLedgerSync, syncPendingLedger } = reminders
+  const { planClock, subscribeClock } = clock
+  const { DiagnosticCopy, layoutDiagnostics, PluginBoundary, DiagnosticContext } = createDiagnostics(host, CLIENT_VERSION)
+  const { Chip } = createChip(host, layoutDiagnostics)
+  const { Timeline, Preview, EstimateBasis } = createEstimate(host)
+  const { Settings, ScheduleFields, DisplaySettings, NotifySettings, Day } = createSettings(host, Chip, Preview)
+  const { FloatingPanel, LeaveConfirm, Onboard, Reminder, Toast } = createOverlays(host, layoutDiagnostics, Preview, ScheduleFields)
+  const useLatestCallback = createLatestCallback(React)
+
+  function NiumaTimer() {
+    var report = layoutDiagnostics()
+    var cfgState = React.useState(function () {
+      return { cfg: blankConfig(), state: 'empty', revision: 0 }
+    })
+    var snapshot = cfgState[0], setSnapshot = cfgState[1]
+    var cfg = snapshot.cfg
+    var trusted = snapshot.state === 'valid'
+    var openState = React.useState(false)
+    var open = openState[0]
+    var setOpen = openState[1]
+    var formState = React.useState(false)
+    var showForm = formState[0]
+    var setShowForm = formState[1]
+    var displayState = React.useState(false)
+    var showDisplay = displayState[0]
+    var setShowDisplay = displayState[1]
+    var notifyState = React.useState(false)
+    var showNotify = notifyState[0]
+    var setShowNotify = notifyState[1]
+    var bannerState = React.useState(null)
+    var banner = bannerState[0]
+    var setBanner = bannerState[1]
+    var tickState = React.useState(function () { return clock.now() })
+    var tick = tickState[0]
+    var setTick = tickState[1]
+    var overtimeState = React.useState(null)
+    var overtimeRecord = overtimeState[0]
+    var overtime = overtimeRecord?.entry
+    var overtimePending = React.useRef(false)
+    var overtimeError = React.useState('')
+    // 草稿放在这里而不是 Settings 里面：切分区、关面板都不会丢，
+    // 「继续编辑」才能真的回到原处；「放弃修改」只要重设草稿即可。
+    var draftState = React.useState(function () { return draftOf(cfg) })
+    var draft = draftState[0]
+    var draftRef = React.useRef(draft)
+    const setDraft = React.useCallback(function (update) {
+      var next = typeof update === 'function' ? update(draftRef.current) : update
+      draftRef.current = next
+      draftState[1](next)
+    }, [draftState[1]])
+    var errState = React.useState('')
+    var errMsg = errState[0]
+    var setErr = errState[1]
+    var savedState = React.useState(false)
+    var savedFlag = savedState[0]
+    var setSavedFlag = savedState[1]
+    var leaveState = React.useState(false)
+    var askLeave = leaveState[0]
+    var setAskLeave = leaveState[1]
+    var pendState = React.useState('none')
+    var pending = pendState[0]
+    var setPending = pendState[1]
+    var guideState = React.useState(false)
+    var showGuide = guideState[0]
+    var setShowGuide = guideState[1]
+    var chipRef = React.useRef(null)
+    var visibilityFocus = React.useRef(null)
+    React.useLayoutEffect(function () {
+      // Only a local, successfully saved visibility change moves focus.
+      if (visibilityFocus.current !== cfg.hidden) { return }
+      visibilityFocus.current = null
+      if (chipRef.current) { chipRef.current.focus({ preventScroll: true }) }
+    }, [cfg.hidden])
+
+    // 外观：跟随系统时监听 prefers-color-scheme 的 change，系统切换无需刷新。
+    var sysState = React.useState(systemPrefersDark)
+    var sysDark = sysState[0]
+    var setSysDark = sysState[1]
+    // 轻提示：同一时刻只有一条，新的替换旧的（不堆叠）。
+    var toastState = React.useState(null)
+    var toast = toastState[0]
+    var setToast = toastState[1]
+    var toastTimer = React.useRef(null)
+    var toastSeq = React.useRef(0)
+    // REQ-02：提醒条可见时，Toast 抬到提醒上方；高度用实测值，不写死。
+    var remHState = React.useState(0)
+    var reminderH = remHState[0]
+    var setReminderH = remHState[1]
+    var toastHeight = React.useState(0)
+    var overlayGap = banner && toast ? 12 : 0
+    var toastExtra = banner ? reminderH + overlayGap : 0
+    var overlayHeight = (banner ? reminderH : 0) + (toast ? toastHeight[0] : 0) + overlayGap
+    var overlayOffset = React.useState(12)
+    var overlayVisible = Boolean(banner || toast)
+    React.useLayoutEffect(function () {
+      if (!overlayVisible) { return }
+      var anchor = chipRef.current
+      return watchAnchor(anchor, function () {
+        overlayOffset[1](overlayBottom(anchor, window.innerHeight, overlayHeight))
+      }, report)
+    }, [overlayVisible, overlayHeight, cfg.hidden, cfg.place, open, report])
+
+    function showToast(text, kind) {
+      if (!text) { return }
+      if (toastTimer.current) { clearTimeout(toastTimer.current) }
+      toastSeq.current = toastSeq.current + 1
+      setToast({ text: text, kind: kind === 'err' ? 'err' : 'ok', seq: toastSeq.current })
+      toastTimer.current = setTimeout(function () {
+        setToast(null)
+        toastTimer.current = null
+      }, 2400)
+    }
+
+    React.useEffect(function () {
+      try {
+        if (typeof window === 'undefined' || !window.matchMedia) { return undefined }
+        var mq = window.matchMedia('(prefers-color-scheme: dark)')
+        var onChange = function (e) { setSysDark(e && e.matches === true) }
+        setSysDark(mq.matches === true)
+        if (mq.addEventListener) { mq.addEventListener('change', onChange) }
+        else if (mq.addListener) { mq.addListener(onChange) }
+        return function () {
+          if (mq.removeEventListener) { mq.removeEventListener('change', onChange) }
+          else if (mq.removeListener) { mq.removeListener(onChange) }
+        }
+      } catch (e) { return undefined }
+    }, [])
+
+    React.useEffect(function () {
+      return function () { if (toastTimer.current) { clearTimeout(toastTimer.current) } }
+    }, [])
+
+    var mounted = React.useRef(false)
+    var mountVersion = React.useRef(0)
+    var channel = React.useRef(null)
+    var snapshotRef = React.useRef(snapshot)
+    var draftBase = React.useRef(snapshot)
+    var readyState = React.useState(false)
+    var ready = readyState[0], setReady = readyState[1]
+    var problemState = React.useState('')
+    var problem = problemState[0], setProblem = problemState[1]
+    var newerState = React.useState(false)
+    var newer = newerState[0], setNewer = newerState[1]
+    var conflictState = React.useState(null)
+    var conflict = conflictState[0], setConflict = conflictState[1]
+    var conflictRef = React.useRef(null)
+    React.useLayoutEffect(function () {
+      if (conflict && open && conflictRef.current) { conflictRef.current.focus() }
+    }, [conflict, open])
+    var retryWrite = React.useRef(null)
+    var busy = React.useRef(false)
+    var openedRef = React.useRef(false)
+
+    var reminderTick = React.useRef(function () {})
+    var clockPolicy = React.useRef(null)
+    var visibleFields = CHIP_FIELDS[cfg.mode]
+    var liveClock = open || !cfg.hidden && (
+      !cfg.hideMoney && (cfg.fields.amount || visibleFields.includes('month') && cfg.fields.month) ||
+      visibleFields.includes('progress') && cfg.fields.progress
+    )
+    clockPolicy.current = {
+      cfg: cfg, live: liveClock, trusted: trusted && ready,
+      visible: !cfg.hidden || open
+    }
+
+    React.useEffect(function () {
+      return subscribeClock({
+        next: function (at) {
+          var policy = clockPolicy.current
+          var visible = document.visibilityState === 'visible' && policy.visible
+          return nextClockTime(at, policy.cfg, visible, policy.live, policy.trusted, localReminders)
+        },
+        refresh: function (at) {
+          if (document.visibilityState === 'visible') { setTick(at) }
+          reminderTick.current()
+        }
+      })
+    }, [])
+
+    React.useEffect(function () {
+      planClock(clock.now())
+      if (document.visibilityState === 'visible') { setTick(clock.now()) }
+      reminderTick.current()
+    }, [cfg, ready, open])
+
+    var localeState = React.useState(readLocale)
+    var locale = localeState[0]
+    var setLocale = localeState[1]
+    React.useEffect(function () {
+      return subscribeLocale(setLocale)
+    }, [])
+    var T = React.useCallback(function (key, vars) {
+      return translate(locale, key, vars)
+    }, [locale])
+
+    var now = new Date(tick)
+    var estimateConfig = trusted ? cfg : Object.assign({}, cfg, { salary: '', start: '', end: '' })
+    var tl = timelineOf(estimateConfig, now)
+    var todayKey = dateKey(now)
+    const calendarDay = React.useMemo(() => now, [todayKey])
+    var calendar = React.useMemo(function () {
+      return { total: monthWorkdays(now, cfg.overrides), elapsed: workdaysBeforeToday(now, cfg.overrides) }
+    }, [todayKey, cfg.overrides])
+    var r = compute(estimateConfig, now, tl, calendar)
+    var active = trusted && overtimeIsValid(overtime, cfg, now, r)
+    var statusKey = !trusted ? 'tlNoSchedule' : active ? 'stOvertime' : {
+      working: 'stWorking', break: 'stBreak', off: 'stOff', idle: 'stIdle',
+      rest: 'stRest', invalid: 'tlNoSchedule'
+    }[r.status]
+    var stampClass = 'nt-stamp' + (r.status === 'break' ? ' blue' : r.status === 'off' ? ' green'
+      : r.status === 'working' ? '' : ' grey')
+    var moneyHidden = cfg.hideMoney === true
+    var nt = resolveTheme(cfg.theme, sysDark)
+    var subLine = r.incomeIssue ? T(r.incomeIssue)
+      : r.status === 'rest' ? T('restLine')
+        : r.status === 'idle' ? T('idleLine', { t: cfg.start })
+          : r.status === 'off' ? T('offLineHid')
+            : T('workedLine', { a: durTxt(r.worked, T), b: durTxt(r.remainingWork, T) })
+    var capped = r.status === 'off' || r.status === 'rest'
+    var monthRatio = r.incomeIssue ? null : r.monthEarn / r.salary
+    var pastEndMins = Math.floor(r.pastEnd / 60)
+    var otLine = cfg.notify.overtime && r.status === 'off' && r.pastEnd > 0
+      ? h('div', { className: 'nt-ot' }, pastEndMins < 1
+        ? T('otJustNow') : T('otOvertime', { n: pastEndMins }))
+      : null
+
+    React.useEffect(function () {
+      if (ready && trusted) { refreshOvertime() }
+    }, [todayKey, snapshot.revision, ready, trusted, active])
+
+    function acceptConfig(saved, keepDraft) {
+      var previous = snapshotRef.current
+      if (saved.revision < previous.revision && saved.state !== 'corrupt' && saved.state !== 'unsupported') { return }
+      var edited = !sameDraft(draftRef.current, draftOf(draftBase.current.cfg))
+      if (!edited && !keepDraft) {
+        draftBase.current = saved
+        setDraft(draftOf(saved.cfg))
+      } else if (saved.revision !== draftBase.current.revision) {
+        setNewer(true)
+      }
+      snapshotRef.current = saved
+      setSnapshot(saved)
+      setProblem(saved.state === 'unavailable' ? 'storageUnavailable' : '')
+      if (saved.state !== 'empty' || saved.cfg.onboard === 'skipped') { setShowGuide(false) }
+    }
+
+    async function refreshConfig() {
+      var version = mountVersion.current
+      function live() { return mounted.current && version === mountVersion.current }
+      try {
+        var saved = await loadConfig(true)
+        if (!live()) { return }
+        if (saved.state === 'unavailable') {
+          setProblem('storageUnavailable')
+          setShowGuide(false)
+        } else {
+          acceptConfig(saved)
+          setShowGuide(saved.state === 'empty' && saved.cfg.onboard === 'none' && !openedRef.current)
+        }
+      } catch (e) {
+        if (live()) {
+          if (snapshotRef.current.revision === 0 && snapshotRef.current.raw === undefined) {
+            var legacy = readLegacyConfig()
+            if (legacy.state !== 'unavailable') { acceptConfig(legacy) }
+          }
+          setProblem('storageUnavailable')
+          setShowGuide(false)
+        }
+      } finally {
+        if (live()) { setReady(true) }
+      }
+    }
+
+    React.useEffect(function () {
+      mounted.current = true
+      mountVersion.current++
+      try {
+        if (typeof BroadcastChannel === 'function') {
+          channel.current = new BroadcastChannel(DATA_SIGNAL)
+          channel.current.onmessage = function (event) {
+            if (event.data === OVERTIME_SIGNAL) { refreshOvertime() }
+            else { refreshConfig() }
+          }
+        }
+      } catch (e) { /* Focus and storage events also refresh the authoritative record. */ }
+      function onStorage(event) {
+        if (event.key === OVERTIME_SIGNAL || event.key === null) { refreshOvertime() }
+        if (event.key === DATA_SIGNAL || event.key === null) { refreshConfig() }
+      }
+      function onResume() { refreshConfig(); refreshOvertime() }
+      window.addEventListener('storage', onStorage)
+      window.addEventListener('focus', onResume)
+      window.addEventListener('pageshow', onResume)
+      refreshConfig()
+      return function () {
+        mounted.current = false
+        window.removeEventListener('storage', onStorage)
+        window.removeEventListener('focus', onResume)
+        window.removeEventListener('pageshow', onResume)
+        if (channel.current) { channel.current.close(); channel.current = null }
+      }
+    }, [])
+
+    function announceRevision(revision) {
+      if (channel.current) {
+        try { channel.current.postMessage(revision) } catch (e) { /* storage event fallback */ }
+      }
+      try { localStorage.setItem(DATA_SIGNAL, JSON.stringify([revision, clock.now()])) }
+      catch (e) { /* Focus and pageshow still reload the record. */ }
+    }
+
+    function acceptOvertime(result) {
+      overtimeState[1](function (previous) {
+        return !previous || result.record.revision > previous.revision ? result.record : previous
+      })
+      if (result.status !== 'saved') { return }
+      try { channel.current?.postMessage(OVERTIME_SIGNAL) } catch (e) { /* Storage event fallback. */ }
+      try { localStorage.setItem(OVERTIME_SIGNAL, String(result.record.revision)) }
+      catch (e) { /* Resume reads the authoritative record. */ }
+    }
+
+    async function refreshOvertime() {
+      if (!mounted.current || snapshotRef.current.state !== 'valid') { return }
+      var version = mountVersion.current
+      try {
+        var result = await changeOvertime('recover')
+        if (mounted.current && version === mountVersion.current) { acceptOvertime(result) }
+      } catch (e) {
+        if (mounted.current && version === mountVersion.current) { overtimeError[1]('otSaveFailed') }
+      }
+    }
+
+    async function toggleOvertime() {
+      if (overtimePending.current) { return }
+      var action = active ? 'stop' : 'start'
+      var clicked = clock.now()
+      var version = mountVersion.current
+      function live() { return mounted.current && version === mountVersion.current }
+      overtimePending.current = true
+      try {
+        var known = overtimeRecord?.revision ? overtimeRecord : (await changeOvertime('recover')).record
+        var result = await changeOvertime(action, known.revision, clicked)
+        if (!live()) { return }
+        acceptOvertime(result)
+        setTick(clock.now())
+        var error = result.status === 'conflict' ? 'otConflict' : result.status === 'blocked' ? 'otSaveFailed' : ''
+        overtimeError[1](error)
+        if (result.status === 'saved') { showToast(T(action === 'stop' ? 'otStopped' : 'otStarted')) }
+      } catch (e) {
+        if (live()) { overtimeError[1]('otSaveFailed') }
+      } finally { overtimePending.current = false }
+    }
+
+    var overtimeControls = trusted && ready && !problem && r.status === 'off' && !r.incomeIssue ? h('div', { className: 'nt-actions' },
+      active ? h('span', { className: 'nt-note' }, T('otConfirmed', {
+        n: Math.floor((tick - Date.parse(overtime.confirmedAt)) / 60000)
+      })) : null,
+      overtimeError[0] ? h('span', { className: 'nt-err', role: 'alert' }, T(overtimeError[0])) : null,
+      overtimeError[0] === 'otSaveFailed' ? h(DiagnosticCopy, { T: T, code: 'OVERTIME_WRITE', storage: 'unavailable' }) : null,
+      h('button', { key: active ? 'stop' : 'start', className: 'nt-btn', type: 'button', onClick: toggleOvertime },
+        T(active ? 'otStop' : 'otStart'))
+    ) : null
+
+    var ledgerHealthy = React.useState(true)
+    function reminderCandidate(saved, at) {
+      if (!mounted.current || saved.state !== 'valid' || !saved.authoritative ||
+          !saved.cfg.notify.preEnd && !saved.cfg.notify.atEnd) { return null }
+      var date = new Date(at)
+      if (getDayType(saved.cfg.overrides, date) === 'rest') { return null }
+      var timeline = timelineOf(saved.cfg, date)
+      if (timeline.scheduleIssue) { return null }
+      var result = { untilEnd: Math.max(0, timeline.endSec - timeline.nowSec), pastEnd: timeline.nowSec - timeline.endSec }
+      var kind = reminderKind(saved.cfg.notify, result)
+      return kind ? { day: dateKey(date), kind: kind, revision: saved.revision, cfg: saved.cfg, result: result } : null
+    }
+
+    var lastReminderCheck = React.useRef(null)
+    reminderTick.current = function () {
+      var at = clock.now()
+      var candidate = ready && reminderCandidate(snapshotRef.current, at)
+      var version = mountVersion.current
+      function live() { return mounted.current && version === mountVersion.current }
+      function storageStatus(healthy) { if (live()) { ledgerHealthy[1](healthy) } }
+      if (!candidate || localReminders.has(candidate.day + ':' + candidate.kind)) {
+        if (pendingLedgerSync.size && (lastReminderCheck.current?.at ?? 0) + 15000 <= at) {
+          lastReminderCheck.current = { at: at }
+          syncPendingLedger(dateKey(new Date(at)), storageStatus)
+        }
+        return
+      }
+      var previous = lastReminderCheck.current
+      if (previous && previous.day === candidate.day && previous.kind === candidate.kind &&
+          previous.revision === candidate.revision && at >= previous.at && at - previous.at < 15000) { return }
+      candidate.at = at
+      lastReminderCheck.current = candidate
+      deliverReminder(candidate, async function () {
+        if (!live()) { return null }
+        var latest = await loadConfig(false)
+        return live() ? reminderCandidate(latest, clock.now()) : null
+      }, function (latest) {
+        if (!live() || snapshotRef.current.revision > latest.revision) { return false }
+        var actual = reminderCandidate({ state: 'valid', authoritative: true, cfg: latest.cfg, revision: latest.revision }, clock.now())
+        if (!actual || actual.day !== latest.day || actual.kind !== latest.kind) { return false }
+        var text = actual.kind === 'preEnd'
+          ? T('remPreEnd', { t: countdownTxt(actual.result.untilEnd, T) })
+          : T('remAtEnd', { t: actual.cfg.end })
+        setBanner({ kind: actual.kind, text: text })
+        systemNotify(T('notifyTitle'), text, actual.kind)
+        return true
+      }, storageStatus).then(function () {
+        if (live() && localReminders.has(candidate.day + ':' + candidate.kind)) { planClock(clock.now()) }
+      })
+    }
+
+    // Rebuild the calendar cells only when the panel is visible and the day or overrides change.
+    var dots = React.useMemo(function () {
+      if (!open) { return [] }
+      var ovMap = cfg.overrides || {}
+      var dots = []
+      var dayCount = new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate()
+      for (var d = 1; d <= dayCount; d++) {
+        var date = new Date(now.getFullYear(), now.getMonth(), d)
+        var dayType = getDayType(ovMap, date)
+        var kind = dayType === 'rest' ? 'rest'
+          : (d < now.getDate() ? 'done' : (d === now.getDate() ? 'today' : 'pending'))
+        dots.push(h(Day, { key: d, kind: kind }))
+      }
+      return dots
+    }, [open, todayKey, cfg.overrides])
+
+    // ---------- 分区切换与未保存保护 ----------
+    var focusState = React.useState(null)
+    var focusRequest = focusState[0]
+    var setFocusRequest = focusState[1]
+
+    function repairEstimate() {
+      var code = !validSalary(cfg.salary) ? 'salary' : tl.scheduleIssue
+      var field = r.incomeIssue === 'pvZeroDays' ? 'calendar' : draftErrorField(code, tl) || 'salary'
+      goto('form')
+      setFocusRequest({ field: field })
+    }
+
+    var dirty = !sameDraft(draft, draftOf(draftBase.current.cfg))
+    var isSample = !trusted
+
+    function applySection(section) {
+      setAskLeave(false)
+      setPending('none')
+      setShowForm(section === 'form')
+      setFocusRequest(null)
+      setShowDisplay(section === 'display')
+      setShowNotify(section === 'notify')
+      if (section === 'close') { setOpen(false) }
+    }
+
+    // 只要草稿有未保存修改，任何「离开基础设置」的动作都先确认一次。
+    function goto(section) {
+      if (showForm && dirty && section !== 'form') {
+        setPending(section)
+        setAskLeave(true)
+        return
+      }
+      applySection(section)
+    }
+
+    function focusField(id) {
+      try {
+        var el = document.getElementById('nt-in-' + id)
+        if (el && el.focus) { el.focus() }
+      } catch (e) { /* 聚焦只是锦上添花 */ }
+    }
+
+    async function saveChange(patch, base, recovery, onSaved) {
+      if (!ready || busy.current) { return false }
+      retryWrite.current = null
+      busy.current = true
+      try {
+        var result = await commitPatch(patch, base.revision, base, recovery)
+        if (!mounted.current) { return false }
+        if (result.status === 'conflict') {
+          acceptConfig(result.current, true)
+          setShowGuide(false)
+          openedRef.current = true
+          setOpen(true)
+          setConflict({ fields: result.fields, current: result.current, patch: patch, recovery: recovery, onSaved: onSaved })
+          return false
+        }
+        if (result.status !== 'saved') {
+          acceptConfig(result.current, true)
+          setProblem(result.status === 'invalid' ? 'cfgInvalid' : 'errSave')
+          return false
+        }
+        acceptConfig(result.current)
+        announceRevision(result.current.revision)
+        setConflict(null)
+        if (onSaved) { onSaved(result.current) }
+        return true
+      } catch (e) {
+        if (mounted.current) {
+          retryWrite.current = { patch: patch, base: base, recovery: recovery, onSaved: onSaved }
+          setProblem('errSave')
+        }
+        return false
+      } finally {
+        busy.current = false
+      }
+    }
+
+    function saveDraft() {
+      var code = validateDraft(draft, now)
+      if (code) {
+        setErr(T(ERR_KEY[code]))
+        setSavedFlag(false)
+        focusField(draftErrorField(code, timelineOf(draft, now)))
+        return Promise.resolve(false)
+      }
+      var base = draftBase.current
+      var patch = setupValues(draft)
+      if (base.state === 'valid') {
+        Object.keys(patch).forEach(function (key) { if (patch[key] === base.cfg[key]) { delete patch[key] } })
+      }
+      if ((snapshot.state === 'corrupt' || snapshot.state === 'invalid') && !window.confirm(T('cfgReplace'))) { return Promise.resolve(false) }
+      return saveChange(patch, base, snapshot.state === 'invalid' || snapshot.state === 'corrupt' ? 'repair' : null,
+        function (saved) {
+          draftBase.current = saved
+          setDraft(function (latest) { return sameDraft(latest, draft) ? draftOf(saved.cfg) : latest })
+          setNewer(false)
+          setErr('')
+          setSavedFlag(true)
+          showToast(T('fbSaved'))
+        })
+    }
+
+    function discardDraft() {
+      draftBase.current = snapshotRef.current
+      setDraft(draftOf(snapshotRef.current.cfg))
+      setNewer(false)
+      setErr('')
+      setSavedFlag(false)
+    }
+
+    const onEdit = React.useCallback(function () {
+      setErr('')
+      setSavedFlag(false)
+    }, [setErr, setSavedFlag])
+
+    const setDayTypes = useLatestCallback(function (keys, kind) {
+      var overrides = Object.fromEntries(keys.map(function (key) { return [key, kind] }))
+      return saveChange({ overrides: overrides }, snapshot, null,
+        function () { showToast(T('calendarSaved', { n: keys.length })) })
+    })
+
+    function changeChipVisibility(hidden) {
+      return saveChange({ hidden: hidden }, snapshot, null, function () {
+        visibilityFocus.current = hidden
+        setOpen(false)
+        showToast(T(hidden ? 'fbChipHidden' : 'fbChipShown'))
+      })
+    }
+
+    function applyDisplay(patch) {
+      if (patch.hidden === true) { return changeChipVisibility(true) }
+      return saveChange(patch, snapshot, null, function () {
+        if ('theme' in patch) {
+          showToast(T(patch.theme === 'dark' ? 'fbThemeDark' : patch.theme === 'light' ? 'fbThemeLight' : 'fbThemeAuto'))
+        } else if ('mode' in patch) {
+          showToast(T(patch.mode === 'mini' ? 'fbModeMini' : patch.mode === 'fun' ? 'fbModeFun' : 'fbModeFull'))
+        } else if ('hideMoney' in patch) {
+          showToast(T(patch.hideMoney ? 'fbMoneyHidden' : 'fbMoneyShown'))
+        }
+      })
+    }
+
+    const applyNotify = useLatestCallback(function (patch) {
+      return saveChange(patch, snapshot, null, function () {
+        var notify = patch.notify || {}
+        var flag = ['preEnd', 'atEnd', 'overtime'].find(function (key) { return key in notify })
+        if (flag) { showToast(T(notify[flag] ? 'fbNotifyOn' : 'fbNotifyOff')) }
+      })
+    })
+
+    function setupValues(values) {
+      return { salary: Number(values.salary), start: values.start, end: values.end,
+        breakStart: values.breakStart, breakMin: Number(values.breakMin), onboard: 'done' }
+    }
+
+    function finishGuide(values) {
+      return saveChange(setupValues(values), snapshot, null, function () { setShowGuide(false) })
+    }
+
+    function skipGuide() {
+      return saveChange({ onboard: 'skipped' }, snapshot, null, function () { setShowGuide(false) })
+    }
+
+    function downloadRaw() {
+      if (snapshot.raw == null || !window.confirm(T('cfgBackupConfirm'))) { return }
+      var url = URL.createObjectURL(new Blob([snapshot.raw], { type: 'application/json' }))
+      var link = document.createElement('a')
+      link.href = url
+      link.download = 'niuma-timer-config-backup.json'
+      document.body.appendChild(link)
+      link.click()
+      link.remove()
+      URL.revokeObjectURL(url)
+    }
+
+    async function resetConfiguration() {
+      if (!window.confirm(T('cfgReplace'))) { return }
+      await saveChange({}, snapshot, 'reset', function () {
+        discardDraft()
+        setShowGuide(false)
+      })
+    }
+
+    var configFieldNames = {
+      salary: 'salaryLabel', start: 'startLabel', end: 'endLabel', breakStart: 'breakStartLabel',
+      breakMin: 'breakMinLabel', overrides: 'workdaysLabel', mode: 'displayTitle',
+      notify: 'notifyTitle', fields: 'displayTitle', theme: 'displayTitle',
+      hidden: 'displayTitle', place: 'displayTitle', density: 'displayTitle', hideMoney: 'displayTitle'
+    }
+    function fieldNames(fields) {
+      return Array.from(new Set(fields.map(function (field) {
+        if (field.startsWith('overrides.')) { return field.slice('overrides.'.length) }
+        return T(configFieldNames[field.split('.')[0]] || 'sectBasic')
+      }))).join(', ')
+    }
+
+    var recoveryControls = (problem || snapshot.state === 'corrupt' || snapshot.state === 'invalid' || snapshot.state === 'unsupported' || newer || conflict)
+      ? h('div', { className: 'nt-pv nt-config-status' },
+        problem ? h('p', { className: 'nt-err', role: 'alert' }, T(problem)) : null,
+        snapshot.state === 'corrupt' || snapshot.state === 'invalid'
+          ? h('p', { className: 'nt-pv-warn', role: 'status' }, T(snapshot.state === 'corrupt' ? 'cfgCorrupt' : 'cfgInvalid'),
+            snapshot.issues?.length ? ' ' + fieldNames(snapshot.issues) : '') : null,
+        snapshot.state === 'unsupported' ? h('p', { className: 'nt-pv-warn', role: 'status' }, T('cfgUnsupported')) : null,
+        problem || snapshot.state === 'unsupported' ? h(DiagnosticCopy, { T: T,
+          code: snapshot.state === 'unsupported' ? 'CONFIG_UNSUPPORTED' : 'CONFIG_UNAVAILABLE',
+          storage: snapshot.state === 'unsupported' ? 'unsupported' : 'unavailable' }) : null,
+        newer ? h('p', { role: 'status' }, T('cfgNewer')) : null,
+        h('div', { className: 'nt-actions' },
+          h('button', { className: 'nt-btn', type: 'button', onClick: refreshConfig }, T('cfgRetry')),
+          problem && retryWrite.current ? h('button', { className: 'nt-btn', type: 'button', onClick: async function () {
+            var intent = retryWrite.current
+            if (!intent || !window.confirm(T('cfgRetryConfirm'))) { return }
+            await saveChange(intent.patch, intent.base, intent.recovery, intent.onSaved)
+          } }, T('cfgRetrySave')) : null,
+          snapshot.state !== 'unsupported'
+            ? h('button', { className: 'nt-btn', type: 'button', onClick: repairEstimate }, T('fixSettings')) : null,
+          snapshot.raw != null ? h('button', { className: 'nt-btn', type: 'button', onClick: downloadRaw }, T('cfgBackup')) : null,
+          snapshot.state === 'invalid' || snapshot.state === 'corrupt'
+            ? h('button', { className: 'nt-btn', type: 'button', onClick: resetConfiguration }, T('cfgReset')) : null),
+        conflict ? h('div', { role: 'alert', className: 'nt-config-conflict', tabIndex: -1,
+          ref: conflictRef },
+          h('p', null, T('cfgConflict'), ' ', fieldNames(conflict.fields)),
+          h('div', { className: 'nt-actions' },
+            h('button', { className: 'nt-btn', type: 'button', onClick: function () {
+              discardDraft(); setConflict(null)
+            } }, T('cfgLoadLatest')),
+            h('button', { className: 'nt-btn primary', type: 'button', onClick: function () {
+              if (window.confirm(T('cfgConfirmOverwrite'))) {
+                saveChange(conflict.patch, conflict.current, conflict.recovery, conflict.onSaved)
+              }
+            } }, T('cfgKeepMine')),
+            h('button', { className: 'nt-btn', type: 'button', onClick: function () { setConflict(null) } }, T('calendarAbort')))) : null)
+      : null
+
+    function toggle() { if (open) { close() } else { openedRef.current = true; setOpen(true) } }
+    const close = useLatestCallback(function () { goto('close') })
+
+    function onKeyDown(e) {
+      if (e.key === 'Enter' || e.key === ' ') {
+        e.preventDefault()
+        toggle()
+      }
+    }
+
+    var chipModel = React.useMemo(function () {
+      return chipFields(cfg, r, statusKey, isSample, T, h)
+    }, [cfg, T, statusKey, isSample, r.status, r.netSec, r.incomeIssue,
+      Math.round(r.progress * 100), Math.floor(r.untilEnd / 60),
+      money(r.todayEarn), money(r.monthEarn), r.secPay])
+    var chip = h(Chip, {
+      cfg: cfg, model: chipModel, T: T, anchorRef: chipRef, open: open,
+      onClick: toggle, onKeyDown: onKeyDown
+    })
+
+    function secBtn(label, name, on) {
+      return h('button', {
+        className: 'nt-btn' + (on ? ' primary' : ''),
+        type: 'button',
+        'aria-pressed': on === true,
+        onClick: function () { goto(on ? 'none' : name) }
+      }, label)
+    }
+
+    var body = !open ? null : h(FloatingPanel, { anchor: chipRef.current, onClose: close, label: T('title'), nt: nt, modalOpen: askLeave, place: cfg.place },
+      h('div', { className: 'nt-tape' }),
+      h('div', { className: 'nt-body' },
+        h('div', { className: 'nt-head' },
+          h('span', { className: 'nt-title' }, T('title')),
+          isSample ? h('span', { className: 'nt-sample' }, T('cfgSetup')) : null,
+          h('span', { className: stampClass }, T(statusKey)),
+          h('button', { className: 'nt-btn', type: 'button', onClick: close, 'aria-label': T('close') }, '×')
+        ),
+
+        recoveryControls,
+        !ledgerHealthy[0] ? h('div', null,
+          h('p', { className: 'nt-err', role: 'status' }, T('remLocalOnly')),
+          h(DiagnosticCopy, { T: T, code: 'REMINDER_LOCAL', storage: 'unavailable' })) : null,
+        isSample ? h('details', { className: 'nt-pv' },
+          h('summary', null, T('cfgSample')),
+          h('p', { className: 'nt-note' }, T('cfgSession')),
+          h(Preview, { T: T, cfg: cloneDefaults(), draft: draftOf(cloneDefaults()), now: now, hideMoney: moneyHidden, isSample: true }))
+          : null,
+        // 金额区：隐藏时只留统一占位符，不给任何真实数字，也不在提示里复述。
+        moneyHidden
+          ? h('div', { className: 'nt-amount nt-amount-hid' }, h('span', { className: 'val' }, '•••'))
+          : h('div', { className: 'nt-amount' },
+            Number.isFinite(r.todayEarn) ? h('span', { className: 'cur' }, '¥') : null,
+            h('span', { className: 'val' }, money(r.todayEarn))),
+
+        (!moneyHidden && !r.incomeIssue)
+          ? h('div', { className: 'nt-rate' }, capped ? T('capped') : T('perSec', { v: money(r.secPay, 4) }))
+          : null,
+        h('div', { className: 'nt-sub' }, subLine),
+        h(EstimateBasis, { T: T, result: r, salary: trusted ? cfg.salary : '', hideMoney: moneyHidden, onRepair: repairEstimate }),
+        h('p', { className: 'nt-note nt-estimate-note' }, T('estimateNote'), ' ', T('recalcNote')),
+
+        r.netSec ? h('div', { className: 'nt-bar' },
+          h('div', { className: 'nt-fill', style: { width: Math.round(Math.min(1, r.progress) * 100) + '%' } })) : null,
+        r.netSec ? h('div', { className: 'nt-barnote' },
+          h('span', null, T('progress', { p: (r.progress * 100).toFixed(1) })),
+          h('span', null, r.status === 'rest' ? T('stRest') : r.status === 'off' ? T('finished') : T('remain', { t: clockTxt(Math.ceil(r.untilEnd)) }))
+        ) : null,
+
+        h(Timeline, { T: T, cfg: cfg, tl: tl, rest: r.status === 'rest', status: r.status }),
+        otLine,
+        overtimeControls,
+
+        moneyHidden
+          ? h('p', { className: 'nt-hint', style: { margin: '2px 0 0' } }, T('moneyHiddenNote'))
+          : h('div', { className: 'nt-meta' },
+            h('div', { className: 'cell' },
+              h('span', { className: 'k' }, T('dayPay')),
+              h('span', { className: 'v' }, currency(r.dayPay))),
+            h('div', { className: 'cell' },
+              h('span', { className: 'k' }, T('hourPay')),
+              h('span', { className: 'v' }, currency(r.hourPay, 1))),
+            h('div', { className: 'cell' },
+              h('span', { className: 'k' }, T('secPay')),
+              h('span', { className: 'v' }, currency(r.secPay, 4)))
+          ),
+
+        h('span', { className: 'nt-dot-title' }, T('dots')),
+        h('div', { className: 'nt-dots' }, dots),
+
+        h('div', { className: 'nt-foot' },
+          !moneyHidden ? h('span', null, T('monthTotal'), ' ', currency(r.monthEarn),
+            monthRatio === null ? '' : ' · ' + T('monthRatio', { p: (monthRatio * 100).toFixed(1) })) : null,
+          h('span', { className: 'nt-foot-actions' },
+            secBtn(T('edit'), 'form', showForm),
+            secBtn(T('displayTitle'), 'display', showDisplay),
+            secBtn(T('notifyTitle'), 'notify', showNotify))
+        ),
+
+        showForm ? h(Settings, {
+          cfg: cfg,
+          T: T,
+          now: now,
+          calendarDay: calendarDay,
+          draft: draft,
+          setDraft: setDraft,
+          errMsg: errMsg,
+          saved: savedFlag,
+          dirty: dirty,
+          hideMoney: moneyHidden,
+          isSample: isSample,
+          onEdit: onEdit,
+          onSubmit: saveDraft,
+          onSetDays: setDayTypes,
+          focusRequest: focusRequest
+        }) : null,
+
+        (showDisplay && !showForm) ? h(DisplaySettings, {
+          cfg: cfg,
+          T: T,
+          chipModel: chipModel,
+          onChange: applyDisplay
+        }) : null,
+
+        (showNotify && !showForm) ? h(NotifySettings, {
+          cfg: cfg,
+          T: T,
+          onChange: applyNotify
+        }) : null
+      )
+    )
+
+    // 提醒条：独立浮层，胶囊隐藏时也照常出现（否则「下班保护」会被胶囊一起关掉）。
+    var reminder = banner
+      ? h(Reminder, {
+        T: T,
+        text: banner.text,
+        nt: nt,
+        bottom: overlayOffset[0],
+        onMeasure: setReminderH,
+        onClose: function () { setBanner(null); setReminderH(0) }
+      })
+      : null
+
+    var toastNode = toast
+      ? h(Toast, {
+        text: toast.text,
+        kind: toast.kind,
+        nt: nt,
+        bottom: overlayOffset[0],
+        extraBottom: toastExtra,
+        onMeasure: toastHeight[1]
+      })
+      : null
+
+    // 首次引导与未保存确认都是浮层，和胶囊是否隐藏无关，必须一直挂在最外层。
+    var guide = showGuide
+      ? h(Onboard, {
+        T: T,
+        nt: nt,
+        cfg: cfg,
+        now: now,
+        onFinish: finishGuide,
+        onSkip: skipGuide
+      })
+      : null
+
+    var leave = askLeave
+      ? h(LeaveConfirm, {
+        T: T,
+        nt: nt,
+        onStay: function () { setAskLeave(false); setPending('none') },
+        onDiscard: function () { discardDraft(); applySection(pending) },
+        onSave: async function () {
+          if (await saveDraft()) { applySection(pending) }
+          else { setAskLeave(false); setPending('none') }
+        }
+      })
+      : null
+
+    // 一键隐藏：胶囊整体不渲染，只在右下角留一个极小圆点把它们叫回来。
+    if (cfg.hidden) {
+      return h(React.Fragment, null,
+        h('button', {
+          className: 'nt-dot-restore',
+          ref: chipRef,
+          'data-nt': nt,
+          type: 'button',
+          title: T('showChip'),
+          'aria-label': T('showChip'),
+          onClick: function () { changeChipVisibility(false) }
+        }, h('span', { className: 'nt-dot-icon', 'aria-hidden': 'true' }, '🐮')),
+        reminder,
+        toastNode,
+        guide,
+        leave
+      )
+    }
+
+    return h('div', { className: 'nt-wrap', 'data-place': cfg.place, 'data-nt': nt }, chip, body, reminder, toastNode, guide, leave)
+  }
+
+  return { NiumaTimer, PluginBoundary, DiagnosticContext }
+}

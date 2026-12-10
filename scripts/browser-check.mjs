@@ -2,24 +2,30 @@ import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
 import { createServer } from 'node:http'
 import { test } from 'node:test'
+import { fileURLToPath } from 'node:url'
+import { build } from 'esbuild'
 
 const { chromium } = await import(process.env.PLAYWRIGHT_MODULE || 'playwright')
-const marker = '    // ---------- plugin ----------'
 const source = await readFile(new URL('../client.js', import.meta.url), 'utf8')
-assert(source.includes(marker))
-const fixture = source.replace(marker, `    window.timer = {
-      readLegacyConfig, loadConfig, commitPatch, deliverReminder, updateLedger, clock, subscribeClock, nextClockTime, localReminders, pendingLedgerSync, changeOvertime, dateKey, scheduleSignature, observeLayout, diagnosticData
-    };
-` + marker)
+const { outputFiles: [fixture] } = await build({
+  entryPoints: [fileURLToPath(new URL('./fixtures/browser-services.js', import.meta.url))],
+  bundle: true, format: 'iife', platform: 'browser', write: false,
+})
 
 test('Chromium shares configuration, claims and clock resources across the expected lifecycles', async () => {
   const server = createServer((request, response) => {
     if (request.url === '/fixture.js') {
       response.setHeader('Content-Type', 'application/javascript')
-      response.end(fixture)
+      response.end(fixture.contents)
+    } else if (request.url === '/client.js') {
+      response.setHeader('Content-Type', 'text/javascript')
+      response.end(source)
+    } else if (request.url === '/release') {
+      response.setHeader('Content-Type', 'text/html')
+      response.end('<!doctype html><title>DSH release wrapper fixture</title>')
     } else {
       response.setHeader('Content-Type', 'text/html')
-      response.end('<script>window.__ModuleLoader__ = { load(m){m.factory(() => ({}))} }</script><script src="/fixture.js"></script>')
+      response.end('<script src="/fixture.js"></script>')
     }
   })
   await new Promise(resolve => server.listen(0, '127.0.0.1', resolve))
@@ -30,6 +36,36 @@ test('Chromium shares configuration, claims and clock resources across the expec
     const first = await context.newPage()
     const second = await context.newPage()
     await Promise.all([first, second].map(page => page.goto('http://127.0.0.1:' + server.address().port)))
+    const release = await context.newPage()
+    await release.goto('http://127.0.0.1:' + server.address().port + '/release')
+    const wrapper = await release.evaluate(async () => {
+      let loaded
+      window.__ModuleLoader__ = { load(module) { loaded = module } }
+      await import('/client.js')
+      const modules = []
+      const plugin = loaded.factory(name => {
+        modules.push(name)
+        if (name === 'react') return { createElement() {} }
+        throw Error('Optional host module unavailable')
+      })
+      const cleanup = []
+      const registrations = []
+      plugin.apply({
+        effect(install) { cleanup.push(install()) },
+        slots: {
+          inject(name, register) { register() },
+          register(meta) { registrations.push(meta) },
+        },
+      })
+      const styles = () => document.querySelectorAll('[data-dsh-niuma-timer]').length
+      const mountedStyles = styles()
+      cleanup.reverse().forEach(dispose => dispose())
+      return { id: loaded.id, modules, slots: registrations.map(meta => meta.name), mountedStyles,
+        remainingStyles: styles(), testGlobal: Object.hasOwn(window, 'timer') }
+    })
+    assert.deepEqual(wrapper, { id: 'dsh-niuma-timer', modules: ['react', 'react-dom'],
+      slots: ['conversation.input.dock'], mountedStyles: 1, remainingStyles: 0, testGlobal: false })
+    await release.close()
     const legacy = JSON.stringify({
       salary: 12000, start: '09:00', end: '18:00',
       overrides: { '2026-12-05': 'work', '2027-01-01': 'rest' }
