@@ -3,10 +3,10 @@ import { normalizeRoster } from '../core/roster-config.js'
 import { CLIENT_VERSION } from '../version.js'
 import { getDayType, monthWorkdays, workdaysBeforeToday } from '../core/calendar.js'
 import { blankConfig, CHIP_FIELDS, cloneDefaults, draftErrorField, draftOf, ERR_KEY, sameDraft, validSalary, validateDraft } from '../core/config.js'
-import { dateKey } from '../core/date.js'
+import { dateKey, parseLocalDate } from '../core/date.js'
 import { compute } from '../core/income.js'
 import { assessActivity, eligibleOvertime } from '../core/overtime-history.js'
-import { nextClockTime, reminderKind } from '../core/reminder.js'
+import { nextClockTime, reminderKind, sameReminder } from '../core/reminder.js'
 import { timelineOf } from '../core/schedule.js'
 import { resolveTheme, systemPrefersDark } from '../host/theme.js'
 import { HISTORY_SIGNAL } from '../services/history-db.js'
@@ -82,6 +82,7 @@ export function createTimer(host, services) {
     // 「继续编辑」才能真的回到原处；「放弃修改」只要重设草稿即可。
     var draftState = React.useState(function () { return draftOf(cfg) })
     var draft = draftState[0]
+    const [maskResetKey,resetMask] = React.useReducer(key => key + 1, 0)
     var draftRef = React.useRef(draft)
     const setDraft = React.useCallback(function (update) {
       var next = typeof update === 'function' ? update(draftRef.current) : update
@@ -298,6 +299,7 @@ export function createTimer(host, services) {
       if (!edited && !keepDraft) {
         draftBase.current = saved
         setDraft(draftOf(saved.cfg))
+        if (saved.revision !== previous.revision || saved.state !== previous.state) resetMask()
       } else if (saved.revision !== draftBase.current.revision) {
         setNewer(true)
       }
@@ -337,20 +339,25 @@ export function createTimer(host, services) {
     React.useEffect(function () {
       mounted.current = true
       mountVersion.current++
+      function onHistorySignal() {
+        refreshConfig()
+        refreshOvertime()
+        setHistoryRevision(value=>value+1)
+      }
       try {
         if (typeof BroadcastChannel === 'function') {
           channel.current = new BroadcastChannel(DATA_SIGNAL)
           channel.current.onmessage = function (event) {
             if (event.data === OVERTIME_SIGNAL) { refreshOvertime() }
-            else if (event.data === HISTORY_SIGNAL) { refreshConfig(); setHistoryRevision(value=>value+1) }
+            else if (event.data === HISTORY_SIGNAL) { onHistorySignal() }
             else { refreshConfig() }
           }
         }
       } catch (e) { /* Focus and storage events also refresh the authoritative record. */ }
       function onStorage(event) {
-        if (event.key === OVERTIME_SIGNAL || event.key === null) { refreshOvertime() }
-        if (event.key === DATA_SIGNAL || event.key === HISTORY_SIGNAL || event.key === null) { refreshConfig() }
-        if (event.key === HISTORY_SIGNAL || event.key === null) setHistoryRevision(value=>value+1)
+        if (event.key === HISTORY_SIGNAL || event.key === null) { onHistorySignal() }
+        else if (event.key === OVERTIME_SIGNAL) { refreshOvertime() }
+        else if (event.key === DATA_SIGNAL) { refreshConfig() }
       }
       function resetClockSample() { clockSample.current = null }
       function onResume() {
@@ -494,6 +501,7 @@ export function createTimer(host, services) {
       if (saved.cfg.schedule) {
         return dueReminders(saved.cfg.schedule, saved.cfg.notify, date).map(due => ({
           day: due.day, kind: due.kind, revision: saved.revision, cfg: saved.cfg,
+          endAtMs: due.plan.end, lead: saved.cfg.notify.lead,
           untilEnd: due.left, end: boundary(due.plan.end, due.day),
         }))
       }
@@ -502,7 +510,11 @@ export function createTimer(host, services) {
       if (timeline.scheduleIssue) return []
       const untilEnd = Math.max(0, timeline.endSec - timeline.nowSec)
       const kind = reminderKind(saved.cfg.notify, { untilEnd, pastEnd: timeline.nowSec - timeline.endSec })
-      return kind ? [{ day: dateKey(date), kind, revision: saved.revision, cfg: saved.cfg, untilEnd, end: saved.cfg.end }] : []
+      if (!kind) return []
+      const day = dateKey(date)
+      const endAtMs = date.setHours(0, 0, timeline.endSec, 0)
+      return [{ day, kind, revision: saved.revision, cfg: saved.cfg, endAtMs, lead: saved.cfg.notify.lead,
+        untilEnd, end: saved.cfg.end }]
     }
 
     const lastReminderCheck = React.useRef(new Map())
@@ -513,7 +525,6 @@ export function createTimer(host, services) {
       const version = mountVersion.current
       const live = () => mounted.current && version === mountVersion.current
       const storageStatus = healthy => { if (live()) ledgerHealthy[1](healthy) }
-      const matches = (other, candidate) => other.day === candidate.day && other.kind === candidate.kind
       const valid = candidates.filter(candidate => !localReminders.has(candidate.day + ':' + candidate.kind))
       const recent = lastReminderCheck.current
       for (const [key, previous] of recent) {
@@ -525,16 +536,18 @@ export function createTimer(host, services) {
       }
       for (const candidate of valid) {
         const key = candidate.day + ':' + candidate.kind
-        if (recent.get(key)?.revision === candidate.revision) continue
-        recent.set(key, { at, revision: candidate.revision })
+        if (sameReminder(recent.get(key)?.candidate, candidate)) continue
+        recent.set(key, { at, candidate })
         deliverReminder(candidate, async function () {
           if (!live()) return null
           const latest = await loadConfig(false)
-          return live() ? reminderCandidates(latest, clock.now()).find(item => matches(item, candidate)) : null
+          return live() ? reminderCandidates(latest, clock.now()).find(item => sameReminder(item, candidate)) : null
         }, function (latest) {
-          if (!live() || snapshotRef.current.revision > latest.revision) return false
-          const actual = reminderCandidates({ state: 'valid', authoritative: true, cfg: latest.cfg, revision: latest.revision }, clock.now())
-            .find(item => matches(item, latest))
+          if (!live()) return false
+          const current = snapshotRef.current
+          const checked = current.revision > latest.revision ? current
+            : { state:'valid', authoritative:true, cfg:latest.cfg, revision:latest.revision }
+          const actual = reminderCandidates(checked, clock.now()).find(item => sameReminder(item, latest))
           if (!actual) return false
           const text = actual.kind === 'preEnd' ? T('remPreEnd', { t: countdownTxt(actual.untilEnd, T) })
             : T('remAtEnd', { t: actual.end })
@@ -552,16 +565,19 @@ export function createTimer(host, services) {
       if (!open) { return [] }
       var ovMap = cfg.overrides || {}
       var dots = []
-      var dayCount = new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate()
-      for (var d = 1; d <= dayCount; d++) {
-        var date = new Date(now.getFullYear(), now.getMonth(), d)
+      const day = parseLocalDate(serviceDate)
+      const monthEnd = new Date(day)
+      monthEnd.setMonth(day.getMonth() + 1, 0)
+      for (var d = 1; d <= monthEnd.getDate(); d++) {
+        const date = new Date(day)
+        date.setDate(d)
         var dayType = cfg.schedule ? rosterDay(cfg.schedule, dateKey(date)).kind : getDayType(ovMap, date)
         var kind = dayType === 'rest' ? 'rest'
-          : (d < now.getDate() ? 'done' : (d === now.getDate() ? 'today' : 'pending'))
+          : (d < day.getDate() ? 'done' : (d === day.getDate() ? 'today' : 'pending'))
         dots.push(h(Day, { key: d, kind: kind }))
       }
       return dots
-    }, [open, todayKey, cfg.overrides, cfg.schedule])
+    }, [open, serviceDate, cfg.overrides, cfg.schedule])
 
     // ---------- 分区切换与未保存保护 ----------
     var focusState = React.useState(null)
@@ -679,7 +695,10 @@ export function createTimer(host, services) {
       return saveChange(patch, base, snapshot.state === 'invalid' || snapshot.state === 'corrupt' ? 'repair' : null,
         function (saved) {
           draftBase.current = saved
-          setDraft(function (latest) { return sameDraft(latest, draft) ? draftOf(saved.cfg) : latest })
+          if (sameDraft(draftRef.current, draft)) {
+            setDraft(draftOf(saved.cfg))
+            resetMask()
+          }
           setNewer(false)
           setErr('')
           setSavedFlag(true)
@@ -690,6 +709,7 @@ export function createTimer(host, services) {
     function discardDraft() {
       draftBase.current = snapshotRef.current
       setDraft(draftOf(snapshotRef.current.cfg))
+      resetMask()
       setNewer(false)
       setErr('')
       setSavedFlag(false)
@@ -709,12 +729,18 @@ export function createTimer(host, services) {
         function () { showToast(T('calendarSaved', { n: keys.length })) })
     })
 
-    function changeChipVisibility(hidden) {
-      return saveChange({ hidden: hidden }, snapshot, null, function () {
+    async function changeChipVisibility(hidden) {
+      if (!ready || busy.current) return false
+      const saved = await saveChange({ hidden: hidden }, snapshot, null, function () {
         visibilityFocus.current = hidden
         setOpen(false)
         showToast(T(hidden ? 'fbChipHidden' : 'fbChipShown'))
       })
+      if (!saved && !hidden && mounted.current) {
+        openedRef.current = true
+        setOpen(true)
+      }
+      return saved
     }
 
     function applyDisplay(patch) {
@@ -948,6 +974,7 @@ export function createTimer(host, services) {
           saved: savedFlag,
           dirty: dirty,
           hideMoney: moneyHidden,
+          maskResetKey: maskResetKey,
           isSample: isSample,
           onEdit: onEdit,
           onSubmit: saveDraft,
@@ -1037,6 +1064,7 @@ export function createTimer(host, services) {
           'aria-label': T('showChip'),
           onClick: function () { changeChipVisibility(false) }
         }, h('span', { className: 'nt-dot-icon', 'aria-hidden': 'true' }, '🐮')),
+        body,
         reminder,
         toastNode,
         guide,

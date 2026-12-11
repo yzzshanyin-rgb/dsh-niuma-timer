@@ -29,7 +29,7 @@ export function createSettings({ React, h, notificationPermission, systemNotify 
           inputMode: masked ? 'decimal' : undefined,
           autoComplete: key === 'salary' ? 'off' : undefined,
           value: masked ? undefined : props.draft[key],
-          key: masked ? 'masked' : 'visible',
+          key: masked ? 'masked-' + props.maskResetKey : 'visible',
           placeholder: masked ? T('diagMaskedPay') : undefined,
           step: step,
           min: min,
@@ -80,6 +80,7 @@ export function createSettings({ React, h, notificationPermission, systemNotify 
         note: T('sectBasicNote')
       },
         h(ScheduleFields, { T: T, draft: draft, hideMoney: cfg.hideMoney, savedSalary: cfg.salary, prefix: 'nt-in-',
+          maskResetKey: props.maskResetKey,
           onChange: patch, lockSchedule: Boolean(draft.schedule && !draft.schedule.simple) }),
         h(RosterEditor, { T, draft, now:props.calendarDay, onChange:props.onSchedule }),
         h('span', { id: 'nt-in-calendar', tabIndex: -1, className: 'nt-dot-title nt-cal-heading',

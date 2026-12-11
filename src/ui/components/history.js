@@ -1,7 +1,7 @@
 import { addDays, validDateKey } from '../../core/date.js'
-import { overtimeLimit } from '../../core/overtime-history.js'
+import { overtimeLimit, recordDuration } from '../../core/overtime-history.js'
 import { currency, durTxt } from '../format.js'
-import { wallTime, zonedInput } from '../history-time.js'
+import { historyZone, wallTime, zonedInput } from '../history-time.js'
 
 function shiftMonth(month, delta) {
   const [y,m] = month.split('-').map(Number)
@@ -29,7 +29,7 @@ export function createHistoryPanel({React,h}, history, overtime) {
       if (action === 'update') {
         input.startedAtMs = wallTime(draft.start,row.zoneId,draft.originalStart)
         input.endedAtMs = wallTime(draft.end,row.zoneId,draft.originalEnd)
-        if (input.startedAtMs === null || input.endedAtMs === null) { setError('hisInvalidTimes'); return }
+        if (recordDuration(input.startedAtMs,input.endedAtMs,input.endedAtMs) === null) { setError('hisInvalidTimes'); return }
         if (input.endedAtMs-input.startedAtMs > overtimeLimit) {
           if (!window.confirm(T('hisConfirmLong'))) return
           input.allowLong = true
@@ -50,7 +50,7 @@ export function createHistoryPanel({React,h}, history, overtime) {
       finally { setPending(false) }
     }
     return h('li', { className:'nt-his-record' },
-      h('p', null, currentStart.replace('T',' ') + ' – ' + currentEnd.replace('T',' '), ' · ', row.zoneId,
+      h('p', null, currentStart.replace('T',' ') + ' – ' + currentEnd.replace('T',' '), ' · ', historyZone(row.zoneId),
         ' · ', durTxt(row.durationSeconds,T)),
       draft ? h('div',{className:'nt-his-fields'},
         h('label',null,T('hisStartTime'),' ',h('input',{ ref:draftButton,type:'datetime-local',step:1,value:draft.start,
@@ -75,7 +75,9 @@ export function createHistoryPanel({React,h}, history, overtime) {
     const [error,setError] = React.useState('')
     const [pending,setPending] = React.useState(false)
     const [reload,setReload] = React.useState(0)
-    const selectedRef = React.useRef('')
+    const [loadingMore,setLoadingMore] = React.useState(false)
+    const pageRequest = React.useRef(null)
+    const detailLoad = React.useRef(null)
     const safeMoney = (value,state) => !state ? T('hisMissing') : hideMoney ? T('hisHidden') :
       Number.isFinite(value) ? currency(value/100) : T('hisHidden')
     const update = React.useCallback(() => {
@@ -93,10 +95,20 @@ export function createHistoryPanel({React,h}, history, overtime) {
     React.useEffect(() => {
       if (!selected) return
       let live = true
+      const token = { ready:false }
+      detailLoad.current = token
+      pageRequest.current=null
+      setLoadingMore(false)
       history.getDay(selected).then(data => {
-        if (live) setDetail(data)
-      },() => { if (live) setError('hisStorage') })
-      return () => { live=false }
+        if (live && detailLoad.current === token) {
+          token.ready=true
+          setDetail(data)
+        }
+      },() => { if (live && detailLoad.current === token) setError('hisStorage') })
+      return () => {
+        live=false
+        if (detailLoad.current === token) detailLoad.current=null
+      }
     },[selected,refresh,reload,hideMoney])
 
     function changeMonth(delta) {
@@ -104,22 +116,39 @@ export function createHistoryPanel({React,h}, history, overtime) {
       if (!validDateKey(value+'-01')) return
       setMonth(value)
       setSelected('')
-      selectedRef.current=''
+      detailLoad.current=null
       setDetail(null)
       setMonthData(null)
     }
     function select(date) {
-      selectedRef.current=date
+      if (date === selected) return
+      detailLoad.current=null
       setSelected(date)
       setDetail(null)
     }
     async function more() {
+      const load = detailLoad.current
+      if (!load?.ready || !detail?.next || pageRequest.current === load) return
+      pageRequest.current=load
+      setLoadingMore(true)
       try {
         const result=await history.getDay(selected,detail.next)
-        if (selectedRef.current===selected && result.generation===detail.generation) {
-          setDetail(current => ({ ...result,overtime:[...current.overtime,...result.overtime] }))
+        if (detailLoad.current === load && result.generation === detail.generation) {
+          setDetail(current => {
+            if (!current || current.generation !== result.generation || current.next !== detail.next) return current
+            const rows = new Map(current.overtime.map(row => [row.id,row]))
+            for (const row of result.overtime) rows.set(row.id,row)
+            return { ...result,overtime:[...rows.values()] }
+          })
         }
-      } catch { setError('hisStorage') }
+      } catch {
+        if (detailLoad.current === load) setError('hisStorage')
+      } finally {
+        if (pageRequest.current === load) {
+          pageRequest.current=null
+          setLoadingMore(false)
+        }
+      }
     }
     async function write(action) {
       if (pending || !monthData) return
@@ -165,12 +194,12 @@ export function createHistoryPanel({React,h}, history, overtime) {
         h('h3',null,selected),
         h('p',null,daily ? T(daily.state==='draft' ? 'hisDraft' : 'hisFinalized') : T('hisMissing')),
         daily ? h('p',null,visual(daily.dayType,daily.plannedSeconds,daily.state),' · ',safeMoney(daily.estimatedIncomeMinor,daily.state),
-          ' · ',daily.zoneId) : null,
+          ' · ',historyZone(daily.zoneId)) : null,
         daily?.intervals?.length ? h('ul',null,daily.intervals.map(interval=>h('li',{key:interval.startAtMs},
           zonedInput(interval.startAtMs,daily.zoneId).replace('T',' ')+' – '+zonedInput(interval.endAtMs,daily.zoneId).replace('T',' ')))) : null,
         daily ? h('button',{className:'nt-btn',type:'button',disabled:pending,onClick:()=>write('day')},T('hisDeleteDay')) : null,
         h('ul',null,detail.overtime.map(row=>h(Record,{T,row,generation:detail.generation,onChange:update,key:row.id}))),
-        detail.next ? h('button',{className:'nt-btn',type:'button',onClick:more},T('hisMore')) : null) : null,
+        detail.next ? h('button',{className:'nt-btn',type:'button',disabled:loadingMore,onClick:more},T('hisMore')) : null) : null,
       h('button',{className:'nt-btn',type:'button',disabled:!monthData||pending,onClick:()=>write('clear')},T('hisClear')))
   })
   return HistoryPanel

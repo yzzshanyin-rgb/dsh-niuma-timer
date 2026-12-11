@@ -79,15 +79,20 @@ export function normalizeRoster(value) {
   const weekA = normalizeWeek(value.weekA)
   const weekB = normalizeWeek(value.weekB)
   if (!weekA || !weekB) return { issue: 'scheduleInvalid' }
-  const anchorMonday = value.anchorMonday || ''
-  if ((anchorMonday || value.pattern === 'alternating') &&
+  const anchorMonday = value.pattern === 'alternating' ? value.anchorMonday : ''
+  if (value.pattern === 'alternating' &&
       (typeof anchorMonday !== 'string' || !validDateKey(anchorMonday) || isoWeekday(anchorMonday) !== 1)) return { issue: 'scheduleAnchor' }
 
   const simple = value.simple === null || value.simple === undefined ? null :
     Object.fromEntries(simpleFields.map(key => [key, value.simple[key]]))
   const defaultIntervals = simple ? simpleIntervals(simple) : normalizeIntervals(value.defaultIntervals)
   if (!defaultIntervals) return { issue: 'scheduleIntervals', field: 'default' }
-  if (simple) simple.breakMin = Number(simple.breakMin)
+  if (simple) {
+    simple.breakMin = Number(simple.breakMin)
+    if (simple.breakMin === 0 && (typeof simple.breakStart !== 'string' || !hhmm.test(simple.breakStart))) {
+      simple.breakStart = ''
+    }
+  }
   if (!record(value.weekdayIntervals) || !record(value.dateOverrides) ||
       value.holiday?.region !== 'CN' || typeof value.holiday.enabled !== 'boolean') return { issue: 'scheduleInvalid' }
 

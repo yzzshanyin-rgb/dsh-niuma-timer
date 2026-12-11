@@ -3,7 +3,7 @@ import { scheduleSignature } from '../../src/core/overtime.js'
 import { nextClockTime } from '../../src/core/reminder.js'
 import { createServices } from '../../src/services/index.js'
 import { createDiagnostics } from '../../src/ui/components/diagnostics.js'
-import { observeLayout } from '../../src/ui/layout.js'
+import { keepDialogFocus, observeLayout } from '../../src/ui/layout.js'
 import { CLIENT_VERSION } from '../../src/version.js'
 
 const clock = { now: Date.now }
@@ -14,5 +14,5 @@ const { diagnosticData } = createDiagnostics({ React: {} }, CLIENT_VERSION)
 window.timer = {
   ...services.store, ...services.reminders, ...services.overtime,
   history:services.history, clock, subscribeClock: services.clock.subscribeClock,
-  dateKey, scheduleSignature, nextClockTime, observeLayout, diagnosticData,
+  dateKey, scheduleSignature, nextClockTime, keepDialogFocus, observeLayout, diagnosticData,
 }

@@ -36,6 +36,6 @@ export function assessActivity(activity, cfg, now, clockDrift = false) {
 }
 
 export function recordDuration(start, end, now) {
-  return Number.isSafeInteger(start) && Number.isSafeInteger(end) && end > start && end <= now
+  return Number.isSafeInteger(start) && Number.isSafeInteger(end) && end - start >= 1000 && end <= now
     ? Math.floor((end-start)/1000) : null
 }

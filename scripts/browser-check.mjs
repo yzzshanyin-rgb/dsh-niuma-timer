@@ -231,6 +231,24 @@ test('Chromium shares configuration, claims and clock resources across the expec
     assert.equal((await Promise.all([first, second, third].map(page => show(page, '2026-12-09', 'atEnd')))).filter(Boolean).length, 1)
     await third.close()
 
+    const delivery = await first.evaluate(async () => {
+      const candidate = { day:'2026-12-10', kind:'atEnd', endAtMs:10000, revision:1 }
+      const attempt = async (initial, latest, accept = true) => {
+        let called = false
+        await timer.deliverReminder(initial, () => latest, () => { called = true; return accept }, () => {})
+        return called
+      }
+      const benign = await attempt(candidate, { ...candidate, revision:2 })
+      const adjusted = { ...candidate, day:'2026-12-11' }
+      const postponed = { ...adjusted, endAtMs:30000, revision:2 }
+      const stale = await attempt(adjusted, postponed)
+      const rejected = await attempt(postponed, postponed, false)
+      const retried = await attempt(postponed, postponed)
+      return { benign, stale, rejected, retried }
+    })
+    assert.deepEqual(delivery, { benign:true, stale:false, rejected:true, retried:true })
+    assert.equal(await show(second, '2026-12-11', 'atEnd'), false)
+
     const degraded = await browser.newContext()
     try {
       const page = await degraded.newPage()
@@ -254,6 +272,25 @@ test('Chromium shares configuration, claims and clock resources across the expec
       assert.equal(state.count, 1)
       assert(state.signals.length && state.signals.every(signal => signal === false))
     } finally { await degraded.close() }
+
+    const focusFixture = await first.evaluate(() => {
+      const dialog = document.createElement('div')
+      const select = document.createElement('select')
+      const button = document.createElement('button')
+      const textarea = document.createElement('textarea')
+      dialog.append(select, button, textarea)
+      document.body.append(dialog)
+      dialog.addEventListener('keydown',timer.keepDialogFocus)
+      const tab = (target, shiftKey) => {
+        target.focus()
+        const denied = !target.dispatchEvent(new KeyboardEvent('keydown',{key:'Tab',shiftKey,bubbles:true,cancelable:true}))
+        return [denied,document.activeElement.tagName]
+      }
+      const result = [tab(textarea,false),tab(select,true),tab(button,false)]
+      dialog.remove()
+      return result
+    })
+    assert.deepEqual(focusFixture, [[true,'SELECT'],[true,'TEXTAREA'],[false,'BUTTON']])
 
     const observerFailure = await first.evaluate(() => {
       const RealObserver = window.ResizeObserver

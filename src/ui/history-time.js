@@ -1,9 +1,25 @@
-function localParts(at, zone) {
-  const parts = new Intl.DateTimeFormat('en-CA', {
-    timeZone:zone, calendar:'iso8601', numberingSystem:'latn', hourCycle:'h23',
+function timeFormat(zone) {
+  const options = {
+    timeZone:zone || 'UTC', calendar:'iso8601', numberingSystem:'latn', hourCycle:'h23',
     year:'numeric', month:'2-digit', day:'2-digit', hour:'2-digit', minute:'2-digit', second:'2-digit',
-  }).formatToParts(new Date(at))
-  return Object.fromEntries(parts.map(part => [part.type,part.value]))
+  }
+  try {
+    return new Intl.DateTimeFormat('en-CA',options)
+  } catch (error) {
+    if (!(error instanceof RangeError)) throw error
+    return new Intl.DateTimeFormat('en-CA',{ ...options,timeZone:'UTC' })
+  }
+}
+
+export function historyZone(zone) {
+  return timeFormat(zone).resolvedOptions().timeZone
+}
+
+function localParts(at, zone) {
+  const parts = timeFormat(zone).formatToParts(new Date(at))
+  const fields = Object.fromEntries(parts.map(part => [part.type,part.value]))
+  if (fields.hour === '24') fields.hour = '00'
+  return fields
 }
 
 export function zonedInput(at, zone) {

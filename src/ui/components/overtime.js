@@ -1,6 +1,6 @@
-import { overtimeLimit } from '../../core/overtime-history.js'
+import { overtimeLimit, recordDuration } from '../../core/overtime-history.js'
 import { durTxt } from '../format.js'
-import { wallTime, zonedInput } from '../history-time.js'
+import { historyZone, wallTime, zonedInput } from '../history-time.js'
 
 export function createOvertimeControls({React,h}) {
   return function OvertimeControls({T,activity,tick,now,canStart,busy,error,mutate}) {
@@ -14,7 +14,7 @@ export function createOvertimeControls({React,h}) {
 
     async function stop() {
       const end=needs ? wallTime(intent.end,activity.zoneId,intent.initialEnd) : intent.initialEnd
-      if (!Number.isFinite(end) || end<=activity.startedAtMs) { setInputError(true);return }
+      if (recordDuration(activity.startedAtMs,end,now()) === null) { setInputError(true);return }
       const long=end-activity.startedAtMs>overtimeLimit
       if (long && !window.confirm(T('hisConfirmLong'))) return
       if (await mutate('stop',{ endAtMs:end,allowLong:long })) setIntent(null)
@@ -35,7 +35,7 @@ export function createOvertimeControls({React,h}) {
         if (window.confirm(T('hisConfirmDiscard'))) mutate('discard',{})
       }},T('hisDiscard')) : null,
       activity && intent ? h('div',{className:'nt-pv nt-his-fields',role:'group','aria-label':T('hisConfirmEnd')},
-        h('p',null,T('hisStartTime'),' ',zonedInput(activity.startedAtMs,activity.zoneId).replace('T',' '),' · ',activity.zoneId),
+        h('p',null,T('hisStartTime'),' ',zonedInput(activity.startedAtMs,activity.zoneId).replace('T',' '),' · ',historyZone(activity.zoneId)),
         needs ? h('label',null,T('hisEndTime'),' ',h('input',{ref:focus,type:'datetime-local',step:1,value:intent.end,
           onChange:e=>{setInputError(false);setIntent({...intent,end:e.target.value})}})) :
           h('p',null,T('hisEndTime'),' ',intent.end.replace('T',' '),' · ',durTxt((intent.initialEnd-activity.startedAtMs)/1000,T)),

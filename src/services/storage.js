@@ -120,9 +120,9 @@ export function createConfigStore(now, environment = globalThis) {
       if (Object.prototype.hasOwnProperty.call(patch, 'historyEnabled')) return { status:'blocked', current }
       const at = new Date(now())
       if (recovery === 'reset') {
-        if (current.cfg.historyEnabled) {
-          await settleDrafts(tx, at.getTime(), environment.IDBKeyRange, true)
-          const state = await historyState(tx)
+        const state = await historyState(tx)
+        const settled = await settleDrafts(tx, at.getTime(), environment.IDBKeyRange, true)
+        if (current.cfg.historyEnabled || state.enabledSinceMs !== null || settled) {
           tx.objectStore('meta').put({ ...state, generation:state.generation+1, enabledSinceMs:null }, HISTORY_KEY)
         }
         return { status:'saved', current:save(blankConfig(), 'reset') }

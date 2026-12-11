@@ -107,13 +107,18 @@ export function createChip({ React, h }, layoutDiagnostics) {
           })
         }
         var mutations
+        var frame = null
+        const fitAfterMutation = guardLayout(function () {
+          frame = null
+          observeItems()
+          fit()
+        }, report)
         function observeMutations() {
           observeItems()
           if (!props.preview && typeof MutationObserver === 'function') {
             mutations = new MutationObserver(guardLayout(function (records) {
-              if (records.some(function (record) { return !wrap.contains(record.target) })) {
-                observeItems()
-                fit()
+              if (frame === null && records.some(function (record) { return !wrap.contains(record.target) })) {
+                frame = window.requestAnimationFrame(fitAfterMutation)
               }
             }, report))
             mutations.observe(container, { childList: true, subtree: true })
@@ -122,6 +127,7 @@ export function createChip({ React, h }, layoutDiagnostics) {
         guardLayout(observeMutations, report)()
         return function () {
           if (mutations) { mutations.disconnect() }
+          if (frame !== null) { window.cancelAnimationFrame(frame) }
           observer.disconnect()
         }
       }

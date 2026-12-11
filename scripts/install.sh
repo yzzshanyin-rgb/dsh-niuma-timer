@@ -6,6 +6,12 @@ set -e
 
 PKG_DIR=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd -P)
 PROFILE=${1:-desktop}
+case "$PROFILE" in
+  .|..|-*|*[!abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789._-]*)
+    echo "无效的 profile 名称。请使用英文字母、数字、点、下划线或连字符。" >&2
+    exit 1
+    ;;
+esac
 DSH_HOME=${DSH_HOME:-"$HOME/.dsh"}
 PROFILE_DIR="$DSH_HOME/profiles/$PROFILE"
 CLI="/Applications/DeepSeek Harness.app/Contents/Resources/runtime/cli/bin/dsh"

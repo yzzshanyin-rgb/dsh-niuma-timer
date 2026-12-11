@@ -1,4 +1,4 @@
-import { reminderCutoff } from '../core/reminder.js'
+import { reminderCutoff, sameReminder } from '../core/reminder.js'
 import { database } from './database.js'
 
 export function createReminderService(nowAt, environment = globalThis) {
@@ -35,7 +35,7 @@ export function createReminderService(nowAt, environment = globalThis) {
     return {}
   }
 
-  async function updateLedger(day, kind, token, operation, revision) {
+  async function updateLedger(day, kind, token, operation, present) {
     var db = await openReminderDB()
     return new Promise(function (resolve, reject) {
       var tx = db.transaction(FIRE_STORE, 'readwrite')
@@ -61,14 +61,20 @@ export function createReminderService(nowAt, environment = globalThis) {
         if (operation === 'claim' && (value === true || value?.state === 'presented')) {
           accepted = 'presented'
         } else if (operation === 'claim' && !(value?.state === 'claimed' && value.leaseUntil > now)) {
-          store.put({ state: 'claimed', token: token, claimedAt: now, leaseUntil: now + 15000, revision: revision }, key)
+          store.put({ state: 'claimed', token: token, claimedAt: now, leaseUntil: now + 15000 }, key)
           accepted = true
         } else if (operation === 'release' && held) {
           store.delete(key)
           accepted = true
         } else if (operation === 'present' && held && value.leaseUntil > now) {
-          store.put(Object.assign({}, value, { state: 'presented', presentedAt: now }), key)
-          accepted = true
+          // Recheck and show while holding the lease. A stale or rejected display leaves no receipt.
+          try {
+            accepted = present()
+            if (accepted) store.put({ ...value, state:'presented', presentedAt:now }, key)
+            else store.delete(key)
+          } catch (error) {
+            tx.abort()
+          }
         }
       }
     })
@@ -99,12 +105,16 @@ export function createReminderService(nowAt, environment = globalThis) {
     var shared = true
     var claimed = false
     var synced = Array.from(pendingLedgerSync)
-    function matches(latest) {
-      return latest && latest.day === day && latest.kind === kind && latest.revision === candidate.revision
+    var shown = false
+    function show(latest) {
+      if (!present(latest)) return false
+      shown = true
+      localReminders.add(key)
+      return true
     }
     try {
       try {
-        claimed = await updateLedger(day, kind, token, 'claim', candidate.revision)
+        claimed = await updateLedger(day, kind, token, 'claim')
         synced.forEach(function (entry) { pendingLedgerSync.delete(entry) })
         storageStatus(true)
         if (claimed === 'presented') { localReminders.add(key); return }
@@ -115,19 +125,15 @@ export function createReminderService(nowAt, environment = globalThis) {
         claimed = !localReminders.has(key)
       }
       if (!claimed) { return }
-      var latest = await readCandidate()
-      if (!matches(latest)) {
+      const latest = await readCandidate()
+      if (!sameReminder(candidate, latest)) {
         if (shared) { await updateLedger(day, kind, token, 'release') }
         return
       }
-      if (shared && !await updateLedger(day, kind, token, 'present')) { return }
-      if (shared) { localReminders.add(key) }
-      latest = await readCandidate()
-      if (matches(latest) && present(latest)) {
-        localReminders.add(key)
-        if (!shared) { pendingLedgerSync.add(key) }
-      }
+      if (shared) await updateLedger(day, kind, token, 'present', () => show(latest))
+      else if (show(latest)) pendingLedgerSync.add(key)
     } catch (error) {
+      if (shown) pendingLedgerSync.add(key)
       if (shared && claimed) {
         await updateLedger(day, kind, token, 'release').catch(function () {})
       }

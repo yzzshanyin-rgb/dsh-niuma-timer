@@ -1,7 +1,7 @@
 import { dateKey } from '../../core/date.js'
 import { formatBoundary, monthPlan, timelineAt } from '../../core/roster.js'
 import { mergeConfigPatch } from '../../services/roster-config-store.js'
-import { mergeCfg, validSalary } from '../../core/config.js'
+import { ERR_KEY, mergeCfg, validSalary } from '../../core/config.js'
 import { compute } from '../../core/income.js'
 import { timelineOf } from '../../core/schedule.js'
 import { clockTxt, currency, describeConflict, durTxt, estimateLabelKey, hmTxt, money } from '../format.js'
@@ -122,26 +122,32 @@ export function createEstimate({ React, h }) {
     var now = props.now
 
     const currentDay = dateKey(now)
+    const { start, end, breakStart, breakMin, schedule } = draft
     const draftResult = React.useMemo(function () {
-      const fields = { salary:draft.salary, start:draft.start, end:draft.end, breakStart:draft.breakStart, breakMin:draft.breakMin }
-      if (!draft.schedule) return { cfg: mergeCfg(props.cfg, fields) }
-      const simple = draft.schedule.simple ? { start:draft.start, end:draft.end, breakStart:draft.breakStart, breakMin:draft.breakMin } : null
-      return mergeConfigPatch(props.cfg, { salary:draft.salary, schedule:{ ...draft.schedule, simple } }, now)
-    }, [draft, props.cfg, currentDay])
+      const fields = { start, end, breakStart, breakMin }
+      if (!schedule || schedule.simple) {
+        const issue = timelineOf(fields, now).scheduleIssue
+        if (issue) return { issue:ERR_KEY[issue] }
+      }
+      if (!schedule) return { cfg:mergeCfg(props.cfg, fields) }
+      return mergeConfigPatch(props.cfg, { schedule:{ ...schedule, simple:schedule.simple ? fields : null } }, now)
+    }, [start, end, breakStart, breakMin, schedule, props.cfg, currentDay])
     const advanced = draftResult.cfg?.schedule
     const tl = advanced ? timelineAt(advanced, now) : null
     const serviceDay = tl?.serviceDate
     const summary = React.useMemo(() => advanced ? monthPlan(advanced, serviceDay) : null, [advanced, serviceDay])
-    if (!draftResult.cfg) return h('p', { className:'nt-pv-warn', role:'status' }, T(draftResult.issue),
-      draftResult.conflict ? ' · ' + describeConflict(draftResult.conflict, T) : '')
-    const pr = compute(draftResult.cfg, now, tl, summary)
+    function warning() {
+      return h('p', { className:'nt-pv-warn', role:'status' }, T(draftResult.issue),
+        draftResult.conflict ? ' · ' + describeConflict(draftResult.conflict, T) : '')
+    }
+    const pr = draftResult.cfg && compute({ ...draftResult.cfg, salary:draft.salary }, now, tl, summary)
 
     function item(key, label, value) {
       return h('div', { key: key, className: 'nt-pv-item' },
         h('span', { className: 'nt-pv-k' }, label),
         h('span', { className: 'nt-pv-v' }, value))
     }
-    var body = h('div', null,
+    var body = !pr ? warning() : h('div', null,
       pr.incomeIssue ? h('p', { className: 'nt-pv-warn' }, T(pr.incomeIssue)) : null,
       h('div', { className: 'nt-pv-grid' },
         item('wd', T('pvWorkdays'), String(pr.totalWorkdays)),

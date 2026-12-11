@@ -41,3 +41,18 @@ test('SCH-T10–13 patch conflicts are atomic by roster and independent by date'
   const changed = mergeConfigPatch(base, { schedule: { ...base.schedule, weekA: [1,2,3] } }, now).cfg
   assert.deepEqual(patchConflicts(changed, base, { schedule: { ...base.schedule, weekA: [1,2] } }), ['schedule'])
 })
+
+test('weekly rosters ignore an old alternating anchor and accept an omitted zero-break start', () => {
+  const { cfg } = rosterSnapshot(legacy(), 3, null, now)
+  for (const breakStart of [undefined, 'bad', '12:30']) {
+    const schedule = { ...cfg.schedule, anchorMonday:'2026-12-08',
+      simple:{ start:'09:00', end:'18:00', breakMin:0, breakStart } }
+    const merged = mergeConfigPatch(cfg, { schedule }, now)
+    assert.equal(merged.issue, undefined)
+    assert.equal(merged.cfg.schedule.anchorMonday, '')
+    assert.equal(merged.cfg.schedule.simple.breakStart, breakStart === '12:30' ? breakStart : '')
+    assert.equal(rosterSnapshot(persistedConfig(merged.cfg), 4, null, now).state, 'valid')
+    const alternating = { ...schedule, pattern:'alternating' }
+    assert.equal(mergeConfigPatch(cfg, { schedule:alternating }, now).issue, 'scheduleAnchor')
+  }
+})

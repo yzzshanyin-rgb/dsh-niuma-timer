@@ -16,6 +16,11 @@ export function reminderKind(notify, result) {
   }
   return notify.atEnd === true && result.pastEnd <= 3600 ? 'atEnd' : null
 }
+export function sameReminder(a, b) {
+  return Boolean(a && b && a.day === b.day && a.kind === b.kind && a.endAtMs === b.endAtMs &&
+    (a.kind !== 'preEnd' || a.lead === b.lead))
+}
+
 export function nextClockTime(now, cfg, visible, live, trusted, presented) {
   var date = new Date(now)
   var midnight = new Date(date.getFullYear(), date.getMonth(), date.getDate() + 1).getTime()

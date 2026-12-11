@@ -49,7 +49,7 @@ var LAYER_PAD = 12
 var TOP_GAP = 10
 export function keepDialogFocus(e) {
   if (e.key !== 'Tab') { return }
-  var controls = Array.from(e.currentTarget.querySelectorAll('button, input, summary, a[href], [tabindex]'))
+  var controls = Array.from(e.currentTarget.querySelectorAll('button, input, select, textarea, summary, a[href], [tabindex]'))
     .filter(function (el) { return el.tabIndex >= 0 && !el.disabled && el.getClientRects().length > 0 })
   if (!controls.length) { e.preventDefault(); return }
   var first = controls[0]

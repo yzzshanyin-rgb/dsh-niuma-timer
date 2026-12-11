@@ -166,6 +166,7 @@ export async function checkHistory(browser,url) {
   }
   await checkLegacyUpgrade(browser,url)
   await checkIndexedPage(browser,url)
+  await checkResetAfterCorruption(browser,url)
 }
 
 async function checkLegacyUpgrade(browser,url) {
@@ -291,5 +292,44 @@ async function checkIndexedPage(browser,url) {
     assert.equal(second.overtime.length,5)
     assert.equal(second.next,null)
     assert.equal(new Set([...first.overtime,...second.overtime].map(item=>item.id)).size,55)
+  } finally { await context.close() }
+}
+
+async function checkResetAfterCorruption(browser,url) {
+  const context=await browser.newContext()
+  try {
+    const page=await context.newPage()
+    await page.goto(url)
+    await clock(page,at(12,7,14))
+    await page.evaluate(value=>localStorage.setItem('dsh-niuma-timer.v1',JSON.stringify(value)),legacy)
+    await page.evaluate(()=>timer.loadConfig(true))
+    const enabled=await switchHistory(page,true)
+    await clock(page,at(12,8,14))
+    await history(page,'reconcile',enabled.generation)
+    const settled=(await history(page,'getDay','2026-12-07')).daily
+    assert.equal(settled.state,'finalized')
+    assert.equal((await history(page,'getDay','2026-12-08')).daily.state,'draft')
+    await page.evaluate(()=>new Promise((resolve,reject)=>{
+      const request=indexedDB.open('dsh-niuma-timer.data')
+      request.onerror=()=>reject(request.error)
+      request.onsuccess=()=>{
+        const db=request.result
+        const tx=db.transaction('config','readwrite')
+        tx.objectStore('config').put({ schemaVersion:3,revision:4,payload:null },'current')
+        tx.oncomplete=()=>{ db.close(); resolve() }
+        tx.onabort=()=>{ db.close(); reject(tx.error) }
+      }
+    }))
+    const result=await page.evaluate(async()=>{
+      const base=await timer.loadConfig(false)
+      const saved=await timer.commitPatch({},base.revision,base,'reset')
+      return [base.state,saved.status]
+    })
+    assert.deepEqual(result,['corrupt','saved'])
+    assert.equal((await history(page,'status')).generation,enabled.generation+1)
+    await clock(page,at(12,9,10))
+    assert.equal((await history(page,'reconcile')).changed,false)
+    assert.equal((await history(page,'getDay','2026-12-08')).daily,null)
+    assert.deepEqual((await history(page,'getDay','2026-12-07')).daily,settled)
   } finally { await context.close() }
 }

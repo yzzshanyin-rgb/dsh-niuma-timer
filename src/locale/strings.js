@@ -28,7 +28,7 @@ export var STR = {
     hisEndTime: "结束时间",
     hisConflict: "记录已在另一个窗口变更。已保留你的编辑，请核对最新记录。",
     hisStorage: "记录未保存或暂时读取失败，请重试。",
-    hisInvalidTimes: "请核对起止时间。结束须晚于开始且不晚于当前时间，加班段不能重叠。",
+    hisInvalidTimes: "请核对起止时间。加班须至少 1 秒，结束时间须不晚于当前时间，加班段不能重叠。",
     hisElapsed: "已过 {value}，不代表实际工时。",
     hisNeedsConfirmation: "该计时等待确认。请核对结束时间，也可丢弃此段。",
     hisCheckStop: "核对并结束",
@@ -265,7 +265,7 @@ export var STR = {
     leaveSave: '保存并离开',
 
     calTotal: '当月工作日 {n} 天',
-    calNote: '默认周一至周五为工作日；节假日及调休日可手动调整，不联网、不自动同步官方日历。',
+    calNote: '按当前排班和已启用的离线节假日显示。可手动调整指定日期。',
     calWork: '工作日',
     calRest: '休息日',
     calCustom: '已手动调整',
@@ -302,7 +302,7 @@ export var STR = {
     tlBefore: '尚未上班',
     tlAfter: "已到计划下班时间",
     tlNoSchedule: '时间还没配全',
-    tlNeedTimes: '在「改数据」里填上上下班时间，这里才会画出今天的时间轴。',
+    tlNeedTimes: '在「基础设置」里填上上下班时间，这里才会画出今天的时间轴。',
     tlProgress: '已工作 {a} / 计划 {b}',
 
     // ---- 下班保护 ----
@@ -351,7 +351,7 @@ export var STR = {
     hisEndTime: "End time",
     hisConflict: "The record changed in another window. Your edits are still here. Review the latest record.",
     hisStorage: "The record could not be saved or read. Please retry.",
-    hisInvalidTimes: "Check the start and end times. The end must be after the start and no later than now. Overtime segments cannot overlap.",
+    hisInvalidTimes: "Check the start and end times. Enter at least one second of overtime and end no later than now. Overtime segments cannot overlap.",
     hisElapsed: "{value} elapsed. This is not actual time worked.",
     hisNeedsConfirmation: "This timer needs confirmation. Check its end time or discard it.",
     hisCheckStop: "Review and finish",
@@ -480,7 +480,7 @@ export var STR = {
     monthTotal: "Month-to-date estimate",
     monthRatio: "Estimated {p}% of monthly pay",
     dots: 'Workday check-in',
-    edit: 'Edit',
+    edit: 'Basic settings',
     close: 'Close',
     salaryLabel: 'Monthly pay (net, CNY)',
     startLabel: 'Start',
@@ -588,7 +588,7 @@ export var STR = {
     leaveSave: 'Save and leave',
 
     calTotal: '{n} workdays this month',
-    calNote: 'Mon–Fri count as workdays by default; mark holidays and make-up days yourself. No network, no official calendar sync.',
+    calNote: 'Shows your schedule and any enabled offline holidays. You can adjust individual dates.',
     calWork: 'Workday',
     calRest: 'Rest day',
     calCustom: 'manually set',
@@ -625,7 +625,7 @@ export var STR = {
     tlBefore: 'Not started yet',
     tlAfter: "Past planned end",
     tlNoSchedule: 'Times incomplete',
-    tlNeedTimes: "Fill in your start and end times under Edit to draw today's timeline.",
+    tlNeedTimes: "Fill in your start and end times under Basic settings to draw today's timeline.",
     tlProgress: '{a} worked / {b} planned',
 
     // ---- end-of-day guard ----

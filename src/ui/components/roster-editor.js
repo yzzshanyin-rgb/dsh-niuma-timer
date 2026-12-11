@@ -57,8 +57,10 @@ export function createRosterEditor({ React, h }) {
       selectedPreset[1](value)
       if (value === 'alternating') patch({ pattern:'alternating', weekA:sixDays, weekB:weekdays,
         anchorMonday:alternating ? schedule.anchorMonday : '' })
-      else if (value === 'double' || value === 'single') patch({ pattern:'weekly', weekA:value === 'double' ? weekdays : sixDays })
-      else patch({ pattern:'weekly' })
+      else if (value === 'double' || value === 'single') patch({
+        pattern:'weekly', weekA:value === 'double' ? weekdays : sixDays, anchorMonday:'',
+      })
+      else patch({ pattern:'weekly', anchorMonday:'' })
     }
     const policyDisabled = !schedule.simple
     const reference = dateKey(now)

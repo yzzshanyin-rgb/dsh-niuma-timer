@@ -71,3 +71,11 @@ test('HIS-T08/09/11 only finished plans allow a start and wall shifts need manua
   assert.equal(recordDuration(at(7,23,30),at(7,23,30),at(8,1)),null)
   assert.equal(recordDuration(at(7,23,30),at(8,2),at(8,1)),null)
 })
+
+test('subsecond overtime cannot be confirmed and old unknown zones use UTC', () => {
+  assert.equal(recordDuration(1000, 1999, 2000), null)
+  assert.equal(recordDuration(1000, 2000, 2000), 1)
+  const midnight = Date.parse('2026-12-11T00:00:00Z')
+  assert.equal(zonedInput(midnight, 'Invalid/Old_Zone'), '2026-12-11T00:00:00')
+  assert.equal(wallTime('2026-12-11T00:00', 'Invalid/Old_Zone'), midnight)
+})
