@@ -106,3 +106,60 @@ test('NT-01 future records block every history and activity operation without ch
     assert.deepEqual(result,{stable:true,blocked:true,fixture:true})
   })
 }))
+
+test('NT-02 active and review states remain visible overnight in all modes at 360px',()=>harness(async(browser,url)=>{
+  for (const mode of ['mini','full','fun']) for (const hideMoney of [true,false]) {
+    await scenario(browser,url,async page=>{
+      await page.evaluate(async hidden=>{
+        document.documentElement.lang=hidden?'en':'zh'
+        await timer.loadConfig(true)
+        at=Date.parse('2026-12-11T18:30:00+08:00')
+        await timer.changeOvertime('start',(await timer.changeOvertime('recover')).record.revision)
+        at=Date.parse('2026-12-12T00:15:00+08:00')
+        mountTimer()
+      },hideMoney)
+      const chip=page.locator('.nt-chip-visible .nt-activity')
+      await chip.waitFor()
+      assert.equal(await chip.textContent(),hideMoney?'Overtime':'加班中')
+      await page.locator('.nt-chip').press('Enter')
+      await page.locator('.nt-his-activity').getByText(/2026-12-11/).waitFor()
+      await page.evaluate(()=>{at+=18.25*3600000; window.dispatchEvent(new Event('focus'))})
+      await page.waitForFunction(()=>/Review OT|待核对/.test(document.querySelector('.nt-chip-visible')?.textContent))
+    },{mode,hideMoney,theme:hideMoney?'dark':'light',fields:{status:false}})
+  }
+}))
+
+test('NT-04 channel receipts, old markers, throwing notifications and real concurrent claims',()=>harness(async(browser,url)=>{
+  await scenario(browser,url,async (page,ctx)=>{
+    const other=await ctx.newPage()
+    await other.goto(url)
+    const fire=(tab,day,visible,granted,fail=false)=>tab.evaluate(async args=>{
+      const [day,visible,granted,fail]=args
+      const candidate={day,kind:'atEnd',endAtMs:10}
+      const counts=[0,0]
+      await timer.deliverReminder(candidate,()=>candidate,()=>{counts[0]++;return true},()=>{},
+        {visible:()=>visible,granted:()=>granted,notify:()=>{ counts[1]++; if(fail) throw Error('fixture');return true }})
+      return counts
+    },[day,visible,granted,fail])
+    const day='2026-12-11'
+    assert.deepEqual(await fire(page,day,false,false),[0,0])
+    assert.deepEqual(await fire(page,day,false,true),[0,1])
+    assert.deepEqual(await fire(other,day,true,true),[1,0])
+    assert.deepEqual(await fire(page,'2026-12-12',true,true,true),[1,1])
+    assert.deepEqual(await fire(other,'2026-12-12',true,true),[0,0])
+    assert.deepEqual(await fire(other,'2026-12-13',true,false),[1,0])
+    assert.deepEqual(await fire(page,'2026-12-13',false,true),[0,0])
+    const result=await Promise.all([fire(page,'2026-12-14',false,true),fire(other,'2026-12-14',true,true)])
+    assert.deepEqual(result[0].map((n,i)=>n+result[1][i]),[1,1])
+    const values=await page.evaluate(()=>transact(s=>{
+      const store=s('fired')
+      const all=store.getAll()
+      store.put(true,['2026-12-15','atEnd'])
+      store.put({state:'presented'},['2026-12-16','atEnd'])
+      return ()=>all.result
+    },'dsh-niuma-timer.reminders'))
+    assert(values.every(v=>v.channelVersion===2 && v.state==='presented'))
+    assert.deepEqual(values.slice(0,6).map(v=>v.result),['queued','attempted','queued','failed','queued','notRequested'])
+    for(const old of ['2026-12-15','2026-12-16']) assert.deepEqual(await fire(other,old,false,true),[0,0])
+  })
+}))

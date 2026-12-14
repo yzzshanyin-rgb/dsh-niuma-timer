@@ -1,148 +1,171 @@
 import { reminderCutoff, sameReminder } from '../core/reminder.js'
 import { database } from './database.js'
+import { readRequest } from './history-db.js'
+
+const presented = value => value === true || value?.state === 'presented'
+const legacy = value => presented(value) && value?.channelVersion !== 2
+const held = (value,now) => value?.state === 'claimed' && value.leaseUntil > now
+const memoryKey = (day,kind) => day + ':' + kind
 
 export function createReminderService(nowAt, environment = globalThis) {
-  // The old daily record is still read when upgrading a running profile.
-  var FIRE_KEY = 'dsh-niuma-timer.fired.v1'
-  var FIRE_STORE = 'fired'
-  var reminderDatabase = database('dsh-niuma-timer.reminders', function (db) {
-    db.createObjectStore(FIRE_STORE)
-  }, environment)
-  var openReminderDB = reminderDatabase.open
-  var ongoingReminders = new Set()
-  var localReminders = new Set()
-  var pendingLedgerSync = new Set()
-  var ledgerSyncInProgress = false
-  var reminderSequence = 0
-  var lastReminderPruneDay
+  const db = database('dsh-niuma-timer.reminders', connection=>connection.createObjectStore('fired'),environment)
+  const localReminders = new Set(), pendingLedgerSync = new Set(), competing = new Set()
+  const receipts = new Map(), ongoing = new Set()
+  let lastDay, syncing = false
   function pruneReminderMemory(day) {
-    if (day === lastReminderPruneDay) { return }
-    lastReminderPruneDay = day
-    var cutoff = reminderCutoff(day)
-    var ledgers = [localReminders, pendingLedgerSync]
-    ledgers.forEach(function (ledger) {
-      ledger.forEach(function (key) {
-        if (key < cutoff) { ledger.delete(key) }
+    if (day===lastDay) return
+    lastDay=day
+    const cutoff=reminderCutoff(day)
+    for (const ledger of [localReminders,pendingLedgerSync,receipts,competing]) {
+      for (const key of ledger.keys()) if (key < cutoff) ledger.delete(key)
+    }
+  }
+  function oldEvent(day,kind) {
+    try {
+      const saved=JSON.parse(environment.localStorage.getItem('dsh-niuma-timer.fired.v1'))
+      return saved?.day===day && saved[kind]===true
+    } catch { return false }
+  }
+
+  async function write(day,operate) {
+    const connection=await db.open()
+    return new Promise((resolve,reject)=>{
+      const tx=connection.transaction('fired','readwrite')
+      const store=tx.objectStore('fired')
+      let result, failure
+      tx.oncomplete=()=>resolve(result)
+      tx.onabort=()=>reject(failure || tx.error || Error('Reminder transaction aborted'))
+      store.delete(environment.IDBKeyRange.upperBound([reminderCutoff(day)],true))
+      operate(store).then(value=>{ result=value },error=>{
+        failure=error
+        try { tx.abort() } catch { /* IDB may have aborted first */ }
       })
     })
   }
 
-  function readLegacyFired(day) {
-    try {
-      var record = JSON.parse(environment.localStorage.getItem(FIRE_KEY))
-      if (record && record.day === day) { return record }
-    } catch (e) { /* Ignore damaged or unavailable legacy data. */ }
-    return {}
+  function remember(day,kind,result) {
+    const key=memoryKey(day,kind)
+    const receipt={channelVersion:2,channel:kind.startsWith('system:')?'system':'banner',
+      state:'presented',presentedAt:nowAt(),result}
+    localReminders.add(key)
+    competing.delete(key)
+    receipts.set(key,receipt)
+    return receipt
+  }
+  function settled(keys) {
+    for (const key of keys) { pendingLedgerSync.delete(key); receipts.delete(key) }
   }
 
-  async function updateLedger(day, kind, token, operation, present) {
-    var db = await openReminderDB()
-    return new Promise(function (resolve, reject) {
-      var tx = db.transaction(FIRE_STORE, 'readwrite')
-      var store = tx.objectStore(FIRE_STORE)
-      var key = [day, kind]
-      var accepted = false
-      tx.oncomplete = function () { resolve(accepted) }
-      tx.onabort = function () { reject(tx.error || new Error('Reminder transaction aborted')) }
-
-      var cutoff = reminderCutoff(day)
-      store.delete(environment.IDBKeyRange.upperBound([cutoff], true))
-      var legacy = readLegacyFired(day)
-      if (legacy.preEnd === true) { store.put(true, [day, 'preEnd']) }
-      if (legacy.atEnd === true) { store.put(true, [day, 'atEnd']) }
-      pendingLedgerSync.forEach(function (entry) {
-        if (entry.slice(0, 10) >= cutoff) { store.put(true, entry.split(':')) }
-      })
-      var request = store.get(key)
-      request.onsuccess = function () {
-        var value = request.result
-        var now = nowAt()
-        var held = value && value.state === 'claimed' && value.token === token
-        if (operation === 'claim' && (value === true || value?.state === 'presented')) {
-          accepted = 'presented'
-        } else if (operation === 'claim' && !(value?.state === 'claimed' && value.leaseUntil > now)) {
-          store.put({ state: 'claimed', token: token, claimedAt: now, leaseUntil: now + 15000 }, key)
-          accepted = true
-        } else if (operation === 'release' && held) {
-          store.delete(key)
-          accepted = true
-        } else if (operation === 'present' && held && value.leaseUntil > now) {
-          // Recheck and show while holding the lease. A stale or rejected display leaves no receipt.
-          try {
-            accepted = present()
-            if (accepted) store.put({ ...value, state:'presented', presentedAt:now }, key)
-            else store.delete(key)
-          } catch (error) {
-            tx.abort()
-          }
-        }
+  // Read both channels under the same write lock. Never await a UI render or a permission prompt here.
+  function updateLedger(day,kind,token,operation,present,options={}) {
+    const system=kind.startsWith('system:')
+    const bannerKind=system?kind.slice(7):kind
+    const systemKind='system:'+bannerKind
+    return write(day,async store=>{
+      const [banner,notice]=await Promise.all([bannerKind,systemKind].map(k=>readRequest(store.get([day,k]))))
+      const now=nowAt()
+      const key=[day,kind]
+      const value=system?notice:banner
+      const owner=value?.state==='claimed' && value.token===token
+      if (operation==='release') {
+        if (owner) store.delete(key)
+        return false
       }
+      if (oldEvent(day,bannerKind) || legacy(banner) || presented(value)) return 'presented'
+      if (operation==='claim') {
+        if (system && presented(banner)) return 'presented'
+        if (held(value,now) || system && held(banner,now) && !banner.channelVersion) return false
+        store.put({channelVersion:2,state:'claimed',token,claimedAt:now,leaseUntil:now+15000},key)
+        return true
+      }
+      if (!owner || !held(value,now)) return false
+      if (options.live && !options.live() || !present()) { store.delete(key); return false }
+      if (!system) store.put(remember(day,bannerKind,'queued'),key)
+      if (system || !held(notice,now) && !presented(notice) && !localReminders.has(memoryKey(day,systemKind))) {
+        let result='notRequested'
+        if (options.granted?.()) {
+          try { result=options.notify() ? 'attempted' : 'failed' }
+          catch { result='failed' }
+        }
+        store.put(remember(day,systemKind,result),[day,systemKind])
+      }
+      return true
     })
   }
 
-  async function syncPendingLedger(day, storageStatus) {
-    if (!pendingLedgerSync.size || ledgerSyncInProgress) { return }
-    ledgerSyncInProgress = true
-    var pending = Array.from(pendingLedgerSync)
+  async function syncPendingLedger(day,status) {
+    if (syncing || !pendingLedgerSync.size || db.state()==='unsupported') return
+    syncing=true
     try {
-      await updateLedger(day, 'atEnd', null, 'sync')
-      pending.forEach(function (key) { pendingLedgerSync.delete(key) })
-      storageStatus(true)
-    } catch (e) {
-      storageStatus(false)
-    } finally {
-      ledgerSyncInProgress = false
-    }
+      const done=await write(day,async store=>{
+        const done=[]
+        for (const key of [...pendingLedgerSync]) {
+          // Preserve the colon inside system:kind.
+          const pair=[key.slice(0,10),key.slice(11)]
+          const current=await readRequest(store.get(pair))
+          if (held(current,nowAt())) continue
+          if (!presented(current) && receipts.has(key) && pair[0]>=reminderCutoff(day)) store.put(receipts.get(key),pair)
+          done.push(key)
+        }
+        return done
+      })
+      settled(done)
+      status(true)
+    } catch { status(false) }
+    finally { syncing=false }
   }
 
-  async function deliverReminder(candidate, readCandidate, present, storageStatus) {
-    var day = candidate.day
-    var kind = candidate.kind
-    var key = day + ':' + kind
-    if (ongoingReminders.has(key) || localReminders.has(key) && !pendingLedgerSync.size) { return }
-    ongoingReminders.add(key)
-    var token = environment.crypto?.randomUUID?.() || Math.random().toString(36) + ':' + (++reminderSequence)
-    var shared = true
-    var claimed = false
-    var synced = Array.from(pendingLedgerSync)
-    var shown = false
-    function show(latest) {
-      if (!present(latest)) return false
-      shown = true
-      localReminders.add(key)
-      return true
-    }
+  async function deliverReminder(candidate,readCandidate,present,status,options={}) {
+    const { day,kind }=candidate
+    const visible=options.visible || (()=>environment.document?.visibilityState!=='hidden')
+    const system=!visible()
+    const channel=system?'system:'+kind:kind
+    const key=memoryKey(day,channel)
+    const epoch=db.generation()
+    const live=()=>epoch===db.generation() && (!options.live || options.live()) &&
+      (system ? options.granted?.() : visible())
+    if (!live() || db.state()==='unsupported' || ongoing.has(key) || localReminders.has(key)) return
+    ongoing.add(key)
+    const token=environment.crypto?.randomUUID?.() || Math.random().toString(36)
+    const keys=system?[key]:[key,memoryKey(day,'system:'+kind)]
+    const defer=()=>{ for (const k of keys) if (receipts.has(k)) pendingLedgerSync.add(k) }
+    let claim
     try {
       try {
-        claimed = await updateLedger(day, kind, token, 'claim')
-        synced.forEach(function (entry) { pendingLedgerSync.delete(entry) })
-        storageStatus(true)
-        if (claimed === 'presented') { localReminders.add(key); return }
-      } catch (e) {
-        if (reminderDatabase.state() === 'unsupported') { storageStatus(false); return }
-        shared = false
-        storageStatus(false)
-        if (readLegacyFired(day)[kind] === true) { localReminders.add(key); return }
-        claimed = !localReminders.has(key)
-      }
-      if (!claimed) { return }
-      const latest = await readCandidate()
-      if (!sameReminder(candidate, latest)) {
-        if (shared) { await updateLedger(day, kind, token, 'release') }
+        claim=await updateLedger(day,channel,token,'claim')
+        status(true)
+      } catch {
+        status(false)
+        if (db.state()==='unsupported' || system || !live() || oldEvent(day,kind)) return
+        const latest=await readCandidate()
+        if (live() && sameReminder(candidate,latest) && present(latest)) {
+          remember(day,kind,'queued')
+          remember(day,'system:'+kind,'notRequested')
+          defer()
+        }
         return
       }
-      if (shared) await updateLedger(day, kind, token, 'present', () => show(latest))
-      else if (show(latest)) pendingLedgerSync.add(key)
-    } catch (error) {
-      if (shown) pendingLedgerSync.add(key)
-      if (shared && claimed) {
-        await updateLedger(day, kind, token, 'release').catch(function () {})
+      if (!claim) { competing.add(key); return }
+      competing.delete(key)
+      if (claim==='presented') { localReminders.add(key); return }
+      const latest=await readCandidate()
+      if (!live() || !sameReminder(candidate,latest)) {
+        if (epoch===db.generation()) await updateLedger(day,channel,token,'release')
+        return
       }
-      storageStatus(false)
-    } finally {
-      ongoingReminders.delete(key)
-    }
+      const accepted=await updateLedger(day,channel,token,'present',()=>{
+        if (options.validate && !options.validate(latest)) return false
+        return system || present(latest)
+      },{live,granted:options.granted,notify:()=>options.notify(latest)})
+      if (accepted===true) settled(keys.filter(k=>!pendingLedgerSync.has(k)))
+      if (accepted==='presented') localReminders.add(key)
+    } catch {
+      defer()
+      if (claim===true && epoch===db.generation()) await updateLedger(day,channel,token,'release').catch(()=>{})
+      status(false)
+    } finally { ongoing.delete(key) }
   }
 
-  return { subscribe:reminderDatabase.subscribe, state:reminderDatabase.state, close: reminderDatabase.close, openReminderDB, deliverReminder, updateLedger, pruneReminderMemory, syncPendingLedger, localReminders, pendingLedgerSync }
+  return { subscribe:db.subscribe,state:db.state,close:db.close,openReminderDB:db.open,
+    deliverReminder,updateLedger,pruneReminderMemory,syncPendingLedger,localReminders,pendingLedgerSync,competing }
 }

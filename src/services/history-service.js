@@ -113,8 +113,10 @@ export function createHistoryService(store, nowAt, environment = globalThis) {
       if (state.generation !== expectedGeneration) return { status:'conflict' }
       const meta = tx.objectStore('meta')
       const activity = await readRequest(meta.get(OVERTIME_RECORD))
-      if (activity?.schemaVersion === 2 && activity.entry) {
-        meta.put({ ...activity, entry:{ ...activity.entry, recordHistory:false }, revision:activity.revision+1 }, OVERTIME_RECORD)
+      if (activity?.schemaVersion === 2 && (activity.entry || activity.lastOperationId)) {
+        const { lastOperationId, lastOutcome, lastEntryId, ...rest } = activity
+        meta.put({ ...rest, lastOperationId:null, entry:activity.entry ? { ...activity.entry, recordHistory:false } : null,
+          revision:activity.revision+1 }, OVERTIME_RECORD)
       }
       tx.objectStore('dailyRecords').clear()
       tx.objectStore('overtimeRecords').clear()

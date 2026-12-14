@@ -9,12 +9,12 @@ import { getDayType, monthWorkdays, workdaysBeforeToday } from '../core/calendar
 import { blankConfig, CHIP_FIELDS, cloneDefaults, draftErrorField, draftOf, ERR_KEY, sameDraft, validSalary, validateDraft } from '../core/config.js'
 import { dateKey, parseLocalDate } from '../core/date.js'
 import { compute } from '../core/income.js'
-import { assessActivity, eligibleOvertime } from '../core/overtime-history.js'
+import { activityView, assessActivity, eligibleOvertime } from '../core/overtime-history.js'
 import { nextClockTime } from '../core/reminder.js'
 import { timelineOf } from '../core/schedule.js'
 import { resolveTheme, systemPrefersDark } from '../host/theme.js'
 import { HISTORY_SIGNAL } from '../services/history-db.js'
-import { clockTxt, currency, describeConflict, durTxt, estimateLabelKey, money } from './format.js'
+import { progressText, clockTxt, currency, describeConflict, durTxt, estimateLabelKey, money } from './format.js'
 import { overlayBottom, watchAnchor } from './layout.js'
 import { createLatestCallback } from './hooks/latest-callback.js'
 import { chipFields, createChip } from './components/chip.js'
@@ -81,6 +81,7 @@ export function createTimer(host, services) {
     var overtimeState = React.useState(null)
     var overtimeRecord = overtimeState[0]
     var overtime = overtimeRecord?.entry
+    const activity = activityView(overtime,cfg,tick)
     var overtimePending = React.useRef(false)
     var overtimeError = React.useState('')
     // 草稿放在这里而不是 Settings 里面：切分区、关面板都不会丢，
@@ -204,8 +205,11 @@ export function createTimer(host, services) {
       !cfg.hideMoney && (cfg.fields.amount || visibleFields.includes('month') && cfg.fields.month) ||
       visibleFields.includes('progress') && cfg.fields.progress
     )
-    clockPolicy.current = {
+    const channels = () => ({ foreground:!document.hidden,enabled:ready && access.remind,
+      granted:host.notificationPermission()==='permissionGranted',localOnly:access.localOnly,competing:reminders.competing })
+    clockPolicy.current = { channels,
       cfg: cfg, live: liveClock, trusted: trusted && ready,
+      boundary:activity.boundary, expanded:open && activity.state==='active',
       visible: !cfg.hidden || open
     }
 
@@ -214,7 +218,8 @@ export function createTimer(host, services) {
         next: function (at) {
           var policy = clockPolicy.current
           var visible = document.visibilityState === 'visible' && policy.visible
-          return Math.min(historySchedule.current.next, nextClockTime(at, policy.cfg, visible, policy.live, policy.trusted, localReminders))
+          return Math.min(policy.boundary > at ? policy.boundary : Infinity,
+            visible && policy.expanded ? Math.floor(at/1000)*1000+1000 : Infinity, historySchedule.current.next, nextClockTime(at, policy.cfg, visible, policy.live, policy.trusted, localReminders, policy.channels()))
         },
         refresh: function (at) {
           if (document.visibilityState === 'visible') { setTick(at) }
@@ -228,7 +233,7 @@ export function createTimer(host, services) {
       planClock(clock.now())
       if (document.visibilityState === 'visible') { setTick(clock.now()) }
       reminderTick.current()
-    }, [cfg, ready, open, reminderIO])
+    }, [cfg, ready, open, reminderIO,activity.boundary,activity.state])
 
     var localeState = React.useState(readLocale)
     var locale = localeState[0]
@@ -252,13 +257,12 @@ export function createTimer(host, services) {
       return { total: monthWorkdays(now, cfg.overrides), elapsed: workdaysBeforeToday(now, cfg.overrides) }
     }, [todayKey, cfg.overrides, estimateConfig.schedule, serviceDate, timeZone])
     var r = compute(estimateConfig, now, tl, calendar)
-    var active = Boolean(overtime)
     const canStart = React.useMemo(() => Boolean(trusted && eligibleOvertime(cfg,tick)),
       [trusted,cfg,todayKey,r.status,tl.previous?.serviceDate,timeZone])
-    var statusKey = active ? 'stOvertime' : !trusted ? 'tlNoSchedule' : {
-      working: 'stWorking', break: tl.serviceDate && !tl.simple ? 'scheduleIntervalBreak' : 'stBreak', off: 'stOff', idle: 'stIdle',
+    var statusKey = !access.business ? 'unavailable' : activity.key || (!trusted ? 'tlNoSchedule' : {
+      working: 'stWorking', break: 'onBreak', off: 'stOff', idle: 'stIdle',
       rest: 'stRest', invalid: 'tlNoSchedule'
-    }[r.status]
+    }[r.status])
     var stampClass = 'nt-stamp' + (r.status === 'break' ? ' blue' : r.status === 'off' ? ' green'
       : r.status === 'working' ? '' : ' grey')
     var moneyHidden = !access.money
@@ -315,7 +319,7 @@ export function createTimer(host, services) {
       if (saved.state !== 'empty' || saved.cfg.onboard === 'skipped') { setShowGuide(false); guideDraft.current = null }
     }
 
-    const { refreshOvertime, mutateOvertime, overtimeBusy } = useOvertime({ React, services, useLatestCallback, overtimeState, overtimePending, overtimeError,
+    const { refreshOvertime, mutateOvertime, overtimeBusy, receipt } = useOvertime({ React, services, useLatestCallback, overtimeState, overtimePending, overtimeError,
     mounted, mountVersion, access, channel, overtime, overtimeRecord, setTick, showToast, T, announceHistory })
     var ledgerHealthy = React.useState(true)
     const { mask, refreshConfig, checkLedger, announceRevision } = useConfigSync({ React, host, store, reminders, clock, configRequest, ledgerRequest, mounted, mountVersion,
@@ -364,7 +368,7 @@ export function createTimer(host, services) {
     }
     historyTick.current = at => { if (at >= historySchedule.current.next) refreshHistory() }
 
-    const overtimeControls = ready && access.business ? h(OvertimeControls,{ T,activity:overtime,tick,now:clock.now,
+    const overtimeControls = ready && access.business ? h(OvertimeControls,{ T,activity:overtime && { ...overtime,state:activity.state },receipt,tick,now:clock.now,
       canStart:canStart && !problem,busy:overtimeBusy,error:overtimeError[0],mutate:mutateOvertime }) : null
 
     function boundary(at, serviceDate) {
@@ -373,7 +377,7 @@ export function createTimer(host, services) {
     }
 
     useReminders({ React, services, mounted, mountVersion, configRequest, ledgerRequest, ready, access,
-    ledgerHealthy, snapshotRef, setBanner, systemNotify, T, reminderTick, boundary })
+    ledgerHealthy, snapshotRef, setBanner, systemNotify, T, reminderTick, boundary, channels })
 
     // Rebuild the calendar cells only when the panel is visible and the day or overrides change.
     var dots = React.useMemo(function () {
@@ -691,11 +695,11 @@ export function createTimer(host, services) {
     var chipModel = React.useMemo(function () {
       return chipFields(cfg, r, statusKey, isSample, T, h, estimateKey)
     }, [cfg, T, statusKey, isSample, estimateKey, r.status, r.netSec, r.incomeIssue,
-      Math.round(r.progress * 100), Math.floor(r.untilEnd / 60),
+      progressText(r), Math.floor(r.untilEnd / 60),
       money(r.todayEarn), money(r.monthEarn), r.secPay])
     const carried = tl.serviceDate && tl.start <= tick && tick < tl.end &&
       dateKey(new Date(tl.end)) !== tl.serviceDate
-    if (carried) chipModel = { fixedCount: chipModel.fixedCount + 1, items: [
+    if (carried && !activity.key) chipModel = { fixedCount: chipModel.fixedCount + 1, items: [
       { id: 'serviceDate', label: T('scheduleServiceDate', { date: tl.serviceDate }), className: 'nt-chip-progress',
         content: tl.serviceDate }, ...chipModel.items] }
     var chip = h(Chip, {
@@ -749,10 +753,10 @@ export function createTimer(host, services) {
         h(EstimateBasis, { T: T, result: r, estimateTitle, salary: trusted ? cfg.salary : '', hideMoney: moneyHidden, onRepair: repairEstimate }),
         h('p', { className: 'nt-note nt-estimate-note' }, T('estimateNote'), ' ', T('recalcNote')),
 
-        r.netSec ? h('div', { className: 'nt-bar' },
-          h('div', { className: 'nt-fill', style: { width: Math.round(Math.min(1, r.progress) * 100) + '%' } })) : null,
-        r.netSec ? h('div', { className: 'nt-barnote' },
-          h('span', null, T('progress', { p: (r.progress * 100).toFixed(1) })),
+        progressText(r) !== null ? h('div', { className: 'nt-bar' },
+          h('div', { className: 'nt-fill', style: { width: progressText(r) + '%' } })) : null,
+        progressText(r) !== null ? h('div', { className: 'nt-barnote' },
+          h('span', null, T('progress', { p: progressText(r,1) })),
           h('span', null, r.status === 'rest' ? T('stRest') : r.status === 'off' ? T('finished') : T('remain', { t: clockTxt(Math.ceil(r.untilEnd)) }))
         ) : null,
 
@@ -896,8 +900,8 @@ export function createTimer(host, services) {
           ref: chipRef,
           'data-nt': nt,
           type: 'button',
-          title: T('showChip'),
-          'aria-label': T('showChip'),
+          title: T('showChip') + (activity.key ? ' · '+T(activity.key) : ''),
+          'aria-label': T('showChip') + (activity.key ? ' · '+T(activity.key) : ''),
           onClick: function () { changeChipVisibility(false) }
         }, h('span', { className: 'nt-dot-icon', 'aria-hidden': 'true' }, '🐮')),
         body,

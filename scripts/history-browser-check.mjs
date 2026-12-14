@@ -86,7 +86,7 @@ export async function checkHistory(browser,url) {
     await clock(b,at(13,1,1))
     assert.equal((await overtime(b,'recover')).record.entry.state,'active')
     const endAtMs=at(13,1,1)
-    const stoppedArgs={ operationId:'stop-midnight',endAtMs,id:active.entry.id }
+    const stoppedArgs={ generation:enabled.generation,expectedOutcome:'recorded',operationId:'stop-midnight',endAtMs,id:active.entry.id }
     const failed=await a.evaluate(([rev,args])=>{
       const put=IDBObjectStore.prototype.put
       IDBObjectStore.prototype.put=function (...values) {
@@ -101,6 +101,8 @@ export async function checkHistory(browser,url) {
     assert((await overtime(b,'recover')).record.entry)
     const stops=await Promise.all([overtime(a,'stop',active.revision,stoppedArgs),overtime(b,'stop',active.revision,stoppedArgs)])
     assert.equal(stops.filter(item=>item.status==='saved').length,1)
+    assert(stops.every(item=>item.outcome==='recorded'))
+    assert.equal((await overtime(b,'stop',active.revision,stoppedArgs)).status,'unchanged')
     const overtimeDay=await history(a,'getDay','2026-12-31')
     assert.equal(overtimeDay.daily,null)
     assert.equal(overtimeDay.overtime.length,1)
@@ -125,7 +127,12 @@ export async function checkHistory(browser,url) {
     const back=await switchHistory(b,true)
     assert.equal(back.status,'saved')
     await clock(a,at(13,4,18,21))
-    assert.equal((await overtime(a,'stop',next.record.revision,{operationId:'stop-unrecorded'})).status,'saved')
+    const stale={id:next.record.entry.id,generation:enabled.generation,expectedOutcome:'recorded',endAtMs:at(13,4,18,21),operationId:'stop-unrecorded'}
+    assert.equal((await overtime(b,'stop',active.revision,stoppedArgs)).reason,'review')
+    assert.equal((await overtime(a,'stop',next.record.revision,stale)).status,'conflict')
+    const only={...stale,generation:back.generation,expectedOutcome:'stoppedOnly'}
+    assert.equal((await overtime(a,'stop',next.record.revision,only)).status,'saved')
+    assert.equal((await overtime(b,'stop',next.record.revision,only)).outcome,'stoppedOnly')
     assert.equal((await history(a,'getDay','2027-01-04')).overtime.length,0)
 
     assert.equal((await config(a,{hideMoney:true})).status,'saved')
@@ -140,7 +147,7 @@ export async function checkHistory(browser,url) {
     const second=await overtime(a,'start',testActive.revision,{ operationId:'second-range' })
     assert.equal(second.status,'saved')
     await clock(a,at(13,4,18,22))
-    assert.equal((await overtime(a,'stop',second.record.revision,{ operationId:'second-range-stop' })).status,'saved')
+    assert.equal((await overtime(a,'stop',second.record.revision,{ operationId:'second-range-stop',id:second.record.entry.id,generation:back.generation,expectedOutcome:'recorded',endAtMs:at(13,4,18,22) })).status,'saved')
     const newRange=(await history(a,'getDay','2027-01-04')).overtime[0]
     assert.equal((await a.evaluate(input=>timer.updateRecord(input),{
       id:newRange.id,expectedRevision:newRange.revision,generation:back.generation,
@@ -156,8 +163,10 @@ export async function checkHistory(browser,url) {
     const remaining=(await overtime(a,'recover')).record
     assert.equal(remaining.entry.id,begun.record.entry.id)
     assert.equal(remaining.entry.recordHistory,false)
-    await clock(a,at(13,1,22))
-    assert.equal((await overtime(a,'stop',remaining.revision,{operationId:'cleared-stop'})).status,'saved')
+    await clock(a,at(13,4,18,23))
+    assert.equal((await overtime(a,'stop',remaining.revision,{operationId:'cleared-stop',id:remaining.entry.id,generation:cleared.generation,expectedOutcome:'stoppedOnly',endAtMs:at(13,4,18,23)})).status,'saved')
+    assert.equal((await overtime(a,'recover')).record.entry,null)
+    assert.equal((await history(a,'getDay','2027-01-04')).overtime.length,0)
     assert.equal((await history(a,'getDay','2027-01-01')).overtime.length,0)
     assert((await history(a,'listMonth','2026-12')).rows.every(row=>!row.state&&!row.overtimeCount))
     assert.equal((await history(a,'reconcile',cleared.generation)).changed,false)

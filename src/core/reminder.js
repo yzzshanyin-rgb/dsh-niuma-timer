@@ -21,7 +21,20 @@ export function sameReminder(a, b) {
     (a.kind !== 'preEnd' || a.lead === b.lead))
 }
 
-export function nextClockTime(now, cfg, visible, live, trusted, presented) {
+export function reminderChannel(day,kind,presented,policy={foreground:true,enabled:true}) {
+  if (!policy.enabled) return null
+  const key=day+':'+kind
+  const system=day+':system:'+kind
+  if (presented.has(key)) return null
+  if (policy.foreground) return key
+  return policy.granted && !policy.localOnly && !presented.has(system) ? system : null
+}
+
+export function nextClockTime(now, cfg, visible, live, trusted, presented, policy) {
+  const retry=(day,kind)=>{
+    const key=reminderChannel(day,kind,presented,policy)
+    return key && (!policy || policy.foreground || policy.competing?.has(key))
+  }
   var date = new Date(now)
   var midnight = new Date(date.getFullYear(), date.getMonth(), date.getDate() + 1).getTime()
   // An absolute minute-boundary wake also detects device clock and timezone changes.
@@ -31,7 +44,7 @@ export function nextClockTime(now, cfg, visible, live, trusted, presented) {
     const plans = timeline.previous ? [timeline, timeline.previous] : [timeline]
     for (const plan of plans) {
       if (plan.scheduleIssue || plan.kind !== 'work') continue
-      const edges = plan.segments.flatMap(segment => [segment.start, segment.end])
+      const edges = [plan.start,plan.end,...plan.segments.flatMap(segment => [segment.start, segment.end])]
       if (cfg.notify.preEnd) edges.push(plan.end - cfg.notify.lead * 60000)
       if (cfg.notify.atEnd) edges.push(plan.end + 3600000)
       for (const edge of edges) if (edge > now) next = Math.min(next, edge)
@@ -39,7 +52,7 @@ export function nextClockTime(now, cfg, visible, live, trusted, presented) {
     if (visible && live && !timeline.scheduleIssue && timeline.start <= now && timeline.end > now) {
       next = Math.min(next, Math.floor(now / 1000) * 1000 + 1000)
     }
-    if (dueReminders(cfg.schedule, cfg.notify, date).some(item => !presented.has(item.day + ':' + item.kind))) {
+    if (dueReminders(cfg.schedule, cfg.notify, date).some(item => retry(item.day,item.kind))) {
       next = Math.min(next, now + 15000)
     }
     return next
@@ -65,7 +78,7 @@ export function nextClockTime(now, cfg, visible, live, trusted, presented) {
     untilEnd: Math.max(0, timeline.endSec - timeline.nowSec),
     pastEnd: timeline.nowSec - timeline.endSec
   })
-  if (kind && !presented.has(dateKey(date) + ':' + kind)) {
+  if (kind && retry(dateKey(date),kind)) {
     next = Math.min(next, now + 15000)
   }
   return next

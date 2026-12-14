@@ -4,7 +4,7 @@ import { mergeConfigPatch } from '../../services/roster-config-store.js'
 import { ERR_KEY, mergeCfg, validSalary } from '../../core/config.js'
 import { compute } from '../../core/income.js'
 import { timelineOf } from '../../core/schedule.js'
-import { clockTxt, currency, describeConflict, durTxt, estimateLabelKey, hmTxt, money } from '../format.js'
+import { progressText, clockTxt, currency, describeConflict, durTxt, estimateLabelKey, hmTxt, money } from '../format.js'
 
 export function createEstimate({ React, h }) {
   function RosterTimeline({ T, tl }) {
@@ -92,10 +92,10 @@ export function createEstimate({ React, h }) {
         h('b', null, cfg.end), h('i', null, T('tlEnd')))
     ]
 
-    var prog = (tl.planned && tl.planned > 0)
+    var prog = !props.rest && (tl.planned && tl.planned > 0)
       ? h('div', { className: 'nt-tl-prog' },
         h('span', null, T('tlProgress', { a: durTxt(tl.worked, T), b: durTxt(tl.planned, T) })),
-        h('span', { className: 'nt-tl-pct' }, Math.round(tl.ratio * 100) + '%'))
+        h('span', { className: 'nt-tl-pct' }, progressText({status:props.status,progress:tl.ratio,netSec:tl.planned}) + '%'))
       : null
 
     var ariaParts = [T('tlStart') + ' ' + cfg.start]
@@ -190,7 +190,7 @@ export function createEstimate({ React, h }) {
         line('pvWorkdays', r.totalWorkdays), line('basisDaysElapsed', r.doneDays),
         line('pvNet', r.netSec ? durTxt(r.netSec, T) : '—'),
         line('basisTimeToday', r.netSec ? durTxt(r.worked, T) : '—'),
-        line('fieldProgress', r.netSec ? (r.progress * 100).toFixed(1) + '%' : '—'),
+        line('fieldProgress', progressText(r,1) !== null ? progressText(r,1) + '%' : '—'),
         !props.hideMoney ? h(React.Fragment, null,
           line('basisSalary', currency(validSalary(props.salary) ? Number(props.salary) : null)),
           line('dayPay', currency(r.dayPay)), line(props.estimateTitle || 'title', currency(r.todayEarn)),

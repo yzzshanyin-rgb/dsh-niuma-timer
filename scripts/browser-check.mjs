@@ -171,9 +171,12 @@ test('Chromium shares configuration, claims and clock resources across the expec
       Object.entries(cleared.current.cfg).filter(([key]) => !['start','end','breakStart','breakMin','overrides'].includes(key))
     ) })
     const overtimeAt = new Date(2026, 11, 7, 18, 12).getTime()
-    const action = (page, kind, revision, at = overtimeAt) => page.evaluate(([kind, revision, at]) => {
+    const action = (page, kind, revision, at = overtimeAt) => page.evaluate(async ([kind, revision, at]) => {
       timer.clock.now = () => at
-      return timer.changeOvertime(kind, revision, at, kind === 'stop' ? { endAtMs:at } : {})
+      if (kind!=='stop') return timer.changeOvertime(kind,revision,at)
+      const {record,generation,expectedOutcome}=await timer.changeOvertime('recover')
+      return timer.changeOvertime(kind,revision,at,{endAtMs:at,operationId:timer.operationId(),
+        id:record.entry?.id || record.lastEntryId,generation,expectedOutcome})
     }, [kind, revision, at])
     await first.evaluate(async at => {
       const { cfg } = await timer.loadConfig(false)
@@ -205,7 +208,9 @@ test('Chromium shares configuration, claims and clock resources across the expec
         if (this.name === 'meta') { throw new DOMException('fixture', 'QuotaExceededError') }
         return original.apply(this, args)
       }
-      try { timer.clock.now = () => at; await timer.changeOvertime('stop', revision, at, { endAtMs:at }); return false }
+      try { timer.clock.now = () => at
+        const {record,generation,expectedOutcome}=await timer.changeOvertime('recover')
+        await timer.changeOvertime('stop',revision,at,{endAtMs:at,id:record.entry.id,operationId:'failed-stop',generation,expectedOutcome}); return false }
       catch { return true }
       finally { IDBObjectStore.prototype.put = original }
     }, [running.revision, overtimeAt + 120000])

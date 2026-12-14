@@ -1,6 +1,6 @@
 import { dateKey, validDateKey } from '../core/date.js'
 import { isOvertimeEntry, overtimeIsValid } from '../core/overtime.js'
-import { assessActivity, eligibleOvertime, overtimeLimit, recordDuration } from '../core/overtime-history.js'
+import { stopOutcome, assessActivity, eligibleOvertime, overtimeLimit, recordDuration } from '../core/overtime-history.js'
 import { compute } from '../core/income.js'
 import { OVERTIME_RECORD, historyState, readRequest, timeZone } from './history-db.js'
 
@@ -69,18 +69,32 @@ export function createOvertimeService(store, nowAt, environment = globalThis) {
       const current = await activityRecord(meta,snapshot,state,now)
       if (!current || current.schemaVersion !== 2) return { status:'blocked', record:{ revision:0, entry:null } }
       const entry = current.entry
-      function save(next, lastOperationId = null) {
-        const record = { schemaVersion:2, revision:current.revision+1, entry:next, lastOperationId }
+      const info = { generation:state.generation, expectedOutcome:stopOutcome(entry,snapshot.cfg,state) }
+      function save(next, lastOperationId = null, outcome) {
+        const record = { schemaVersion:2, revision:current.revision+1, entry:next, lastOperationId,
+          ...(outcome ? { lastOutcome:outcome,lastEntryId:entry.id } : {}) }
         meta.put(record,OVERTIME_RECORD)
-        return { status:'saved', record }
+        return { status:'saved', record, ...info, expectedOutcome:stopOutcome(next,snapshot.cfg,state), ...(outcome ? { outcome } : {}) }
       }
-      const unchanged = () => ({ status:'unchanged', record:current })
+      const unchanged = () => ({ status:'unchanged', record:current, ...info })
       const blocked = () => ({ status:'blocked', record:current })
       const invalid = () => ({ status:'invalid', record:current })
       const effective = entry ? assessActivity(entry,snapshot.cfg,now,options.clockDrift === true) : null
       if (action === 'recover') return entry && effective !== entry.state ? save({ ...entry, state:effective }) : unchanged()
       const requested = options.operationId
       if (requested && (!/^[\w-]{1,100}$/.test(requested))) return invalid()
+      if (action==='stop') {
+        const conflict = () => ({ status:'conflict', record:current, ...info })
+        if (!requested || !options.id || requested === entry?.operationId) return invalid()
+        if (current.lastOperationId===requested || !entry || options.id!==entry.id) {
+          if (current.lastOperationId===requested && current.lastEntryId===options.id &&
+              ['recorded','stoppedOnly'].includes(current.lastOutcome)) return { ...unchanged(),outcome:current.lastOutcome }
+          return { ...conflict(),reason:'review' }
+        }
+        if (expected!==current.revision || options.generation!==info.generation ||
+            options.expectedOutcome!==info.expectedOutcome || effective!==entry.state) return conflict()
+        if (!Number.isSafeInteger(options.endAtMs)) return invalid()
+      }
       if (requested && (current.lastOperationId === requested || entry?.operationId === requested)) return unchanged()
       if (['stop','discard'].includes(action) && !entry) return unchanged()
       if (expected !== current.revision || options.id && options.id !== entry?.id) return { status:'conflict', record:current }
@@ -98,19 +112,16 @@ export function createOvertimeService(store, nowAt, environment = globalThis) {
           state:'active', source:'manual', generation:state.generation, recordHistory:snapshot.cfg.historyEnabled && state.enabledSinceMs !== null })
       }
       if (action !== 'stop') return invalid()
-      if (effective === 'needsConfirmation' && !Number.isSafeInteger(options.endAtMs)) {
-        return entry.state === effective ? blocked() : save({ ...entry, state:effective })
-      }
-      const end = options.endAtMs ?? now
+      const end = options.endAtMs
       const duration = recordDuration(entry.startedAtMs,end,now)
       if (duration === null || end - entry.startedAtMs > overtimeLimit && !options.allowLong ||
           await recentOverlap(startIndex,environment.IDBKeyRange,entry.startedAtMs,end)) return invalid()
-      if (entry.recordHistory && entry.generation === state.generation && snapshot.cfg.historyEnabled) {
+      if (info.expectedOutcome === 'recorded') {
         records.add({ schemaVersion:1, id:entry.id, serviceDate:entry.serviceDate, startedAtMs:entry.startedAtMs,
           endedAtMs:end, durationSeconds:duration, zoneId:entry.zoneId, source:entry.source, state:'confirmed',
           createdAtMs:now, updatedAtMs:now, revision:1, generation:state.generation })
       }
-      return save(null,requested || operationId())
+      return save(null,requested,info.expectedOutcome)
     })
   }
 

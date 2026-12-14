@@ -35,6 +35,26 @@ export function assessActivity(activity, cfg, now, clockDrift = false) {
   return 'active'
 }
 
+export function activityView(entry,cfg,at) {
+  if (!entry) return { key:null, boundary:Infinity }
+  const state = assessActivity(entry,cfg,at)
+  const review = state === 'needsConfirmation'
+  let boundary = review ? Infinity : entry.startedAtMs + overtimeLimit
+  if (!review && cfg.schedule) {
+    const start = dateKey(new Date(entry.startedAtMs))
+    for (const day of [start,addDays(start,1)]) {
+      const plan = checkedDay(cfg.schedule,day)
+      if (plan.start > at) boundary = Math.min(boundary,plan.start)
+    }
+  }
+  return { state, key:review ? 'otReview' : 'otActive', boundary }
+}
+
+export function stopOutcome(entry,cfg,state) {
+  return entry?.recordHistory && cfg.historyEnabled && state.enabledSinceMs != null &&
+    entry.generation === state.generation ? 'recorded' : 'stoppedOnly'
+}
+
 export function recordDuration(start, end, now) {
   return Number.isSafeInteger(start) && Number.isSafeInteger(end) && end - start >= 1000 && end <= now
     ? Math.floor((end-start)/1000) : null

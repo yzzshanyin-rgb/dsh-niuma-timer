@@ -1,12 +1,12 @@
 import { dueReminders } from '../../core/roster.js'
 import { getDayType } from '../../core/calendar.js'
 import { dateKey } from '../../core/date.js'
-import { reminderKind, sameReminder } from '../../core/reminder.js'
+import { reminderChannel, reminderKind, sameReminder } from '../../core/reminder.js'
 import { timelineOf } from '../../core/schedule.js'
 import { countdownTxt } from '../format.js'
 
 export function useReminders({ React, services, mounted, mountVersion, configRequest, ledgerRequest, ready, access,
-    ledgerHealthy, snapshotRef, setBanner, systemNotify, T, reminderTick, boundary }) {
+    ledgerHealthy, snapshotRef, setBanner, systemNotify, T, reminderTick, boundary, channels }) {
   const { clock, store:{loadConfig}, clock:{planClock},
     reminders:{deliverReminder,localReminders,pendingLedgerSync,syncPendingLedger} } = services
   function reminderCandidates(saved, at) {
@@ -32,52 +32,43 @@ export function useReminders({ React, services, mounted, mountVersion, configReq
       untilEnd, end: saved.cfg.end }]
   }
 
-  const lastReminderCheck = React.useRef(new Map())
-  const lastLedgerSync = React.useRef(0)
+  const attempts = React.useRef(new Map())
+  const sequence = React.useRef(0)
+  React.useEffect(()=>()=>{ sequence.current++ },[])
   reminderTick.current = function () {
     const at = clock.now()
     if (!ready || !access.remind) return
-    const check = configRequest.current
-    const ledger = ledgerRequest.current
-    const candidates = ready ? reminderCandidates(snapshotRef.current, at) : []
-    const version = mountVersion.current
-    const live = () => mounted.current && version === mountVersion.current &&
-      check === configRequest.current && ledger === ledgerRequest.current
+    const check = configRequest.current, ledger = ledgerRequest.current, id = sequence.current
+    const live = () => mounted.current && check===configRequest.current && ledger===ledgerRequest.current && id===sequence.current
     const storageStatus = healthy => { if (live()) ledgerHealthy[1](healthy) }
-    const valid = candidates.filter(candidate => !localReminders.has(candidate.day + ':' + candidate.kind))
-    const recent = lastReminderCheck.current
-    for (const [key, previous] of recent) {
-      if (at < previous.at || at - previous.at >= 15000) recent.delete(key)
-    }
-    if (!valid.length && pendingLedgerSync.size && at - lastLedgerSync.current >= 15000) {
-      lastLedgerSync.current = at
-      syncPendingLedger(dateKey(new Date(at)), storageStatus)
-    }
-    for (const candidate of valid) {
-      const key = candidate.day + ':' + candidate.kind
-      if (sameReminder(recent.get(key)?.candidate, candidate)) continue
-      recent.set(key, { at, candidate })
-      deliverReminder(candidate, async function () {
+    if (pendingLedgerSync.size) syncPendingLedger(dateKey(new Date(at)),storageStatus)
+    for (const candidate of reminderCandidates(snapshotRef.current,at)) {
+      const key = reminderChannel(candidate.day,candidate.kind,localReminders,channels())
+      if (!key) continue
+      const last = attempts.current.get(key)
+      if (last && last.check===check && last.ledger===ledger && at>=last.at && at-last.at<15000 &&
+          sameReminder(candidate,last.candidate)) continue
+      for (const [name,item] of attempts.current) if (at<item.at || at-item.at>=15000) attempts.current.delete(name)
+      attempts.current.set(key,{ check,ledger,at,candidate })
+      const actual = saved => reminderCandidates(saved,clock.now()).find(item=>sameReminder(item,candidate))
+      const message = item => item.kind==='preEnd' ? T('remPreEnd',{t:countdownTxt(item.untilEnd,T)}) : T('remAtEnd',{t:item.end})
+      let current
+      deliverReminder(candidate, async () => {
         if (!live()) return null
-        const latest = await loadConfig(false)
-        return live() ? reminderCandidates(latest, clock.now()).find(item => sameReminder(item, candidate)) : null
-      }, function (latest) {
-        if (!live()) return false
-        const current = snapshotRef.current
-        const checked = current.revision > latest.revision ? current
-          : { state:'valid', authoritative:true, cfg:latest.cfg, revision:latest.revision }
-        const actual = reminderCandidates(checked, clock.now()).find(item => sameReminder(item, latest))
-        if (!actual) return false
-        const text = actual.kind === 'preEnd' ? T('remPreEnd', { t: countdownTxt(actual.untilEnd, T) })
-          : T('remAtEnd', { t: actual.end })
-        setBanner({ kind: actual.kind, text })
-        systemNotify(T('notifyTitle'), text, actual.kind)
+        const saved = await loadConfig(false)
+        return live() ? actual(saved) : null
+      }, () => {
+        setBanner({ kind:current.kind, text:message(current) })
         return true
-      }, storageStatus).then(function () {
-        if (live() && localReminders.has(key)) planClock(clock.now())
-      })
+      },storageStatus,{
+        live,visible:()=>!document.hidden,granted:()=>channels().granted,
+        validate(latest) {
+          current=actual(snapshotRef.current.revision > latest.revision ? snapshotRef.current :
+            {state:'valid',authoritative:true,cfg:latest.cfg,revision:latest.revision})
+          return Boolean(current)
+        },
+        notify:()=>systemNotify(T('notifyTitle'),message(current),current.kind)
+      }).then(()=>{ if (live()) planClock(clock.now()) })
     }
   }
-
-  return { reminderCandidates }
 }

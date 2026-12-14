@@ -1,5 +1,5 @@
 import { CHIP_FIELDS, MONEY_FIELDS } from '../../core/config.js'
-import { clamp } from '../../core/schedule.js'
+import { progressText } from '../format.js'
 import { countdownTxt, currency, money } from '../format.js'
 import { guardLayout, layoutContainer, layoutItems, observeLayout } from '../layout.js'
 
@@ -8,13 +8,15 @@ export function chipFields(cfg, result, statusKey, isSample, T, h, estimateKey =
   function add(id, label, className, content) {
     items.push({ id: id, label: label, className: className, content: content || label })
   }
-  if (cfg.mode === 'fun') { add('icon', '', '', '🐮') }
+  const activity = ['otActive','otReview'].includes(statusKey)
+  if (activity) add('activity',T(statusKey),'nt-chip-badge nt-activity')
+  if (!activity && cfg.mode === 'fun') { add('icon', '', '', '🐮') }
   if (isSample) {
     add('setup', T('cfgSetup'))
     add('placeholder', '—', 'nt-chip-progress')
     return { items: items, fixedCount: items.length }
   }
-  if (result.status === 'off') { add('end', T(statusKey), 'nt-chip-badge grey') }
+  if (!activity && result.status === 'off') { add('end', T(statusKey), 'nt-chip-badge grey') }
   var fixedCount = items.length
 
   var enabled = CHIP_FIELDS[cfg.mode].filter(function (id) {
@@ -27,10 +29,10 @@ export function chipFields(cfg, result, statusKey, isSample, T, h, estimateKey =
     if (id === 'amount') {
       add(id, T(estimateKey) + ' ' + currency(result.todayEarn), '',
         [T(estimateKey) + ' ', h('b', { key: 'value', className: 'nt-chip-value' }, currency(result.todayEarn))])
-    } else if (id === 'status' && result.status !== 'off') {
+    } else if (!activity && id === 'status' && result.status !== 'off') {
       add(id, T(statusKey), 'nt-chip-badge' + (result.status === 'break' ? ' red' : result.status === 'working' ? '' : ' grey'))
-    } else if (id === 'progress' && result.netSec && result.status !== 'rest') {
-      var pct = Math.round(clamp(result.progress, 0, 1) * 100)
+    } else if (id === 'progress' && progressText(result) !== null) {
+      var pct = progressText(result)
       add(id, T('chipToday', { p: pct }), 'nt-chip-progress',
         [h('span', { key: 'track', className: 'nt-chip-track' },
           h('span', { className: 'nt-chip-fill', style: { width: pct + '%' } })), pct + '%'])
@@ -42,7 +44,7 @@ export function chipFields(cfg, result, statusKey, isSample, T, h, estimateKey =
       add(id, T('perSec', { v: money(result.secPay, 4) }))
     }
   })
-  if (items.length === fixedCount && result.status !== 'off') {
+  if (!activity && items.length === fixedCount && result.status !== 'off') {
     add('entry', T('chipName'))
   }
   return { items: items, fixedCount: fixedCount }

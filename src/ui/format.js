@@ -12,7 +12,15 @@ function splitDur(sec) {
   return { h: Math.floor(sec / 3600), m: Math.floor((sec % 3600) / 60), s: sec % 60 }
 }
 
+export function progressText(result, digits = 0) {
+  if (!result.netSec || ['rest','invalid'].includes(result.status)) return null
+  const cap = result.status === 'off' ? 100 : digits ? 99.9 : 99
+  return Math.min(cap, Math.max(0,result.progress*100)).toFixed(digits)
+}
+
 export function durTxt(sec, T) {
+  if (!Number.isFinite(sec)) return '—'
+  if (sec < 60) return Math.max(0,Math.floor(sec)) + ' ' + T('unitS')
   var d = splitDur(sec)
   if (d.h > 0) { return d.h + ' ' + T('unitH') + ' ' + d.m + ' ' + T('unitM') }
   return d.m + ' ' + T('unitM')

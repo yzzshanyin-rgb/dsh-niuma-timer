@@ -30,6 +30,18 @@ var niumaClient = (() => {
   // src/locale/strings.js
   var STR = {
     zh: {
+      unitS: "\u79D2",
+      otActive: "\u52A0\u73ED\u4E2D",
+      otReview: "\u5F85\u6838\u5BF9",
+      otRecord: "\u5C06\u8BB0\u5165 {date} \u7684\u52A0\u73ED",
+      otOnly: "\u4EC5\u7ED3\u675F\uFF0C\u4E0D\u5199\u5386\u53F2",
+      otNoHistory: "\u5F00\u59CB\u65F6\u672A\u91C7\u96C6\uFF0C\u6216\u5386\u53F2\u5DF2\u5173\u95ED\u3001\u6E05\u7A7A\u6216\u91CD\u65B0\u5F00\u542F\u3002",
+      otRefresh: "\u8BF7\u5237\u65B0\u6838\u5BF9",
+      otRecorded: "\u5DF2\u8BB0\u5165\u52A0\u73ED\u5386\u53F2",
+      otChanged: "\u8BB0\u5F55\u53BB\u5411\u6216\u6D3B\u52A8\u5DF2\u53D8\u5316\uFF0C\u8BF7\u91CD\u65B0\u786E\u8BA4",
+      onBreak: "\u4F11\u606F\u4E2D",
+      remAttempt: "\u5DF2\u5C1D\u8BD5\u901A\u77E5",
+      remSkipped: "\u4E0D\u8FDF\u8865",
       unsupported: "\u8BF7\u66F4\u65B0\u63D2\u4EF6",
       unavailable: "\u6682\u65F6\u65E0\u6CD5\u8BFB\u53D6\u8BBE\u7F6E",
       mainFuture: "\u672C\u673A\u6570\u636E\u7248\u672C\u8F83\u65B0\uFF0C\u8BF7\u66F4\u65B0\u63D2\u4EF6",
@@ -355,6 +367,18 @@ var niumaClient = (() => {
       remAtEnd: "\u5230\u8BA1\u5212\u4E0B\u73ED\u65F6\u95F4\u4E86\uFF08{t}\uFF09"
     },
     en: {
+      unitS: "s",
+      otActive: "Overtime",
+      otReview: "Review OT",
+      otRecord: "Record overtime for {date}",
+      otOnly: "Stop without saving",
+      otNoHistory: "History was off at start, disabled, cleared or restarted.",
+      otRefresh: "Refresh to review",
+      otRecorded: "Overtime recorded",
+      otChanged: "Activity or history changed. Review again.",
+      onBreak: "On break",
+      remAttempt: "Notification attempted",
+      remSkipped: "Not requested",
       unsupported: "Update the plugin",
       unavailable: "Settings unavailable",
       mainFuture: "Newer local data. Update the plugin.",
@@ -2246,8 +2270,14 @@ var niumaClient = (() => {
         if (state.generation !== expectedGeneration) return { status: "conflict" };
         const meta = tx.objectStore("meta");
         const activity = await readRequest(meta.get(OVERTIME_RECORD));
-        if (activity?.schemaVersion === 2 && activity.entry) {
-          meta.put({ ...activity, entry: { ...activity.entry, recordHistory: false }, revision: activity.revision + 1 }, OVERTIME_RECORD);
+        if (activity?.schemaVersion === 2 && (activity.entry || activity.lastOperationId)) {
+          const { lastOperationId, lastOutcome, lastEntryId, ...rest } = activity;
+          meta.put({
+            ...rest,
+            lastOperationId: null,
+            entry: activity.entry ? { ...activity.entry, recordHistory: false } : null,
+            revision: activity.revision + 1
+          }, OVERTIME_RECORD);
         }
         tx.objectStore("dailyRecords").clear();
         tx.objectStore("overtimeRecords").clear();
@@ -2346,6 +2376,23 @@ var niumaClient = (() => {
       })) return "needsConfirmation";
     }
     return "active";
+  }
+  function activityView(entry, cfg, at) {
+    if (!entry) return { key: null, boundary: Infinity };
+    const state = assessActivity(entry, cfg, at);
+    const review = state === "needsConfirmation";
+    let boundary = review ? Infinity : entry.startedAtMs + overtimeLimit;
+    if (!review && cfg.schedule) {
+      const start = dateKey(new Date(entry.startedAtMs));
+      for (const day of [start, addDays(start, 1)]) {
+        const plan = checkedDay(cfg.schedule, day);
+        if (plan.start > at) boundary = Math.min(boundary, plan.start);
+      }
+    }
+    return { state, key: review ? "otReview" : "otActive", boundary };
+  }
+  function stopOutcome(entry, cfg, state) {
+    return entry?.recordHistory && cfg.historyEnabled && state.enabledSinceMs != null && entry.generation === state.generation ? "recorded" : "stoppedOnly";
   }
   function recordDuration(start, end, now) {
     return Number.isSafeInteger(start) && Number.isSafeInteger(end) && end - start >= 1e3 && end <= now ? Math.floor((end - start) / 1e3) : null;
@@ -2477,16 +2524,16 @@ var niumaClient = (() => {
         throw Error("Unsupported overtime activity");
       }
       if (!snapshot.authoritative || snapshot.state !== "valid") return old ?? null;
-      const legacy = old ? old.entry : readLegacy();
+      const legacy2 = old ? old.entry : readLegacy();
       let entry = null;
-      if (isOvertimeEntry(legacy) && overtimeIsValid(legacy, snapshot.cfg, new Date(now), compute(snapshot.cfg, new Date(now)))) {
+      if (isOvertimeEntry(legacy2) && overtimeIsValid(legacy2, snapshot.cfg, new Date(now), compute(snapshot.cfg, new Date(now)))) {
         const id = operationId();
         if (!id) throw Error("Secure overtime identifier unavailable");
-        const startedAtMs = Date.parse(legacy.confirmedAt);
+        const startedAtMs = Date.parse(legacy2.confirmedAt);
         entry = {
           id,
           operationId: id,
-          serviceDate: legacy.date,
+          serviceDate: legacy2.date,
           startedAtMs,
           zoneId: zone(),
           state: "needsConfirmation",
@@ -2495,7 +2542,7 @@ var niumaClient = (() => {
           recordHistory: false
         };
       }
-      if (old || legacy) meta.put({ ...old ? { record: old } : { legacy }, migratedAt: now }, "backup-overtime-v1");
+      if (old || legacy2) meta.put({ ...old ? { record: old } : { legacy: legacy2 }, migratedAt: now }, "backup-overtime-v1");
       const value = { schemaVersion: 2, revision: (old?.revision ?? 0) + 1, entry, lastOperationId: null };
       meta.put(value, OVERTIME_RECORD);
       return value;
@@ -2508,18 +2555,35 @@ var niumaClient = (() => {
         const current = await activityRecord(meta, snapshot, state, now);
         if (!current || current.schemaVersion !== 2) return { status: "blocked", record: { revision: 0, entry: null } };
         const entry = current.entry;
-        function save(next, lastOperationId = null) {
-          const record2 = { schemaVersion: 2, revision: current.revision + 1, entry: next, lastOperationId };
+        const info = { generation: state.generation, expectedOutcome: stopOutcome(entry, snapshot.cfg, state) };
+        function save(next, lastOperationId = null, outcome) {
+          const record2 = {
+            schemaVersion: 2,
+            revision: current.revision + 1,
+            entry: next,
+            lastOperationId,
+            ...outcome ? { lastOutcome: outcome, lastEntryId: entry.id } : {}
+          };
           meta.put(record2, OVERTIME_RECORD);
-          return { status: "saved", record: record2 };
+          return { status: "saved", record: record2, ...info, expectedOutcome: stopOutcome(next, snapshot.cfg, state), ...outcome ? { outcome } : {} };
         }
-        const unchanged = () => ({ status: "unchanged", record: current });
+        const unchanged = () => ({ status: "unchanged", record: current, ...info });
         const blocked = () => ({ status: "blocked", record: current });
         const invalid = () => ({ status: "invalid", record: current });
         const effective = entry ? assessActivity(entry, snapshot.cfg, now, options.clockDrift === true) : null;
         if (action === "recover") return entry && effective !== entry.state ? save({ ...entry, state: effective }) : unchanged();
         const requested = options.operationId;
         if (requested && !/^[\w-]{1,100}$/.test(requested)) return invalid();
+        if (action === "stop") {
+          const conflict = () => ({ status: "conflict", record: current, ...info });
+          if (!requested || !options.id || requested === entry?.operationId) return invalid();
+          if (current.lastOperationId === requested || !entry || options.id !== entry.id) {
+            if (current.lastOperationId === requested && current.lastEntryId === options.id && ["recorded", "stoppedOnly"].includes(current.lastOutcome)) return { ...unchanged(), outcome: current.lastOutcome };
+            return { ...conflict(), reason: "review" };
+          }
+          if (expected !== current.revision || options.generation !== info.generation || options.expectedOutcome !== info.expectedOutcome || effective !== entry.state) return conflict();
+          if (!Number.isSafeInteger(options.endAtMs)) return invalid();
+        }
         if (requested && (current.lastOperationId === requested || entry?.operationId === requested)) return unchanged();
         if (["stop", "discard"].includes(action) && !entry) return unchanged();
         if (expected !== current.revision || options.id && options.id !== entry?.id) return { status: "conflict", record: current };
@@ -2545,13 +2609,10 @@ var niumaClient = (() => {
           });
         }
         if (action !== "stop") return invalid();
-        if (effective === "needsConfirmation" && !Number.isSafeInteger(options.endAtMs)) {
-          return entry.state === effective ? blocked() : save({ ...entry, state: effective });
-        }
-        const end = options.endAtMs ?? now;
+        const end = options.endAtMs;
         const duration = recordDuration(entry.startedAtMs, end, now);
         if (duration === null || end - entry.startedAtMs > overtimeLimit && !options.allowLong || await recentOverlap(startIndex, environment.IDBKeyRange, entry.startedAtMs, end)) return invalid();
-        if (entry.recordHistory && entry.generation === state.generation && snapshot.cfg.historyEnabled) {
+        if (info.expectedOutcome === "recorded") {
           records.add({
             schemaVersion: 1,
             id: entry.id,
@@ -2568,7 +2629,7 @@ var niumaClient = (() => {
             generation: state.generation
           });
         }
-        return save(null, requested || operationId());
+        return save(null, requested, info.expectedOutcome);
       });
     }
     function mutateRecord(action, input) {
@@ -2621,7 +2682,19 @@ var niumaClient = (() => {
   function sameReminder(a, b) {
     return Boolean(a && b && a.day === b.day && a.kind === b.kind && a.endAtMs === b.endAtMs && (a.kind !== "preEnd" || a.lead === b.lead));
   }
-  function nextClockTime(now, cfg, visible, live, trusted, presented) {
+  function reminderChannel(day, kind, presented2, policy = { foreground: true, enabled: true }) {
+    if (!policy.enabled) return null;
+    const key = day + ":" + kind;
+    const system = day + ":system:" + kind;
+    if (presented2.has(key)) return null;
+    if (policy.foreground) return key;
+    return policy.granted && !policy.localOnly && !presented2.has(system) ? system : null;
+  }
+  function nextClockTime(now, cfg, visible, live, trusted, presented2, policy) {
+    const retry = (day, kind2) => {
+      const key = reminderChannel(day, kind2, presented2, policy);
+      return key && (!policy || policy.foreground || policy.competing?.has(key));
+    };
     var date = new Date(now);
     var midnight = new Date(date.getFullYear(), date.getMonth(), date.getDate() + 1).getTime();
     var next = Math.min(midnight, Math.floor(now / 6e4) * 6e4 + 6e4);
@@ -2630,7 +2703,7 @@ var niumaClient = (() => {
       const plans = timeline2.previous ? [timeline2, timeline2.previous] : [timeline2];
       for (const plan of plans) {
         if (plan.scheduleIssue || plan.kind !== "work") continue;
-        const edges = plan.segments.flatMap((segment) => [segment.start, segment.end]);
+        const edges = [plan.start, plan.end, ...plan.segments.flatMap((segment) => [segment.start, segment.end])];
         if (cfg.notify.preEnd) edges.push(plan.end - cfg.notify.lead * 6e4);
         if (cfg.notify.atEnd) edges.push(plan.end + 36e5);
         for (const edge of edges) if (edge > now) next = Math.min(next, edge);
@@ -2638,7 +2711,7 @@ var niumaClient = (() => {
       if (visible && live && !timeline2.scheduleIssue && timeline2.start <= now && timeline2.end > now) {
         next = Math.min(next, Math.floor(now / 1e3) * 1e3 + 1e3);
       }
-      if (dueReminders(cfg.schedule, cfg.notify, date).some((item) => !presented.has(item.day + ":" + item.kind))) {
+      if (dueReminders(cfg.schedule, cfg.notify, date).some((item) => retry(item.day, item.kind))) {
         next = Math.min(next, now + 15e3);
       }
       return next;
@@ -2675,7 +2748,7 @@ var niumaClient = (() => {
       untilEnd: Math.max(0, timeline.endSec - timeline.nowSec),
       pastEnd: timeline.nowSec - timeline.endSec
     });
-    if (kind && !presented.has(dateKey(date) + ":" + kind)) {
+    if (kind && retry(dateKey(date), kind)) {
       next = Math.min(next, now + 15e3);
     }
     return next;
@@ -2770,181 +2843,208 @@ var niumaClient = (() => {
   }
 
   // src/services/reminder-service.js
+  var presented = (value) => value === true || value?.state === "presented";
+  var legacy = (value) => presented(value) && value?.channelVersion !== 2;
+  var held = (value, now) => value?.state === "claimed" && value.leaseUntil > now;
+  var memoryKey = (day, kind) => day + ":" + kind;
   function createReminderService(nowAt, environment = globalThis) {
-    var FIRE_KEY = "dsh-niuma-timer.fired.v1";
-    var FIRE_STORE = "fired";
-    var reminderDatabase = database("dsh-niuma-timer.reminders", function(db) {
-      db.createObjectStore(FIRE_STORE);
-    }, environment);
-    var openReminderDB = reminderDatabase.open;
-    var ongoingReminders = /* @__PURE__ */ new Set();
-    var localReminders = /* @__PURE__ */ new Set();
-    var pendingLedgerSync = /* @__PURE__ */ new Set();
-    var ledgerSyncInProgress = false;
-    var reminderSequence = 0;
-    var lastReminderPruneDay;
+    const db = database("dsh-niuma-timer.reminders", (connection) => connection.createObjectStore("fired"), environment);
+    const localReminders = /* @__PURE__ */ new Set(), pendingLedgerSync = /* @__PURE__ */ new Set(), competing = /* @__PURE__ */ new Set();
+    const receipts = /* @__PURE__ */ new Map(), ongoing = /* @__PURE__ */ new Set();
+    let lastDay, syncing = false;
     function pruneReminderMemory(day) {
-      if (day === lastReminderPruneDay) {
-        return;
+      if (day === lastDay) return;
+      lastDay = day;
+      const cutoff = reminderCutoff(day);
+      for (const ledger of [localReminders, pendingLedgerSync, receipts, competing]) {
+        for (const key of ledger.keys()) if (key < cutoff) ledger.delete(key);
       }
-      lastReminderPruneDay = day;
-      var cutoff = reminderCutoff(day);
-      var ledgers = [localReminders, pendingLedgerSync];
-      ledgers.forEach(function(ledger) {
-        ledger.forEach(function(key) {
-          if (key < cutoff) {
-            ledger.delete(key);
+    }
+    function oldEvent(day, kind) {
+      try {
+        const saved = JSON.parse(environment.localStorage.getItem("dsh-niuma-timer.fired.v1"));
+        return saved?.day === day && saved[kind] === true;
+      } catch {
+        return false;
+      }
+    }
+    async function write(day, operate) {
+      const connection = await db.open();
+      return new Promise((resolve, reject) => {
+        const tx = connection.transaction("fired", "readwrite");
+        const store = tx.objectStore("fired");
+        let result, failure;
+        tx.oncomplete = () => resolve(result);
+        tx.onabort = () => reject(failure || tx.error || Error("Reminder transaction aborted"));
+        store.delete(environment.IDBKeyRange.upperBound([reminderCutoff(day)], true));
+        operate(store).then((value) => {
+          result = value;
+        }, (error) => {
+          failure = error;
+          try {
+            tx.abort();
+          } catch {
           }
         });
       });
     }
-    function readLegacyFired(day) {
-      try {
-        var record2 = JSON.parse(environment.localStorage.getItem(FIRE_KEY));
-        if (record2 && record2.day === day) {
-          return record2;
-        }
-      } catch (e) {
-      }
-      return {};
+    function remember(day, kind, result) {
+      const key = memoryKey(day, kind);
+      const receipt = {
+        channelVersion: 2,
+        channel: kind.startsWith("system:") ? "system" : "banner",
+        state: "presented",
+        presentedAt: nowAt(),
+        result
+      };
+      localReminders.add(key);
+      competing.delete(key);
+      receipts.set(key, receipt);
+      return receipt;
     }
-    async function updateLedger(day, kind, token, operation, present) {
-      var db = await openReminderDB();
-      return new Promise(function(resolve, reject) {
-        var tx = db.transaction(FIRE_STORE, "readwrite");
-        var store = tx.objectStore(FIRE_STORE);
-        var key = [day, kind];
-        var accepted = false;
-        tx.oncomplete = function() {
-          resolve(accepted);
-        };
-        tx.onabort = function() {
-          reject(tx.error || new Error("Reminder transaction aborted"));
-        };
-        var cutoff = reminderCutoff(day);
-        store.delete(environment.IDBKeyRange.upperBound([cutoff], true));
-        var legacy = readLegacyFired(day);
-        if (legacy.preEnd === true) {
-          store.put(true, [day, "preEnd"]);
+    function settled(keys) {
+      for (const key of keys) {
+        pendingLedgerSync.delete(key);
+        receipts.delete(key);
+      }
+    }
+    function updateLedger(day, kind, token, operation, present, options = {}) {
+      const system = kind.startsWith("system:");
+      const bannerKind = system ? kind.slice(7) : kind;
+      const systemKind = "system:" + bannerKind;
+      return write(day, async (store) => {
+        const [banner, notice] = await Promise.all([bannerKind, systemKind].map((k) => readRequest(store.get([day, k]))));
+        const now = nowAt();
+        const key = [day, kind];
+        const value = system ? notice : banner;
+        const owner = value?.state === "claimed" && value.token === token;
+        if (operation === "release") {
+          if (owner) store.delete(key);
+          return false;
         }
-        if (legacy.atEnd === true) {
-          store.put(true, [day, "atEnd"]);
+        if (oldEvent(day, bannerKind) || legacy(banner) || presented(value)) return "presented";
+        if (operation === "claim") {
+          if (system && presented(banner)) return "presented";
+          if (held(value, now) || system && held(banner, now) && !banner.channelVersion) return false;
+          store.put({ channelVersion: 2, state: "claimed", token, claimedAt: now, leaseUntil: now + 15e3 }, key);
+          return true;
         }
-        pendingLedgerSync.forEach(function(entry) {
-          if (entry.slice(0, 10) >= cutoff) {
-            store.put(true, entry.split(":"));
-          }
-        });
-        var request = store.get(key);
-        request.onsuccess = function() {
-          var value = request.result;
-          var now = nowAt();
-          var held = value && value.state === "claimed" && value.token === token;
-          if (operation === "claim" && (value === true || value?.state === "presented")) {
-            accepted = "presented";
-          } else if (operation === "claim" && !(value?.state === "claimed" && value.leaseUntil > now)) {
-            store.put({ state: "claimed", token, claimedAt: now, leaseUntil: now + 15e3 }, key);
-            accepted = true;
-          } else if (operation === "release" && held) {
-            store.delete(key);
-            accepted = true;
-          } else if (operation === "present" && held && value.leaseUntil > now) {
+        if (!owner || !held(value, now)) return false;
+        if (options.live && !options.live() || !present()) {
+          store.delete(key);
+          return false;
+        }
+        if (!system) store.put(remember(day, bannerKind, "queued"), key);
+        if (system || !held(notice, now) && !presented(notice) && !localReminders.has(memoryKey(day, systemKind))) {
+          let result = "notRequested";
+          if (options.granted?.()) {
             try {
-              accepted = present();
-              if (accepted) store.put({ ...value, state: "presented", presentedAt: now }, key);
-              else store.delete(key);
-            } catch (error) {
-              tx.abort();
+              result = options.notify() ? "attempted" : "failed";
+            } catch {
+              result = "failed";
             }
           }
-        };
+          store.put(remember(day, systemKind, result), [day, systemKind]);
+        }
+        return true;
       });
     }
-    async function syncPendingLedger(day, storageStatus) {
-      if (!pendingLedgerSync.size || ledgerSyncInProgress) {
-        return;
-      }
-      ledgerSyncInProgress = true;
-      var pending = Array.from(pendingLedgerSync);
+    async function syncPendingLedger(day, status) {
+      if (syncing || !pendingLedgerSync.size || db.state() === "unsupported") return;
+      syncing = true;
       try {
-        await updateLedger(day, "atEnd", null, "sync");
-        pending.forEach(function(key) {
-          pendingLedgerSync.delete(key);
+        const done = await write(day, async (store) => {
+          const done2 = [];
+          for (const key of [...pendingLedgerSync]) {
+            const pair = [key.slice(0, 10), key.slice(11)];
+            const current = await readRequest(store.get(pair));
+            if (held(current, nowAt())) continue;
+            if (!presented(current) && receipts.has(key) && pair[0] >= reminderCutoff(day)) store.put(receipts.get(key), pair);
+            done2.push(key);
+          }
+          return done2;
         });
-        storageStatus(true);
-      } catch (e) {
-        storageStatus(false);
+        settled(done);
+        status(true);
+      } catch {
+        status(false);
       } finally {
-        ledgerSyncInProgress = false;
+        syncing = false;
       }
     }
-    async function deliverReminder(candidate, readCandidate, present, storageStatus) {
-      var day = candidate.day;
-      var kind = candidate.kind;
-      var key = day + ":" + kind;
-      if (ongoingReminders.has(key) || localReminders.has(key) && !pendingLedgerSync.size) {
-        return;
-      }
-      ongoingReminders.add(key);
-      var token = environment.crypto?.randomUUID?.() || Math.random().toString(36) + ":" + ++reminderSequence;
-      var shared = true;
-      var claimed = false;
-      var synced = Array.from(pendingLedgerSync);
-      var shown = false;
-      function show(latest) {
-        if (!present(latest)) return false;
-        shown = true;
-        localReminders.add(key);
-        return true;
-      }
+    async function deliverReminder(candidate, readCandidate, present, status, options = {}) {
+      const { day, kind } = candidate;
+      const visible = options.visible || (() => environment.document?.visibilityState !== "hidden");
+      const system = !visible();
+      const channel = system ? "system:" + kind : kind;
+      const key = memoryKey(day, channel);
+      const epoch = db.generation();
+      const live = () => epoch === db.generation() && (!options.live || options.live()) && (system ? options.granted?.() : visible());
+      if (!live() || db.state() === "unsupported" || ongoing.has(key) || localReminders.has(key)) return;
+      ongoing.add(key);
+      const token = environment.crypto?.randomUUID?.() || Math.random().toString(36);
+      const keys = system ? [key] : [key, memoryKey(day, "system:" + kind)];
+      const defer = () => {
+        for (const k of keys) if (receipts.has(k)) pendingLedgerSync.add(k);
+      };
+      let claim;
       try {
         try {
-          claimed = await updateLedger(day, kind, token, "claim");
-          synced.forEach(function(entry) {
-            pendingLedgerSync.delete(entry);
-          });
-          storageStatus(true);
-          if (claimed === "presented") {
-            localReminders.add(key);
-            return;
+          claim = await updateLedger(day, channel, token, "claim");
+          status(true);
+        } catch {
+          status(false);
+          if (db.state() === "unsupported" || system || !live() || oldEvent(day, kind)) return;
+          const latest2 = await readCandidate();
+          if (live() && sameReminder(candidate, latest2) && present(latest2)) {
+            remember(day, kind, "queued");
+            remember(day, "system:" + kind, "notRequested");
+            defer();
           }
-        } catch (e) {
-          if (reminderDatabase.state() === "unsupported") {
-            storageStatus(false);
-            return;
-          }
-          shared = false;
-          storageStatus(false);
-          if (readLegacyFired(day)[kind] === true) {
-            localReminders.add(key);
-            return;
-          }
-          claimed = !localReminders.has(key);
+          return;
         }
-        if (!claimed) {
+        if (!claim) {
+          competing.add(key);
+          return;
+        }
+        competing.delete(key);
+        if (claim === "presented") {
+          localReminders.add(key);
           return;
         }
         const latest = await readCandidate();
-        if (!sameReminder(candidate, latest)) {
-          if (shared) {
-            await updateLedger(day, kind, token, "release");
-          }
+        if (!live() || !sameReminder(candidate, latest)) {
+          if (epoch === db.generation()) await updateLedger(day, channel, token, "release");
           return;
         }
-        if (shared) await updateLedger(day, kind, token, "present", () => show(latest));
-        else if (show(latest)) pendingLedgerSync.add(key);
-      } catch (error) {
-        if (shown) pendingLedgerSync.add(key);
-        if (shared && claimed) {
-          await updateLedger(day, kind, token, "release").catch(function() {
-          });
-        }
-        storageStatus(false);
+        const accepted = await updateLedger(day, channel, token, "present", () => {
+          if (options.validate && !options.validate(latest)) return false;
+          return system || present(latest);
+        }, { live, granted: options.granted, notify: () => options.notify(latest) });
+        if (accepted === true) settled(keys.filter((k) => !pendingLedgerSync.has(k)));
+        if (accepted === "presented") localReminders.add(key);
+      } catch {
+        defer();
+        if (claim === true && epoch === db.generation()) await updateLedger(day, channel, token, "release").catch(() => {
+        });
+        status(false);
       } finally {
-        ongoingReminders.delete(key);
+        ongoing.delete(key);
       }
     }
-    return { subscribe: reminderDatabase.subscribe, state: reminderDatabase.state, close: reminderDatabase.close, openReminderDB, deliverReminder, updateLedger, pruneReminderMemory, syncPendingLedger, localReminders, pendingLedgerSync };
+    return {
+      subscribe: db.subscribe,
+      state: db.state,
+      close: db.close,
+      openReminderDB: db.open,
+      deliverReminder,
+      updateLedger,
+      pruneReminderMemory,
+      syncPendingLedger,
+      localReminders,
+      pendingLedgerSync,
+      competing
+    };
   }
 
   // src/core/access.js
@@ -2985,9 +3085,9 @@ var niumaClient = (() => {
     }
     const { schedule, issue } = normalizeRoster(payload.schedule);
     if (!schedule) return { cfg: blankConfig(), state: "invalid", revision, raw, issues: [issue] };
-    const legacy = configSnapshot({ ...payload, ...projection(schedule) }, revision, raw, now);
-    legacy.cfg.schedule = schedule;
-    return legacy;
+    const legacy2 = configSnapshot({ ...payload, ...projection(schedule) }, revision, raw, now);
+    legacy2.cfg.schedule = schedule;
+    return legacy2;
   }
   function persistedConfig(cfg) {
     if (!cfg.schedule) return cfg;
@@ -3336,7 +3436,14 @@ var niumaClient = (() => {
     sec = Math.max(0, Math.floor(sec));
     return { h: Math.floor(sec / 3600), m: Math.floor(sec % 3600 / 60), s: sec % 60 };
   }
+  function progressText(result, digits = 0) {
+    if (!result.netSec || ["rest", "invalid"].includes(result.status)) return null;
+    const cap = result.status === "off" ? 100 : digits ? 99.9 : 99;
+    return Math.min(cap, Math.max(0, result.progress * 100)).toFixed(digits);
+  }
   function durTxt(sec, T) {
+    if (!Number.isFinite(sec)) return "\u2014";
+    if (sec < 60) return Math.max(0, Math.floor(sec)) + " " + T("unitS");
     var d = splitDur(sec);
     if (d.h > 0) {
       return d.h + " " + T("unitH") + " " + d.m + " " + T("unitM");
@@ -3389,7 +3496,8 @@ var niumaClient = (() => {
     systemNotify: systemNotify2,
     T,
     reminderTick,
-    boundary
+    boundary,
+    channels
   }) {
     const {
       clock,
@@ -3431,52 +3539,51 @@ var niumaClient = (() => {
         end: saved.cfg.end
       }];
     }
-    const lastReminderCheck = React.useRef(/* @__PURE__ */ new Map());
-    const lastLedgerSync = React.useRef(0);
+    const attempts = React.useRef(/* @__PURE__ */ new Map());
+    const sequence = React.useRef(0);
+    React.useEffect(() => () => {
+      sequence.current++;
+    }, []);
     reminderTick.current = function() {
       const at = clock.now();
       if (!ready || !access.remind) return;
-      const check = configRequest.current;
-      const ledger = ledgerRequest.current;
-      const candidates = ready ? reminderCandidates(snapshotRef.current, at) : [];
-      const version = mountVersion.current;
-      const live = () => mounted.current && version === mountVersion.current && check === configRequest.current && ledger === ledgerRequest.current;
+      const check = configRequest.current, ledger = ledgerRequest.current, id = sequence.current;
+      const live = () => mounted.current && check === configRequest.current && ledger === ledgerRequest.current && id === sequence.current;
       const storageStatus = (healthy) => {
         if (live()) ledgerHealthy[1](healthy);
       };
-      const valid = candidates.filter((candidate) => !localReminders.has(candidate.day + ":" + candidate.kind));
-      const recent = lastReminderCheck.current;
-      for (const [key, previous] of recent) {
-        if (at < previous.at || at - previous.at >= 15e3) recent.delete(key);
-      }
-      if (!valid.length && pendingLedgerSync.size && at - lastLedgerSync.current >= 15e3) {
-        lastLedgerSync.current = at;
-        syncPendingLedger(dateKey(new Date(at)), storageStatus);
-      }
-      for (const candidate of valid) {
-        const key = candidate.day + ":" + candidate.kind;
-        if (sameReminder(recent.get(key)?.candidate, candidate)) continue;
-        recent.set(key, { at, candidate });
-        deliverReminder(candidate, async function() {
+      if (pendingLedgerSync.size) syncPendingLedger(dateKey(new Date(at)), storageStatus);
+      for (const candidate of reminderCandidates(snapshotRef.current, at)) {
+        const key = reminderChannel(candidate.day, candidate.kind, localReminders, channels());
+        if (!key) continue;
+        const last = attempts.current.get(key);
+        if (last && last.check === check && last.ledger === ledger && at >= last.at && at - last.at < 15e3 && sameReminder(candidate, last.candidate)) continue;
+        for (const [name, item] of attempts.current) if (at < item.at || at - item.at >= 15e3) attempts.current.delete(name);
+        attempts.current.set(key, { check, ledger, at, candidate });
+        const actual = (saved) => reminderCandidates(saved, clock.now()).find((item) => sameReminder(item, candidate));
+        const message = (item) => item.kind === "preEnd" ? T("remPreEnd", { t: countdownTxt(item.untilEnd, T) }) : T("remAtEnd", { t: item.end });
+        let current;
+        deliverReminder(candidate, async () => {
           if (!live()) return null;
-          const latest = await loadConfig(false);
-          return live() ? reminderCandidates(latest, clock.now()).find((item) => sameReminder(item, candidate)) : null;
-        }, function(latest) {
-          if (!live()) return false;
-          const current = snapshotRef.current;
-          const checked = current.revision > latest.revision ? current : { state: "valid", authoritative: true, cfg: latest.cfg, revision: latest.revision };
-          const actual = reminderCandidates(checked, clock.now()).find((item) => sameReminder(item, latest));
-          if (!actual) return false;
-          const text = actual.kind === "preEnd" ? T("remPreEnd", { t: countdownTxt(actual.untilEnd, T) }) : T("remAtEnd", { t: actual.end });
-          setBanner({ kind: actual.kind, text });
-          systemNotify2(T("notifyTitle"), text, actual.kind);
+          const saved = await loadConfig(false);
+          return live() ? actual(saved) : null;
+        }, () => {
+          setBanner({ kind: current.kind, text: message(current) });
           return true;
-        }, storageStatus).then(function() {
-          if (live() && localReminders.has(key)) planClock(clock.now());
+        }, storageStatus, {
+          live,
+          visible: () => !document.hidden,
+          granted: () => channels().granted,
+          validate(latest) {
+            current = actual(snapshotRef.current.revision > latest.revision ? snapshotRef.current : { state: "valid", authoritative: true, cfg: latest.cfg, revision: latest.revision });
+            return Boolean(current);
+          },
+          notify: () => systemNotify2(T("notifyTitle"), message(current), current.kind)
+        }).then(() => {
+          if (live()) planClock(clock.now());
         });
       }
     };
-    return { reminderCandidates };
   }
 
   // src/ui/hooks/overtime.js
@@ -3501,8 +3608,16 @@ var niumaClient = (() => {
     const { clock, overtime: { changeOvertime } } = services;
     const overtimeIntent = React.useRef(null);
     const [overtimeBusy, setOvertimeBusy] = React.useState(false);
+    const sequence = React.useRef(0);
+    const [receipt, setReceipt] = React.useState(null);
     function acceptOvertime(result) {
       if (!result.record) return;
+      if (result.expectedOutcome) setReceipt({
+        generation: result.generation,
+        expectedOutcome: result.expectedOutcome,
+        revision: result.record.revision,
+        id: result.record.entry?.id
+      });
       overtimeState[1]((previous) => !previous || result.record.revision > previous.revision ? result.record : previous);
       if (result.status !== "saved") return;
       try {
@@ -3514,21 +3629,23 @@ var niumaClient = (() => {
       } catch {
       }
     }
-    async function refreshOvertime(drift = false) {
+    const refreshOvertime = useLatestCallback(async function(drift = false) {
+      const id = ++sequence.current;
       if (!mounted.current || overtimePending.current || !access.business) return;
       const version = mountVersion.current;
       try {
         const result = await changeOvertime("recover", void 0, void 0, { clockDrift: drift });
-        if (mounted.current && version === mountVersion.current) acceptOvertime(result);
+        if (mounted.current && version === mountVersion.current && id === sequence.current) acceptOvertime(result);
       } catch {
         if (mounted.current && version === mountVersion.current) overtimeError[1]("otSaveFailed");
       }
-    }
+    });
     const mutateOvertime = useLatestCallback(async function(action, options) {
       if (overtimePending.current) return false;
       const version = mountVersion.current;
       const live = () => mounted.current && version === mountVersion.current;
-      const id = overtime?.id;
+      sequence.current++;
+      const id = options?.id || overtime?.id;
       const prior = overtimeIntent.current;
       const operationId = prior && prior.action === action && prior.id === id ? prior.operationId : services.overtime.operationId();
       if (!operationId) {
@@ -3540,15 +3657,15 @@ var niumaClient = (() => {
       setOvertimeBusy(true);
       try {
         const known = overtimeRecord?.revision ? overtimeRecord : (await changeOvertime("recover")).record;
-        const result = await changeOvertime(action, known.revision, void 0, { ...options, id, operationId });
+        const result = await changeOvertime(action, options?.revision ?? known.revision, void 0, { ...options, id, operationId });
         if (!live()) return false;
         acceptOvertime(result);
         setTick(clock.now());
         const done = result.status === "saved" && (action === "start" ? Boolean(result.record.entry) : !result.record.entry) || result.status === "unchanged";
-        overtimeError[1](done ? "" : result.status === "conflict" ? "otConflict" : result.status === "invalid" ? "hisInvalidTimes" : "otSaveFailed");
+        overtimeError[1](done ? "" : result.reason === "review" ? "otRefresh" : result.status === "conflict" ? "otChanged" : result.status === "invalid" ? "hisInvalidTimes" : "otSaveFailed");
         if (done) {
           overtimeIntent.current = null;
-          if (result.status === "saved") showToast(T(action === "start" ? "otStarted" : "otStopped"));
+          if (result.status === "saved") showToast(T(action === "start" ? "otStarted" : result.outcome === "recorded" ? "otRecorded" : "otStopped"));
           if (action !== "start") announceHistory();
         }
         return done;
@@ -3560,7 +3677,7 @@ var niumaClient = (() => {
         if (live()) setOvertimeBusy(false);
       }
     });
-    return { refreshOvertime, mutateOvertime, overtimeBusy };
+    return { refreshOvertime, mutateOvertime, overtimeBusy, receipt };
   }
 
   // src/ui/hooks/config-sync.js
@@ -3894,7 +4011,9 @@ var niumaClient = (() => {
     function add(id, label, className, content) {
       items.push({ id, label, className, content: content || label });
     }
-    if (cfg.mode === "fun") {
+    const activity = ["otActive", "otReview"].includes(statusKey);
+    if (activity) add("activity", T(statusKey), "nt-chip-badge nt-activity");
+    if (!activity && cfg.mode === "fun") {
       add("icon", "", "", "\u{1F42E}");
     }
     if (isSample) {
@@ -3902,7 +4021,7 @@ var niumaClient = (() => {
       add("placeholder", "\u2014", "nt-chip-progress");
       return { items, fixedCount: items.length };
     }
-    if (result.status === "off") {
+    if (!activity && result.status === "off") {
       add("end", T(statusKey), "nt-chip-badge grey");
     }
     var fixedCount = items.length;
@@ -3921,10 +4040,10 @@ var niumaClient = (() => {
           "",
           [T(estimateKey) + " ", h("b", { key: "value", className: "nt-chip-value" }, currency(result.todayEarn))]
         );
-      } else if (id === "status" && result.status !== "off") {
+      } else if (!activity && id === "status" && result.status !== "off") {
         add(id, T(statusKey), "nt-chip-badge" + (result.status === "break" ? " red" : result.status === "working" ? "" : " grey"));
-      } else if (id === "progress" && result.netSec && result.status !== "rest") {
-        var pct = Math.round(clamp(result.progress, 0, 1) * 100);
+      } else if (id === "progress" && progressText(result) !== null) {
+        var pct = progressText(result);
         add(
           id,
           T("chipToday", { p: pct }),
@@ -3943,7 +4062,7 @@ var niumaClient = (() => {
         add(id, T("perSec", { v: money(result.secPay, 4) }));
       }
     });
-    if (items.length === fixedCount && result.status !== "off") {
+    if (!activity && items.length === fixedCount && result.status !== "off") {
       add("entry", T("chipName"));
     }
     return { items, fixedCount };
@@ -4287,11 +4406,11 @@ var niumaClient = (() => {
           h("i", null, T("tlEnd"))
         )
       ];
-      var prog = tl.planned && tl.planned > 0 ? h(
+      var prog = !props.rest && (tl.planned && tl.planned > 0) ? h(
         "div",
         { className: "nt-tl-prog" },
         h("span", null, T("tlProgress", { a: durTxt(tl.worked, T), b: durTxt(tl.planned, T) })),
-        h("span", { className: "nt-tl-pct" }, Math.round(tl.ratio * 100) + "%")
+        h("span", { className: "nt-tl-pct" }, progressText({ status: props.status, progress: tl.ratio, netSec: tl.planned }) + "%")
       ) : null;
       var ariaParts = [T("tlStart") + " " + cfg.start];
       if (tl.hasBreak) {
@@ -4406,7 +4525,7 @@ var niumaClient = (() => {
           line("basisDaysElapsed", r.doneDays),
           line("pvNet", r.netSec ? durTxt(r.netSec, T) : "\u2014"),
           line("basisTimeToday", r.netSec ? durTxt(r.worked, T) : "\u2014"),
-          line("fieldProgress", r.netSec ? (r.progress * 100).toFixed(1) + "%" : "\u2014"),
+          line("fieldProgress", progressText(r, 1) !== null ? progressText(r, 1) + "%" : "\u2014"),
           !props.hideMoney ? h(
             React.Fragment,
             null,
@@ -5934,7 +6053,7 @@ var niumaClient = (() => {
 
   // src/ui/components/overtime.js
   function createOvertimeControls({ React, h }) {
-    return function OvertimeControls({ T, activity, tick, now, canStart, busy, error, mutate }) {
+    return function OvertimeControls({ T, activity, receipt, tick, now, canStart, busy, error, mutate }) {
       const [intent, setIntent] = React.useState(null);
       const [inputError, setInputError] = React.useState(false);
       const focus = React.useRef(null);
@@ -5945,6 +6064,9 @@ var niumaClient = (() => {
       React.useEffect(() => {
         if (!activity || intent && activity.id !== intent.id) setIntent(null);
       }, [activity?.id]);
+      React.useEffect(() => {
+        if (intent && receipt && (intent.receipt.generation !== receipt.generation || intent.receipt.revision !== receipt.revision)) setIntent(null);
+      }, [receipt, intent]);
       if (!activity && !canStart && !error) return null;
       async function stop() {
         const end = needs ? wallTime(intent.end, activity.zoneId, intent.initialEnd) : intent.initialEnd;
@@ -5954,25 +6076,27 @@ var niumaClient = (() => {
         }
         const long = end - activity.startedAtMs > overtimeLimit;
         if (long && !window.confirm(T("hisConfirmLong"))) return;
-        if (await mutate("stop", { endAtMs: end, allowLong: long })) setIntent(null);
+        if (await mutate("stop", { ...intent.receipt, endAtMs: end, allowLong: long })) setIntent(null);
       }
       function ask() {
         const end = Math.max(now(), activity.startedAtMs);
         setInputError(false);
-        setIntent({ id: activity.id, initialEnd: end, end: zonedInput(end, activity.zoneId) });
+        setIntent({ receipt, id: activity.id, initialEnd: end, end: zonedInput(end, activity.zoneId) });
       }
       return h(
         "div",
         { className: "nt-actions nt-his-activity" },
+        activity ? h("p", { className: "nt-note" }, activity.serviceDate, " \xB7 ", zonedInput(activity.startedAtMs, activity.zoneId).replace("T", " "), " \xB7 ", historyZone(activity.zoneId)) : null,
         activity ? h("p", { className: "nt-note" }, needs ? T("hisNeedsConfirmation") : T("hisElapsed", { value: durTxt(Math.max(0, (tick - activity.startedAtMs) / 1e3), T) })) : null,
         error ? h("p", { className: "nt-err", role: "alert" }, T(error)) : null,
-        activity ? h("button", { type: "button", className: "nt-btn", disabled: busy, onClick: ask }, T(needs ? "hisCheckStop" : "otStop")) : canStart ? h("button", { type: "button", className: "nt-btn", disabled: busy, onClick: () => mutate("start", {}) }, T("otStart")) : null,
+        activity ? h("button", { type: "button", className: "nt-btn", disabled: busy || receipt?.id !== activity.id || !needs && tick - activity.startedAtMs < 1e3, onClick: ask }, T(needs ? "hisCheckStop" : "otStop")) : canStart ? h("button", { type: "button", className: "nt-btn", disabled: busy, onClick: () => mutate("start", {}) }, T("otStart")) : null,
         needs ? h("button", { type: "button", className: "nt-btn", disabled: busy, onClick: () => {
           if (window.confirm(T("hisConfirmDiscard"))) mutate("discard", {});
         } }, T("hisDiscard")) : null,
         activity && intent ? h(
           "div",
           { className: "nt-pv nt-his-fields", role: "group", "aria-label": T("hisConfirmEnd") },
+          h("p", null, intent.receipt.expectedOutcome === "recorded" ? T("otRecord", { date: activity.serviceDate }) : T("otOnly") + " \xB7 " + T("otNoHistory")),
           h("p", null, T("hisStartTime"), " ", zonedInput(activity.startedAtMs, activity.zoneId).replace("T", " "), " \xB7 ", historyZone(activity.zoneId)),
           needs ? h("label", null, T("hisEndTime"), " ", h("input", {
             ref: focus,
@@ -6051,6 +6175,7 @@ var niumaClient = (() => {
       var overtimeState = React.useState(null);
       var overtimeRecord = overtimeState[0];
       var overtime = overtimeRecord?.entry;
+      const activity = activityView(overtime, cfg, tick);
       var overtimePending = React.useRef(false);
       var overtimeError = React.useState("");
       var draftState = React.useState(function() {
@@ -6190,10 +6315,20 @@ var niumaClient = (() => {
       var clockPolicy = React.useRef(null);
       var visibleFields = CHIP_FIELDS[cfg.mode];
       var liveClock = open || !cfg.hidden && (!cfg.hideMoney && (cfg.fields.amount || visibleFields.includes("month") && cfg.fields.month) || visibleFields.includes("progress") && cfg.fields.progress);
+      const channels = () => ({
+        foreground: !document.hidden,
+        enabled: ready && access.remind,
+        granted: host.notificationPermission() === "permissionGranted",
+        localOnly: access.localOnly,
+        competing: reminders.competing
+      });
       clockPolicy.current = {
+        channels,
         cfg,
         live: liveClock,
         trusted: trusted && ready,
+        boundary: activity.boundary,
+        expanded: open && activity.state === "active",
         visible: !cfg.hidden || open
       };
       React.useEffect(function() {
@@ -6201,7 +6336,12 @@ var niumaClient = (() => {
           next: function(at) {
             var policy = clockPolicy.current;
             var visible = document.visibilityState === "visible" && policy.visible;
-            return Math.min(historySchedule.current.next, nextClockTime(at, policy.cfg, visible, policy.live, policy.trusted, localReminders));
+            return Math.min(
+              policy.boundary > at ? policy.boundary : Infinity,
+              visible && policy.expanded ? Math.floor(at / 1e3) * 1e3 + 1e3 : Infinity,
+              historySchedule.current.next,
+              nextClockTime(at, policy.cfg, visible, policy.live, policy.trusted, localReminders, policy.channels())
+            );
           },
           refresh: function(at) {
             if (document.visibilityState === "visible") {
@@ -6218,7 +6358,7 @@ var niumaClient = (() => {
           setTick(clock.now());
         }
         reminderTick.current();
-      }, [cfg, ready, open, reminderIO]);
+      }, [cfg, ready, open, reminderIO, activity.boundary, activity.state]);
       var localeState = React.useState(readLocale);
       var locale = localeState[0];
       var setLocale = localeState[1];
@@ -6240,19 +6380,18 @@ var niumaClient = (() => {
         return { total: monthWorkdays(now, cfg.overrides), elapsed: workdaysBeforeToday(now, cfg.overrides) };
       }, [todayKey, cfg.overrides, estimateConfig.schedule, serviceDate, timeZone2]);
       var r = compute(estimateConfig, now, tl, calendar);
-      var active = Boolean(overtime);
       const canStart = React.useMemo(
         () => Boolean(trusted && eligibleOvertime(cfg, tick)),
         [trusted, cfg, todayKey, r.status, tl.previous?.serviceDate, timeZone2]
       );
-      var statusKey = active ? "stOvertime" : !trusted ? "tlNoSchedule" : {
+      var statusKey = !access.business ? "unavailable" : activity.key || (!trusted ? "tlNoSchedule" : {
         working: "stWorking",
-        break: tl.serviceDate && !tl.simple ? "scheduleIntervalBreak" : "stBreak",
+        break: "onBreak",
         off: "stOff",
         idle: "stIdle",
         rest: "stRest",
         invalid: "tlNoSchedule"
-      }[r.status];
+      }[r.status]);
       var stampClass = "nt-stamp" + (r.status === "break" ? " blue" : r.status === "off" ? " green" : r.status === "working" ? "" : " grey");
       var moneyHidden = !access.money;
       var nt = resolveTheme(cfg.theme, sysDark);
@@ -6299,7 +6438,7 @@ var niumaClient = (() => {
           guideDraft.current = null;
         }
       }
-      const { refreshOvertime, mutateOvertime, overtimeBusy } = useOvertime({
+      const { refreshOvertime, mutateOvertime, overtimeBusy, receipt } = useOvertime({
         React,
         services,
         useLatestCallback,
@@ -6393,7 +6532,8 @@ var niumaClient = (() => {
       };
       const overtimeControls = ready && access.business ? h(OvertimeControls, {
         T,
-        activity: overtime,
+        activity: overtime && { ...overtime, state: activity.state },
+        receipt,
         tick,
         now: clock.now,
         canStart: canStart && !problem,
@@ -6420,7 +6560,8 @@ var niumaClient = (() => {
         systemNotify: systemNotify2,
         T,
         reminderTick,
-        boundary
+        boundary,
+        channels
       });
       var dots = React.useMemo(function() {
         if (!open) {
@@ -6820,14 +6961,14 @@ var niumaClient = (() => {
         r.status,
         r.netSec,
         r.incomeIssue,
-        Math.round(r.progress * 100),
+        progressText(r),
         Math.floor(r.untilEnd / 60),
         money(r.todayEarn),
         money(r.monthEarn),
         r.secPay
       ]);
       const carried = tl.serviceDate && tl.start <= tick && tick < tl.end && dateKey(new Date(tl.end)) !== tl.serviceDate;
-      if (carried) chipModel = { fixedCount: chipModel.fixedCount + 1, items: [
+      if (carried && !activity.key) chipModel = { fixedCount: chipModel.fixedCount + 1, items: [
         {
           id: "serviceDate",
           label: T("scheduleServiceDate", { date: tl.serviceDate }),
@@ -6899,15 +7040,15 @@ var niumaClient = (() => {
           r.missingHolidayYear ? h("p", { className: "nt-note" }, T("scheduleMissingYear", { year: serviceDate.slice(0, 4) })) : null,
           h(EstimateBasis, { T, result: r, estimateTitle, salary: trusted ? cfg.salary : "", hideMoney: moneyHidden, onRepair: repairEstimate }),
           h("p", { className: "nt-note nt-estimate-note" }, T("estimateNote"), " ", T("recalcNote")),
-          r.netSec ? h(
+          progressText(r) !== null ? h(
             "div",
             { className: "nt-bar" },
-            h("div", { className: "nt-fill", style: { width: Math.round(Math.min(1, r.progress) * 100) + "%" } })
+            h("div", { className: "nt-fill", style: { width: progressText(r) + "%" } })
           ) : null,
-          r.netSec ? h(
+          progressText(r) !== null ? h(
             "div",
             { className: "nt-barnote" },
-            h("span", null, T("progress", { p: (r.progress * 100).toFixed(1) })),
+            h("span", null, T("progress", { p: progressText(r, 1) })),
             h("span", null, r.status === "rest" ? T("stRest") : r.status === "off" ? T("finished") : T("remain", { t: clockTxt(Math.ceil(r.untilEnd)) }))
           ) : null,
           h(Timeline, { T, cfg, tl, rest: r.status === "rest", status: r.status }),
@@ -7078,8 +7219,8 @@ var niumaClient = (() => {
             ref: chipRef,
             "data-nt": nt,
             type: "button",
-            title: T("showChip"),
-            "aria-label": T("showChip"),
+            title: T("showChip") + (activity.key ? " \xB7 " + T(activity.key) : ""),
+            "aria-label": T("showChip") + (activity.key ? " \xB7 " + T(activity.key) : ""),
             onClick: function() {
               changeChipVisibility(false);
             }

@@ -5,30 +5,36 @@ export function useOvertime({ React, services, useLatestCallback, overtimeState,
   const { clock, overtime:{ changeOvertime } } = services
   const overtimeIntent = React.useRef(null)
   const [overtimeBusy,setOvertimeBusy] = React.useState(false)
+  const sequence = React.useRef(0)
+  const [receipt,setReceipt] = React.useState(null)
   function acceptOvertime(result) {
     if (!result.record) return
+    if (result.expectedOutcome) setReceipt({ generation:result.generation,expectedOutcome:result.expectedOutcome,
+      revision:result.record.revision,id:result.record.entry?.id })
     overtimeState[1](previous => !previous || result.record.revision > previous.revision ? result.record : previous)
     if (result.status !== 'saved') return
     try { channel.current?.postMessage(OVERTIME_SIGNAL) } catch {}
     try { localStorage.setItem(OVERTIME_SIGNAL, String(result.record.revision)) } catch {}
   }
 
-  async function refreshOvertime(drift = false) {
+  const refreshOvertime = useLatestCallback(async function (drift = false) {
+    const id = ++sequence.current
     if (!mounted.current || overtimePending.current || !access.business) return
     const version = mountVersion.current
     try {
       const result = await changeOvertime('recover',undefined,undefined,{ clockDrift:drift })
-      if (mounted.current && version===mountVersion.current) acceptOvertime(result)
+      if (mounted.current && version===mountVersion.current && id===sequence.current) acceptOvertime(result)
     } catch {
       if (mounted.current && version===mountVersion.current) overtimeError[1]('otSaveFailed')
     }
-  }
+  })
 
   const mutateOvertime = useLatestCallback(async function (action, options) {
     if (overtimePending.current) return false
     const version = mountVersion.current
     const live=()=>mounted.current && version===mountVersion.current
-    const id = overtime?.id
+    sequence.current++
+    const id = options?.id || overtime?.id
     const prior = overtimeIntent.current
     const operationId = prior && prior.action===action && prior.id===id ? prior.operationId : services.overtime.operationId()
     if (!operationId) { overtimeError[1]('otSaveFailed'); return false }
@@ -37,17 +43,17 @@ export function useOvertime({ React, services, useLatestCallback, overtimeState,
     setOvertimeBusy(true)
     try {
       const known = overtimeRecord?.revision ? overtimeRecord : (await changeOvertime('recover')).record
-      const result = await changeOvertime(action,known.revision,undefined,{ ...options,id,operationId })
+      const result = await changeOvertime(action,options?.revision ?? known.revision,undefined,{ ...options,id,operationId })
       if (!live()) return false
       acceptOvertime(result)
       setTick(clock.now())
       const done = result.status==='saved' && (action==='start' ? Boolean(result.record.entry) : !result.record.entry) ||
         result.status==='unchanged'
-      overtimeError[1](done ? '' : result.status==='conflict' ? 'otConflict' :
+      overtimeError[1](done ? '' : result.reason==='review' ? 'otRefresh' : result.status==='conflict' ? 'otChanged' :
         result.status==='invalid' ? 'hisInvalidTimes' : 'otSaveFailed')
       if (done) {
         overtimeIntent.current=null
-        if (result.status==='saved') showToast(T(action==='start' ? 'otStarted' : 'otStopped'))
+        if (result.status==='saved') showToast(T(action==='start' ? 'otStarted' : result.outcome==='recorded' ? 'otRecorded' : 'otStopped'))
         if (action!=='start') announceHistory()
       }
       return done
@@ -60,5 +66,5 @@ export function useOvertime({ React, services, useLatestCallback, overtimeState,
     }
   })
 
-  return { refreshOvertime, mutateOvertime, overtimeBusy }
+  return { refreshOvertime, mutateOvertime, overtimeBusy, receipt }
 }
