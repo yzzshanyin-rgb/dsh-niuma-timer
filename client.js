@@ -30,6 +30,19 @@ var niumaClient = (() => {
   // src/locale/strings.js
   var STR = {
     zh: {
+      monthArchived: "\u5DF2\u5F52\u6863 {n} \u5929 \xB7 \u6682\u5B58 {draft} \u5929",
+      monthPlanned: "\u5DF2\u5F52\u6863\u8BA1\u5212 {value}",
+      monthEstimate: "\u9884\u4F30\u5408\u8BA1 {value}",
+      monthOT: "\u5DF2\u786E\u8BA4\u52A0\u73ED {n} \u6BB5 \xB7 {value}",
+      monthScope: "\u53EA\u6C47\u603B\u5DF2\u8BB0\u5F55\u7684\u8BA1\u5212\uFF0C\u4E0D\u4EE3\u8868\u5B9E\u9645\u51FA\u52E4\u6216\u5B8C\u6574\u6708\u85AA\u3002",
+      monthNone: "\u6682\u65E0\u5DF2\u5F52\u6863\u8BA1\u5212",
+      monthManual: "\u5176\u4E2D\u624B\u52A8\u5C01\u5B58 {n} \u5929",
+      rowFuture: "\u672A\u6765",
+      rowDraft: "\u6682\u5B58",
+      rowArchived: "\u5DF2\u5F52\u6863",
+      rowManual: "\u624B\u52A8\u5C01\u5B58",
+      monthLoading: "\u6B63\u5728\u52A0\u8F7D",
+      monthFailed: "\u8BFB\u53D6\u5931\u8D25\uFF0C\u8BF7\u91CD\u8BD5",
       saveAll: "\u4FDD\u5B58\u5168\u90E8",
       applyDraft: "\u5E94\u7528\u5230\u8349\u7A3F",
       editDay: "\u8FD4\u56DE\u8BE5\u65E5\u4FEE\u6539",
@@ -386,6 +399,19 @@ var niumaClient = (() => {
       remAtEnd: "\u5230\u8BA1\u5212\u4E0B\u73ED\u65F6\u95F4\u4E86\uFF08{t}\uFF09"
     },
     en: {
+      monthArchived: "Archived days: {n} \xB7 Draft days: {draft}",
+      monthPlanned: "Archived plans \xB7 {value}",
+      monthEstimate: "Estimated total {value}",
+      monthOT: "Confirmed overtime \xB7 {n} entries \xB7 {value}",
+      monthScope: "Recorded plans only. This does not measure attendance or full monthly pay.",
+      monthNone: "No archived plans",
+      monthManual: "Archived manually: {n}",
+      rowFuture: "Future",
+      rowDraft: "Draft",
+      rowArchived: "Archived",
+      rowManual: "Archived manually",
+      monthLoading: "Loading month",
+      monthFailed: "Could not load. Retry",
       saveAll: "Save all",
       applyDraft: "Apply to draft",
       editDay: "Edit this day",
@@ -2134,6 +2160,24 @@ var niumaClient = (() => {
     const { pendingAtMs, ...lastPlan } = row;
     return { ...lastPlan, state: "finalized", finalizedAtMs: pendingAtMs, revision: row.revision + 1 };
   }
+  function summarizeMonth(rows, moneyAllowed) {
+    const summary = { archived: 0, drafts: 0, manual: 0, plannedSeconds: 0, overtimeSeconds: 0, overtimeCount: 0 };
+    let total = 0, complete = moneyAllowed === true;
+    for (const row of rows) {
+      summary.overtimeSeconds += row.overtimeSeconds ?? 0;
+      summary.overtimeCount += row.overtimeCount ?? 0;
+      if (row.state === "draft") summary.drafts++;
+      if (row.state !== "finalized") continue;
+      summary.archived++;
+      if (row.finalizationReason === "manualKeep") summary.manual++;
+      if (row.dayType === "rest") continue;
+      summary.plannedSeconds += row.plannedSeconds;
+      if (!Number.isSafeInteger(row.estimatedIncomeMinor)) complete = false;
+      else total += row.estimatedIncomeMinor;
+    }
+    if (summary.archived && complete && Number.isSafeInteger(total)) summary.estimatedIncomeMinor = total;
+    return summary;
+  }
 
   // src/services/history-db.js
   var HISTORY_KEY = "history-state";
@@ -2249,6 +2293,7 @@ var niumaClient = (() => {
         const dayMap = new Map(daily.filter((row) => row.state !== "deleted").map((row) => [row.date, row]));
         const totalMap = /* @__PURE__ */ new Map();
         for (const record2 of overtime) {
+          if (record2.state && record2.state !== "confirmed") continue;
           const summary = totalMap.get(record2.serviceDate) || { durationSeconds: 0, count: 0 };
           summary.durationSeconds += record2.durationSeconds;
           summary.count++;
@@ -2256,6 +2301,8 @@ var niumaClient = (() => {
         }
         return {
           status: "saved",
+          month,
+          moneyAllowed: access.money,
           generation: state.generation,
           enabled: current.cfg.historyEnabled,
           configRevision: current.revision,
@@ -2268,7 +2315,8 @@ var niumaClient = (() => {
               dayType: daily2?.dayType,
               state: daily2?.state,
               plannedSeconds: daily2?.plannedSeconds,
-              ...!access.money ? {} : { estimatedIncomeMinor: daily2?.estimatedIncomeMinor },
+              finalizationReason: daily2?.finalizationReason,
+              ...!access.money || !Number.isSafeInteger(daily2?.estimatedIncomeMinor) ? {} : { estimatedIncomeMinor: daily2.estimatedIncomeMinor },
               overtimeSeconds: summary?.durationSeconds,
               overtimeCount: summary?.count
             };
@@ -2292,7 +2340,7 @@ var niumaClient = (() => {
         const next = overtime.length > 50 ? { startedAtMs: rows.at(-1).startedAtMs, id: rows.at(-1).id } : null;
         const record2 = daily?.state === "deleted" ? null : daily ?? null;
         if (record2 && !access.money) delete record2.estimatedIncomeMinor;
-        return { status: "saved", daily: record2, overtime: rows, next, generation: state.generation };
+        return { status: "saved", daily: record2, moneyAllowed: access.money, configRevision: current.revision, overtime: rows, next, generation: state.generation };
       }, "readonly");
     }
     function deleteDay(date, expectedRevision, generation) {
@@ -6134,6 +6182,23 @@ var niumaClient = (() => {
         error ? h("p", { className: "nt-err", role: "alert" }, T(error)) : null
       );
     }
+    function MonthSummary({ T, data, hideMoney }) {
+      const summary = summarizeMonth(data.rows, !hideMoney && data.moneyAllowed);
+      return h(
+        "div",
+        { className: "nt-pv nt-month-summary" },
+        h("strong", null, T("monthArchived", { n: summary.archived, draft: summary.drafts })),
+        h(
+          "p",
+          null,
+          summary.archived ? T("monthPlanned", { value: durTxt(summary.plannedSeconds, T) }) : T("monthNone"),
+          summary.estimatedIncomeMinor === void 0 ? null : " \xB7 " + T("monthEstimate", { value: currency(summary.estimatedIncomeMinor / 100) })
+        ),
+        summary.manual ? h("p", null, T("monthManual", { n: summary.manual })) : null,
+        h("p", null, T("monthOT", { n: summary.overtimeCount, value: durTxt(summary.overtimeSeconds, T) })),
+        h("p", { className: "nt-note" }, T("monthScope"))
+      );
+    }
     const HistoryPanel = memo(function HistoryPanel2({ T, today, hideMoney, refresh, notify }) {
       const [month, setMonth] = React.useState(today.slice(0, 7));
       const [monthData, setMonthData] = React.useState(null);
@@ -6145,7 +6210,7 @@ var niumaClient = (() => {
       const [loadingMore, setLoadingMore] = React.useState(false);
       const pageRequest = React.useRef(null);
       const detailLoad = React.useRef(null);
-      const safeMoney = (value, state) => !state ? T("hisMissing") : hideMoney ? T("hisHidden") : Number.isFinite(value) ? currency(value / 100) : T("hisHidden");
+      const safeMoney = (value, state) => !state ? "\u2014" : hideMoney ? T("hisHidden") : Number.isSafeInteger(value) ? currency(value / 100) : "\u2014";
       const update = React.useCallback(() => {
         setReload((n) => n + 1);
         notify();
@@ -6254,7 +6319,8 @@ var niumaClient = (() => {
           setPending(false);
         }
       }
-      const visual = (kind, value, state) => !state ? T("hisMissing") : kind === "rest" ? T("stRest") : durTxt(value, T);
+      const visual = (kind, value, state) => !state ? "\u2014" : kind === "rest" ? T("calRest") : h("span", null, T("calWork"), " ", durTxt(value, T));
+      const status = (row) => row.state === "draft" ? "rowDraft" : row.state === "finalized" ? row.finalizationReason === "manualKeep" ? "rowManual" : "rowArchived" : row.date > today ? "rowFuture" : "hisMissing";
       const daily = detail?.daily;
       return h(
         "section",
@@ -6285,6 +6351,7 @@ var niumaClient = (() => {
             setReload((n) => n + 1);
           } }, T("cfgRetry"))
         ) : null,
+        monthData ? h(MonthSummary, { T, data: monthData, hideMoney }) : null,
         monthData && !monthData.rows.some((row) => row.state || row.overtimeCount) ? h("p", { className: "nt-note" }, T("hisEmpty")) : null,
         monthData ? h(
           "table",
@@ -6299,10 +6366,10 @@ var niumaClient = (() => {
               "aria-pressed": row.date === selected,
               "aria-label": row.date,
               onClick: () => select(row.date)
-            }, row.date.slice(5))),
+            }, row.date.slice(5)), h("div", null, T(status(row)))),
             h("td", null, visual(row.dayType, row.plannedSeconds, row.state)),
             h("td", null, safeMoney(row.estimatedIncomeMinor, row.state)),
-            h("td", null, row.overtimeCount ? durTxt(row.overtimeSeconds, T) : T("hisMissing"))
+            h("td", null, row.overtimeCount ? durTxt(row.overtimeSeconds, T) : "\u2014")
           )))
         ) : null,
         selected && detail ? h(
@@ -6310,6 +6377,7 @@ var niumaClient = (() => {
           { className: "nt-pv nt-his-day" },
           h("h3", null, selected),
           h("p", null, daily ? T(daily.state === "draft" ? "hisDraft" : "hisFinalized") : T("hisMissing")),
+          daily?.finalizationReason === "manualKeep" ? h("strong", null, T("rowManual")) : null,
           daily ? h(
             "p",
             null,

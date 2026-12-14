@@ -58,18 +58,19 @@ export function createHistoryService(store, nowAt, environment = globalThis) {
       const dayMap = new Map(daily.filter(row => row.state !== 'deleted').map(row => [row.date,row]))
       const totalMap = new Map()
       for (const record of overtime) {
+        if (record.state && record.state!=='confirmed') continue
         const summary = totalMap.get(record.serviceDate) || { durationSeconds:0, count:0 }
         summary.durationSeconds += record.durationSeconds
         summary.count++
         totalMap.set(record.serviceDate,summary)
       }
-      return { status:'saved', generation:state.generation, enabled:current.cfg.historyEnabled, configRevision:current.revision,
+      return { status:'saved', month, moneyAllowed:access.money, generation:state.generation, enabled:current.cfg.historyEnabled, configRevision:current.revision,
         rows:Array.from({ length:count }, (_,i) => {
           const date = addDays(start,i)
           const daily = dayMap.get(date)
           const summary = totalMap.get(date)
-          return { date, dayType:daily?.dayType, state:daily?.state, plannedSeconds:daily?.plannedSeconds,
-            ...(!access.money ? {} : { estimatedIncomeMinor:daily?.estimatedIncomeMinor }),
+          return { date, dayType:daily?.dayType, state:daily?.state, plannedSeconds:daily?.plannedSeconds,finalizationReason:daily?.finalizationReason,
+            ...(!access.money || !Number.isSafeInteger(daily?.estimatedIncomeMinor) ? {} : { estimatedIncomeMinor:daily.estimatedIncomeMinor }),
             overtimeSeconds:summary?.durationSeconds, overtimeCount:summary?.count }
         }) }
     }, 'readonly')
@@ -91,7 +92,7 @@ export function createHistoryService(store, nowAt, environment = globalThis) {
       const next = overtime.length > 50 ? { startedAtMs:rows.at(-1).startedAtMs, id:rows.at(-1).id } : null
       const record = daily?.state === 'deleted' ? null : daily ?? null
       if (record && !access.money) delete record.estimatedIncomeMinor
-      return { status:'saved', daily:record, overtime:rows, next, generation:state.generation }
+      return { status:'saved', daily:record, moneyAllowed:access.money,configRevision:current.revision, overtime:rows, next, generation:state.generation }
     }, 'readonly')
   }
 

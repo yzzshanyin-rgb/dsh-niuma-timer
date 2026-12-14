@@ -44,3 +44,22 @@ export function finalizeDraft(row, nowMs) {
   const { pendingAtMs, ...lastPlan } = row
   return { ...lastPlan, state:'finalized', finalizedAtMs:pendingAtMs, revision:row.revision+1 }
 }
+
+export function summarizeMonth(rows,moneyAllowed) {
+  const summary={archived:0,drafts:0,manual:0,plannedSeconds:0,overtimeSeconds:0,overtimeCount:0}
+  let total=0, complete=moneyAllowed===true
+  for (const row of rows) {
+    summary.overtimeSeconds+=row.overtimeSeconds??0
+    summary.overtimeCount+=row.overtimeCount??0
+    if (row.state==='draft') summary.drafts++
+    if (row.state!=='finalized') continue
+    summary.archived++
+    if (row.finalizationReason==='manualKeep') summary.manual++
+    if (row.dayType==='rest') continue
+    summary.plannedSeconds+=row.plannedSeconds
+    if (!Number.isSafeInteger(row.estimatedIncomeMinor)) complete=false
+    else total+=row.estimatedIncomeMinor
+  }
+  if (summary.archived && complete && Number.isSafeInteger(total)) summary.estimatedIncomeMinor=total
+  return summary
+}

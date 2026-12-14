@@ -1,4 +1,5 @@
-import { addDays, validDateKey } from '../../core/date.js'
+import { summarizeMonth } from '../../core/history.js'
+import { validDateKey } from '../../core/date.js'
 import { overtimeLimit, recordDuration } from '../../core/overtime-history.js'
 import { currency, durTxt } from '../format.js'
 import { historyZone, wallTime, zonedInput } from '../history-time.js'
@@ -67,6 +68,17 @@ export function createHistoryPanel({React,h}, history, overtime) {
       error ? h('p',{className:'nt-err',role:'alert'},T(error)) : null)
   }
 
+  function MonthSummary({T,data,hideMoney}) {
+    const summary=summarizeMonth(data.rows,!hideMoney && data.moneyAllowed)
+    return h('div',{className:'nt-pv nt-month-summary'},
+      h('strong',null,T('monthArchived',{n:summary.archived,draft:summary.drafts})),
+      h('p',null,summary.archived ? T('monthPlanned',{value:durTxt(summary.plannedSeconds,T)}) : T('monthNone'),
+        summary.estimatedIncomeMinor===undefined ? null : ' · '+T('monthEstimate',{value:currency(summary.estimatedIncomeMinor/100)})),
+      summary.manual ? h('p',null,T('monthManual',{n:summary.manual})) : null,
+      h('p',null,T('monthOT',{n:summary.overtimeCount,value:durTxt(summary.overtimeSeconds,T)})),
+      h('p',{className:'nt-note'},T('monthScope')))
+  }
+
   const HistoryPanel = memo(function HistoryPanel({T,today,hideMoney,refresh,notify}) {
     const [month,setMonth] = React.useState(today.slice(0,7))
     const [monthData,setMonthData] = React.useState(null)
@@ -78,8 +90,8 @@ export function createHistoryPanel({React,h}, history, overtime) {
     const [loadingMore,setLoadingMore] = React.useState(false)
     const pageRequest = React.useRef(null)
     const detailLoad = React.useRef(null)
-    const safeMoney = (value,state) => !state ? T('hisMissing') : hideMoney ? T('hisHidden') :
-      Number.isFinite(value) ? currency(value/100) : T('hisHidden')
+    const safeMoney = (value,state) => !state ? '—' : hideMoney ? T('hisHidden') :
+      Number.isSafeInteger(value) ? currency(value/100) : '—'
     const update = React.useCallback(() => {
       setReload(n=>n+1)
       notify()
@@ -172,7 +184,9 @@ export function createHistoryPanel({React,h}, history, overtime) {
       } catch { setError('hisStorage') }
       finally { setPending(false) }
     }
-    const visual = (kind,value,state) => !state ? T('hisMissing') : kind==='rest' ? T('stRest') : durTxt(value,T)
+    const visual = (kind,value,state) => !state ? '—' : kind==='rest' ? T('calRest') : h('span',null,T('calWork'),' ',durTxt(value,T))
+    const status = row => row.state==='draft' ? 'rowDraft' : row.state==='finalized' ?
+      row.finalizationReason==='manualKeep'?'rowManual':'rowArchived' : row.date>today?'rowFuture':'hisMissing'
     const daily=detail?.daily
     return h('section',{className:'nt-his','aria-label':T('hisTitle')},
       h('p',{className:'nt-note'},T('hisPrivacy')),
@@ -185,18 +199,20 @@ export function createHistoryPanel({React,h}, history, overtime) {
         h('button',{className:'nt-cal-btn',type:'button','aria-label':T('calendarNext'),onClick:()=>changeMonth(1)},'›')),
       error ? h('div',null,h('p',{className:'nt-err',role:'alert'},T(error)),
         h('button',{className:'nt-cal-btn',type:'button',onClick:()=>{setError('');setReload(n=>n+1)}},T('cfgRetry'))) : null,
+      monthData ? h(MonthSummary,{ T,data:monthData,hideMoney }) : null,
       monthData && !monthData.rows.some(row=>row.state||row.overtimeCount) ? h('p',{className:'nt-note'},T('hisEmpty')) : null,
       monthData ? h('table',{className:'nt-his-table'},
         h('thead',null,h('tr',null,...['hisDate','hisPlanned','hisEstimate','hisConfirmed'].map(key=>h('th',{scope:'col',key},T(key))))),
         h('tbody',null,monthData.rows.map(row=>h('tr',{key:row.date},
           h('td',null,h('button',{className:'nt-cal-btn',type:'button','aria-pressed':row.date===selected,
-            'aria-label':row.date,onClick:()=>select(row.date)},row.date.slice(5))),
+            'aria-label':row.date,onClick:()=>select(row.date)},row.date.slice(5)),h('div',null,T(status(row)))),
           h('td',null,visual(row.dayType,row.plannedSeconds,row.state)),
           h('td',null,safeMoney(row.estimatedIncomeMinor,row.state)),
-          h('td',null,row.overtimeCount ? durTxt(row.overtimeSeconds,T) : T('hisMissing')))))) : null,
+          h('td',null,row.overtimeCount ? durTxt(row.overtimeSeconds,T) : '—'))))) : null,
       selected && detail ? h('div',{className:'nt-pv nt-his-day'},
         h('h3',null,selected),
         h('p',null,daily ? T(daily.state==='draft' ? 'hisDraft' : 'hisFinalized') : T('hisMissing')),
+        daily?.finalizationReason==='manualKeep' ? h('strong',null,T('rowManual')) : null,
         daily ? h('p',null,visual(daily.dayType,daily.plannedSeconds,daily.state),' · ',safeMoney(daily.estimatedIncomeMinor,daily.state),
           ' · ',historyZone(daily.zoneId)) : null,
         daily?.intervals?.length ? h('ul',null,daily.intervals.map(interval=>h('li',{key:interval.startAtMs},

@@ -79,3 +79,18 @@ test('subsecond overtime cannot be confirmed and old unknown zones use UTC', () 
   assert.equal(zonedInput(midnight, 'Invalid/Old_Zone'), '2026-12-11T00:00:00')
   assert.equal(wallTime('2026-12-11T00:00', 'Invalid/Old_Zone'), midnight)
 })
+
+test('NT-06a archived plans, drafts and confirmed overtime have independent totals', async()=>{
+  const {summarizeMonth}=await import('../src/core/history.js')
+  const work={dayType:'work',state:'finalized',plannedSeconds:28800,estimatedIncomeMinor:52174}
+  const rest={dayType:'rest',state:'finalized',plannedSeconds:0,finalizationReason:'manualKeep'}
+  const rows=[work,rest,{...work,state:'draft'},{overtimeSeconds:59,overtimeCount:1},{overtimeSeconds:61,overtimeCount:1},{}]
+  assert.deepEqual(summarizeMonth(rows,true),{archived:2,manual:1,drafts:1,plannedSeconds:28800,
+    estimatedIncomeMinor:52174,overtimeSeconds:120,overtimeCount:2})
+  assert.equal(summarizeMonth([rest],true).estimatedIncomeMinor,0)
+  for(const amount of [undefined,NaN,1.5,Number.MAX_SAFE_INTEGER+1]) {
+    assert(!('estimatedIncomeMinor' in summarizeMonth([...rows,{...work,estimatedIncomeMinor:amount}],true)))
+  }
+  assert(!('estimatedIncomeMinor' in summarizeMonth(rows,false)))
+  assert(!('estimatedIncomeMinor' in summarizeMonth([],true)))
+})
