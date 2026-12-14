@@ -451,3 +451,34 @@ test('NT-04 foreground resume immediately queues a banner for an opt-in event wi
     assert.deepEqual(ledger,['queued','notRequested'])
   },{hidden:true,notify:{atEnd:true}})
 }))
+
+test('NT-03 two impacted dates, a changed zone and an intervening deletion never partially commit',()=>harness(async(browser,url)=>{
+  await scenario(browser,url,async page=>{
+    const checks=await page.evaluate(async()=>{
+      const base=await timer.loadConfig(true)
+      const h=timer.history
+      const {current,generation}=await h.setEnabled(true,base.revision,0)
+      const first='2026-12-11',second='2026-12-12'
+      const row=(await h.getDay(first)).daily
+      await transact(store=>{store('dailyRecords').put({...row,date:second,zoneId:'Europe/London',pendingAtMs:row.pendingAtMs+86400000})})
+      at+=7*3600000
+      const themed=await timer.commitPatch({theme:'dark'},current.revision,current)
+      const same=(await h.getDay(first)).daily
+      const cfg=themed.current
+      const patch={salary:18000,end:'16:00',overrides:{[first]:'work',[second]:'work'}}
+      const preview=await timer.previewConfigChange(patch,cfg.revision,cfg)
+      const choices={[first]:'replanned'}
+      const commit=()=>timer.commitPatch(patch,cfg.revision,cfg,null,{impact:preview.impact,choices})
+      const partial=await commit()
+      const stable=JSON.stringify(same)===JSON.stringify((await h.getDay(first)).daily)
+      choices[second]='manualKeep'
+      await h.deleteDay(second,1,generation)
+      const stale=await commit()
+      return {theme:JSON.stringify(row)===JSON.stringify(same),partial:partial.status,stable,stale:stale.status,
+        rules:preview.impact.items.map(item=>item.allowedChoices),unchanged:cfg.revision===(await timer.loadConfig(false)).revision,
+        deleted:(await h.getDay(second)).daily===null}
+    })
+    assert.deepEqual(checks,{theme:true,partial:'needsDecision',stable:true,stale:'impactChanged',
+      rules:[['replanned','manualKeep'],['manualKeep']],unchanged:true,deleted:true})
+  })
+}))

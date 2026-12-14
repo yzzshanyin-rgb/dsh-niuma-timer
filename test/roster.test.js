@@ -101,3 +101,27 @@ test('SCH-T12 DST converts gaps forward, chooses earlier repeated wall time and 
     else delete process.env.TZ
   }
 })
+
+test('NT-04 Jan 31 makeup shift owns income and both reminder windows across February',async()=>{
+  const { observedDrafts,finalizeDraft }=await import('../src/core/history.js')
+  const schedule=base()
+  schedule.holiday.enabled=true
+  schedule.weekdayIntervals[7]=[segment('22:00','06:00',1)]
+  const cfg={...cloneDefaults(),historyEnabled:true,schedule}
+  const at=day('2027-02-01',5,55)
+  const end=day('2027-02-01',6).getTime()
+  const date='2027-01-31'
+  assert.equal(resolveDay(schedule,date).source,'makeupWorkday')
+  assert.equal(compute(cfg,at).serviceDate,date)
+  for (const [offset,expected] of [[-300001,null],[-300000,'preEnd'],[0,'atEnd'],[3600000,'atEnd'],[3600001,null]]) {
+    const due=dueReminders(schedule,{preEnd:true,atEnd:true,lead:5},new Date(end+offset))
+    assert.deepEqual(due.map(item=>[item.day,item.kind]),expected?[[date,expected]]:[])
+  }
+  const [row]=observedDrafts({cfg,revision:1,state:'valid',authoritative:true},
+    {generation:1,enabledSinceMs:at.getTime(),suppressed:[]},at.getTime(),'Asia/Shanghai')
+  assert.equal(row.date,date)
+  assert.equal(finalizeDraft(row,end-1).state,'draft')
+  const done=finalizeDraft(row,end)
+  assert.equal(done.state,'finalized')
+  assert.equal(finalizeDraft(done,end+1),done)
+})
