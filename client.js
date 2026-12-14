@@ -3201,7 +3201,7 @@ var niumaClient = (() => {
   }
 
   // src/version.js
-  var CLIENT_VERSION = "1.12.2";
+  var CLIENT_VERSION = "1.12.3";
 
   // src/host/theme.js
   function systemPrefersDark() {

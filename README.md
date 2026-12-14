@@ -2,7 +2,7 @@
 
 DeepSeek Harness（DSH）插件，在会话输入框上方显示基于计划工时的收入预估，并提供工作日日历、今日时间轴、下班提醒与主动加班计时。
 
-当前版本 `1.12.2`
+当前版本 `1.12.3`
 
 [安装与排查](#安装)
 
@@ -214,7 +214,7 @@ DeepSeek Harness（DSH）插件，在会话输入框上方显示基于计划工�
 
 ## 安装
 
-本版本声明兼容 DSH 0.2.2-rc.5 至 0.2.x，使用正在运行的 DSH 实例对应的 profile。以下 npm 命令安装注册表已发布的版本，本地开发可使用目录或 tarball。
+本版本兼容 DSH 0.2.2-rc.5 至 0.2.x，也支持 DSH 0.3.0-rc.1。更新时请选择已有安装对应的 profile，以继续读取其中的本地设置和历史。以下 npm 命令安装注册表已发布的版本，本地开发可使用目录或 tarball。
 
 | 宿主 | 安装 npm 版本 |
 |---|---|
@@ -258,7 +258,7 @@ npm pack --dry-run
 ```
 
 
-正式发布前，以候选提交建立与包版本一致的 Git 标签。例如 1.12.2 使用 `v1.12.2`。`npm run check:release` 校验标签准确指向当前提交，`npm publish` 的目录发布入口和标签 CI 都会执行此检查。本地开发、测试和预打包仍可在未打标签时运行。发布后使用 `npm run check:published` 确认 npm 的 `latest` 与当前版本一致。
+正式发布前，以候选提交建立与包版本一致的 Git 标签。例如 1.12.3 使用 `v1.12.3`。`npm run check:release` 校验标签准确指向当前提交，`npm publish` 的目录发布入口和标签 CI 都会执行此检查。本地开发、测试和预打包仍可在未打标签时运行。发布后使用 `npm run check:published` 确认 npm 的 `latest` 与当前版本一致。
 
 
 `npm run test:unit` 运行单测和包内容检查，无需下载 Chromium。完整回归和 GitHub CI 还会运行 Chromium 的真实存储测试。

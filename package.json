@@ -1,6 +1,6 @@
 {
   "name": "dsh-niuma-timer",
-  "version": "1.12.2",
+  "version": "1.12.3",
   "private": false,
   "type": "module",
   "description": "DSH 插件 · 按月薪与计划工时实时预估收入，提供工作日历、下班提醒与主动加班计时。浏览器本地运行，零第三方运行时依赖。",
@@ -37,7 +37,7 @@
   "license": "MIT",
   "engines": {
     "node": ">=20",
-    "dsh": ">=0.2.2-rc.5 <0.3.0-0"
+    "dsh": ">=0.2.2-rc.5 <0.3.0-0 || 0.3.0-rc.1"
   },
   "publishConfig": {
     "access": "public",
