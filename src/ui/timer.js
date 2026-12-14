@@ -69,6 +69,7 @@ export function createTimer(host, services) {
     var notifyState = React.useState(false)
     var showNotify = notifyState[0]
     var setShowNotify = notifyState[1]
+    const historyView=React.useRef({})
     const [showHistory,setShowHistory] = React.useState(false)
     const [historyRevision,setHistoryRevision] = React.useState(0)
     const [historyError,setHistoryError] = React.useState(false)
@@ -843,7 +844,7 @@ export function createTimer(host, services) {
           T: T,
           onChange: applyNotify
         }) : null,
-        showHistory && access.business ? h(HistoryPanel,{ T,today:todayKey,hideMoney:moneyHidden,
+        showHistory && access.business ? h(HistoryPanel,{ T,today:todayKey,hideMoney:moneyHidden,view:historyView,configRevision:snapshot.revision,
           refresh:historyRevision + ':' + snapshot.revision,notify:historyChanged }) : null,
         historyError ? h('div',null,h('p',{ className:'nt-err',role:'status' },T('hisStorage')),
           h(DiagnosticCopy,{ T,code:'HISTORY_WRITE',storage:'unavailable' })) : null,

@@ -2,6 +2,27 @@ import { addDays, dateKey, validDateKey } from '../core/date.js'
 import { timelineAt } from '../core/roster.js'
 import { HISTORY_KEY, OVERTIME_RECORD, historyState, readRequest, reconcileDrafts, settleDrafts, timeZone } from './history-db.js'
 
+// Keep only per-day totals and the last composite key, in the original readonly transaction.
+async function monthlyOvertime(index,ranges,start,end,signal) {
+  const totals=new Map()
+  const upper=[end,Number.MAX_SAFE_INTEGER,[]]
+  let lower=[start]
+  while (!signal?.aborted) {
+    const batch=await readRequest(index.getAll(ranges.bound(lower,upper,lower.length===3),256))
+    for (const record of batch) {
+      if (record.state && record.state!=='confirmed') continue
+      const item=totals.get(record.serviceDate) || {durationSeconds:0,count:0}
+      item.durationSeconds+=record.durationSeconds
+      item.count++
+      totals.set(record.serviceDate,item)
+    }
+    if (batch.length<256) return totals
+    const last=batch.at(-1)
+    lower=[last.serviceDate,last.startedAtMs,last.id]
+  }
+  return null
+}
+
 export function createHistoryService(store, nowAt, environment = globalThis) {
   const ranges = () => environment.IDBKeyRange
   const zone = () => timeZone(environment)
@@ -41,7 +62,7 @@ export function createHistoryService(store, nowAt, environment = globalThis) {
     })
   }
 
-  async function listMonth(month) {
+  async function listMonth(month,signal) {
     if (!validDateKey(month + '-01')) return { status:'invalid' }
     return store.withHistory(async (current, save, tx, access) => {
       const [year, monthNumber] = month.split('-').map(Number)
@@ -50,20 +71,13 @@ export function createHistoryService(store, nowAt, environment = globalThis) {
       const count = date.getUTCDate()
       const start = month + '-01'
       const end = month + '-' + count
-      const [daily, overtime, state] = await Promise.all([
+      const [daily, totalMap, state] = await Promise.all([
         readRequest(tx.objectStore('dailyRecords').getAll(ranges().bound(start,end),31)),
-        readRequest(tx.objectStore('overtimeRecords').index('serviceDate').getAll(ranges().bound([start],[end,Number.MAX_SAFE_INTEGER,[]]))),
+        monthlyOvertime(tx.objectStore('overtimeRecords').index('serviceDate'),ranges(),start,end,signal),
         historyState(tx),
       ])
       const dayMap = new Map(daily.filter(row => row.state !== 'deleted').map(row => [row.date,row]))
-      const totalMap = new Map()
-      for (const record of overtime) {
-        if (record.state && record.state!=='confirmed') continue
-        const summary = totalMap.get(record.serviceDate) || { durationSeconds:0, count:0 }
-        summary.durationSeconds += record.durationSeconds
-        summary.count++
-        totalMap.set(record.serviceDate,summary)
-      }
+      if (!totalMap || signal?.aborted) return {status:'cancelled'}
       return { status:'saved', month, moneyAllowed:access.money, generation:state.generation, enabled:current.cfg.historyEnabled, configRevision:current.revision,
         rows:Array.from({ length:count }, (_,i) => {
           const date = addDays(start,i)

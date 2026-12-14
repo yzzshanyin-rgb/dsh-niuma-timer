@@ -79,10 +79,13 @@ export function createHistoryPanel({React,h}, history, overtime) {
       h('p',{className:'nt-note'},T('monthScope')))
   }
 
-  const HistoryPanel = memo(function HistoryPanel({T,today,hideMoney,refresh,notify}) {
-    const [month,setMonth] = React.useState(today.slice(0,7))
+  const HistoryPanel = memo(function HistoryPanel({T,today,hideMoney,refresh,notify,view,configRevision}) {
+    const [month,setMonth] = React.useState(view.current.month || today.slice(0,7))
     const [monthData,setMonthData] = React.useState(null)
-    const [selected,setSelected] = React.useState('')
+    const [selected,setSelected] = React.useState(view.current.selected || '')
+    const [loading,setLoading] = React.useState(false)
+    const [failed,setFailed] = React.useState(false)
+    const request = React.useRef(0)
     const [detail,setDetail] = React.useState(null)
     const [error,setError] = React.useState('')
     const [pending,setPending] = React.useState(false)
@@ -97,17 +100,28 @@ export function createHistoryPanel({React,h}, history, overtime) {
       notify()
     },[notify])
 
-    React.useEffect(() => {
-      let live = true
-      history.listMonth(month).then(data => {
-        if (!live) return
-        if (data.status !== 'saved') { setMonthData(null); setError('hisStorage'); return }
+    React.useLayoutEffect(()=>{
+      const id=++request.current
+      const cancel=new AbortController()
+      const live=()=>id===request.current && !cancel.signal.aborted
+      setMonthData(null)
+      setDetail(null)
+      setFailed(false)
+      setLoading(false)
+      const delay=setTimeout(()=>{if(live()) setLoading(true)},120)
+      history.listMonth(month,cancel.signal).then(data=>{
+        if (!live()) return
+        if (data.status!=='saved' || data.month!==month || data.configRevision!==configRevision ||
+            data.moneyAllowed===hideMoney) { setFailed(true);return }
         setMonthData(data)
-      },() => { if (live) setError('hisStorage') })
-      return () => { live=false }
-    },[month,refresh,reload,hideMoney])
+      },()=>{ if (live()) setFailed(true) }).finally(()=>{
+        clearTimeout(delay)
+        if (live()) setLoading(false)
+      })
+      return ()=>{ cancel.abort(); clearTimeout(delay) }
+    },[month,refresh,reload,hideMoney,configRevision])
     React.useEffect(() => {
-      if (!selected) return
+      if (!selected || !monthData) return
       let live = true
       const token = { ready:false }
       detailLoad.current = token
@@ -115,7 +129,7 @@ export function createHistoryPanel({React,h}, history, overtime) {
       setLoadingMore(false)
       history.getDay(selected).then(data => {
         if (live && detailLoad.current === token) {
-          if (data.status !== 'saved') { setDetail(null); setError('hisStorage'); return }
+          if (data.status !== 'saved' || data.generation!==monthData.generation || data.configRevision!==configRevision || data.moneyAllowed===hideMoney) { setDetail(null); setError('hisStorage'); return }
           token.ready=true
           setDetail(data)
         }
@@ -124,11 +138,13 @@ export function createHistoryPanel({React,h}, history, overtime) {
         live=false
         if (detailLoad.current === token) detailLoad.current=null
       }
-    },[selected,refresh,reload,hideMoney])
+    },[selected,refresh,reload,hideMoney,monthData,configRevision])
 
     function changeMonth(delta) {
       const value=shiftMonth(month,delta)
       if (!validDateKey(value+'-01')) return
+      request.current++
+      view.current={month:value}
       setMonth(value)
       setSelected('')
       detailLoad.current=null
@@ -138,6 +154,7 @@ export function createHistoryPanel({React,h}, history, overtime) {
     function select(date) {
       if (date === selected) return
       detailLoad.current=null
+      view.current={month,selected:date}
       setSelected(date)
       setDetail(null)
     }
@@ -148,7 +165,7 @@ export function createHistoryPanel({React,h}, history, overtime) {
       setLoadingMore(true)
       try {
         const result=await history.getDay(selected,detail.next)
-        if (result.status !== 'saved') { if (detailLoad.current===load) setError('hisStorage'); return }
+        if (result.status !== 'saved' || result.configRevision!==configRevision || result.moneyAllowed===hideMoney) { if (detailLoad.current===load) setError('hisStorage'); return }
         if (detailLoad.current === load && result.generation === detail.generation) {
           setDetail(current => {
             if (!current || current.generation !== result.generation || current.next !== detail.next) return current
@@ -199,6 +216,9 @@ export function createHistoryPanel({React,h}, history, overtime) {
         h('button',{className:'nt-cal-btn',type:'button','aria-label':T('calendarNext'),onClick:()=>changeMonth(1)},'›')),
       error ? h('div',null,h('p',{className:'nt-err',role:'alert'},T(error)),
         h('button',{className:'nt-cal-btn',type:'button',onClick:()=>{setError('');setReload(n=>n+1)}},T('cfgRetry'))) : null,
+      failed ? h('div',{role:'alert'},T('monthFailed'),' ',
+        h('button',{type:'button',className:'nt-btn',onClick:()=>setReload(n=>n+1)},T('retry'))) :
+        loading && !monthData ? h('p',{role:'status'},T('monthLoading')) : null,
       monthData ? h(MonthSummary,{ T,data:monthData,hideMoney }) : null,
       monthData && !monthData.rows.some(row=>row.state||row.overtimeCount) ? h('p',{className:'nt-note'},T('hisEmpty')) : null,
       monthData ? h('table',{className:'nt-his-table'},

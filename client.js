@@ -2237,6 +2237,25 @@ var niumaClient = (() => {
   }
 
   // src/services/history-service.js
+  async function monthlyOvertime(index, ranges, start, end, signal) {
+    const totals = /* @__PURE__ */ new Map();
+    const upper = [end, Number.MAX_SAFE_INTEGER, []];
+    let lower = [start];
+    while (!signal?.aborted) {
+      const batch = await readRequest(index.getAll(ranges.bound(lower, upper, lower.length === 3), 256));
+      for (const record2 of batch) {
+        if (record2.state && record2.state !== "confirmed") continue;
+        const item = totals.get(record2.serviceDate) || { durationSeconds: 0, count: 0 };
+        item.durationSeconds += record2.durationSeconds;
+        item.count++;
+        totals.set(record2.serviceDate, item);
+      }
+      if (batch.length < 256) return totals;
+      const last = batch.at(-1);
+      lower = [last.serviceDate, last.startedAtMs, last.id];
+    }
+    return null;
+  }
   function createHistoryService(store, nowAt, environment = globalThis) {
     const ranges = () => environment.IDBKeyRange;
     const zone = () => timeZone(environment);
@@ -2276,7 +2295,7 @@ var niumaClient = (() => {
         return { status: "saved", current: saved, generation: state.generation, nextAtMs: outcome.nextAtMs };
       });
     }
-    async function listMonth(month) {
+    async function listMonth(month, signal) {
       if (!validDateKey(month + "-01")) return { status: "invalid" };
       return store.withHistory(async (current, save, tx, access) => {
         const [year, monthNumber] = month.split("-").map(Number);
@@ -2285,20 +2304,13 @@ var niumaClient = (() => {
         const count = date.getUTCDate();
         const start = month + "-01";
         const end = month + "-" + count;
-        const [daily, overtime, state] = await Promise.all([
+        const [daily, totalMap, state] = await Promise.all([
           readRequest(tx.objectStore("dailyRecords").getAll(ranges().bound(start, end), 31)),
-          readRequest(tx.objectStore("overtimeRecords").index("serviceDate").getAll(ranges().bound([start], [end, Number.MAX_SAFE_INTEGER, []]))),
+          monthlyOvertime(tx.objectStore("overtimeRecords").index("serviceDate"), ranges(), start, end, signal),
           historyState(tx)
         ]);
         const dayMap = new Map(daily.filter((row) => row.state !== "deleted").map((row) => [row.date, row]));
-        const totalMap = /* @__PURE__ */ new Map();
-        for (const record2 of overtime) {
-          if (record2.state && record2.state !== "confirmed") continue;
-          const summary = totalMap.get(record2.serviceDate) || { durationSeconds: 0, count: 0 };
-          summary.durationSeconds += record2.durationSeconds;
-          summary.count++;
-          totalMap.set(record2.serviceDate, summary);
-        }
+        if (!totalMap || signal?.aborted) return { status: "cancelled" };
         return {
           status: "saved",
           month,
@@ -6199,10 +6211,13 @@ var niumaClient = (() => {
         h("p", { className: "nt-note" }, T("monthScope"))
       );
     }
-    const HistoryPanel = memo(function HistoryPanel2({ T, today, hideMoney, refresh, notify }) {
-      const [month, setMonth] = React.useState(today.slice(0, 7));
+    const HistoryPanel = memo(function HistoryPanel2({ T, today, hideMoney, refresh, notify, view, configRevision }) {
+      const [month, setMonth] = React.useState(view.current.month || today.slice(0, 7));
       const [monthData, setMonthData] = React.useState(null);
-      const [selected, setSelected] = React.useState("");
+      const [selected, setSelected] = React.useState(view.current.selected || "");
+      const [loading, setLoading] = React.useState(false);
+      const [failed, setFailed] = React.useState(false);
+      const request = React.useRef(0);
       const [detail, setDetail] = React.useState(null);
       const [error, setError] = React.useState("");
       const [pending, setPending] = React.useState(false);
@@ -6215,25 +6230,37 @@ var niumaClient = (() => {
         setReload((n) => n + 1);
         notify();
       }, [notify]);
-      React.useEffect(() => {
-        let live = true;
-        history.listMonth(month).then((data) => {
-          if (!live) return;
-          if (data.status !== "saved") {
-            setMonthData(null);
-            setError("hisStorage");
+      React.useLayoutEffect(() => {
+        const id = ++request.current;
+        const cancel = new AbortController();
+        const live = () => id === request.current && !cancel.signal.aborted;
+        setMonthData(null);
+        setDetail(null);
+        setFailed(false);
+        setLoading(false);
+        const delay = setTimeout(() => {
+          if (live()) setLoading(true);
+        }, 120);
+        history.listMonth(month, cancel.signal).then((data) => {
+          if (!live()) return;
+          if (data.status !== "saved" || data.month !== month || data.configRevision !== configRevision || data.moneyAllowed === hideMoney) {
+            setFailed(true);
             return;
           }
           setMonthData(data);
         }, () => {
-          if (live) setError("hisStorage");
+          if (live()) setFailed(true);
+        }).finally(() => {
+          clearTimeout(delay);
+          if (live()) setLoading(false);
         });
         return () => {
-          live = false;
+          cancel.abort();
+          clearTimeout(delay);
         };
-      }, [month, refresh, reload, hideMoney]);
+      }, [month, refresh, reload, hideMoney, configRevision]);
       React.useEffect(() => {
-        if (!selected) return;
+        if (!selected || !monthData) return;
         let live = true;
         const token = { ready: false };
         detailLoad.current = token;
@@ -6241,7 +6268,7 @@ var niumaClient = (() => {
         setLoadingMore(false);
         history.getDay(selected).then((data) => {
           if (live && detailLoad.current === token) {
-            if (data.status !== "saved") {
+            if (data.status !== "saved" || data.generation !== monthData.generation || data.configRevision !== configRevision || data.moneyAllowed === hideMoney) {
               setDetail(null);
               setError("hisStorage");
               return;
@@ -6256,10 +6283,12 @@ var niumaClient = (() => {
           live = false;
           if (detailLoad.current === token) detailLoad.current = null;
         };
-      }, [selected, refresh, reload, hideMoney]);
+      }, [selected, refresh, reload, hideMoney, monthData, configRevision]);
       function changeMonth(delta) {
         const value = shiftMonth(month, delta);
         if (!validDateKey(value + "-01")) return;
+        request.current++;
+        view.current = { month: value };
         setMonth(value);
         setSelected("");
         detailLoad.current = null;
@@ -6269,6 +6298,7 @@ var niumaClient = (() => {
       function select(date) {
         if (date === selected) return;
         detailLoad.current = null;
+        view.current = { month, selected: date };
         setSelected(date);
         setDetail(null);
       }
@@ -6279,7 +6309,7 @@ var niumaClient = (() => {
         setLoadingMore(true);
         try {
           const result = await history.getDay(selected, detail.next);
-          if (result.status !== "saved") {
+          if (result.status !== "saved" || result.configRevision !== configRevision || result.moneyAllowed === hideMoney) {
             if (detailLoad.current === load) setError("hisStorage");
             return;
           }
@@ -6351,6 +6381,13 @@ var niumaClient = (() => {
             setReload((n) => n + 1);
           } }, T("cfgRetry"))
         ) : null,
+        failed ? h(
+          "div",
+          { role: "alert" },
+          T("monthFailed"),
+          " ",
+          h("button", { type: "button", className: "nt-btn", onClick: () => setReload((n) => n + 1) }, T("retry"))
+        ) : loading && !monthData ? h("p", { role: "status" }, T("monthLoading")) : null,
         monthData ? h(MonthSummary, { T, data: monthData, hideMoney }) : null,
         monthData && !monthData.rows.some((row) => row.state || row.overtimeCount) ? h("p", { className: "nt-note" }, T("hisEmpty")) : null,
         monthData ? h(
@@ -6509,6 +6546,7 @@ var niumaClient = (() => {
       var notifyState = React.useState(false);
       var showNotify = notifyState[0];
       var setShowNotify = notifyState[1];
+      const historyView = React.useRef({});
       const [showHistory, setShowHistory] = React.useState(false);
       const [historyRevision, setHistoryRevision] = React.useState(0);
       const [historyError, setHistoryError] = React.useState(false);
@@ -7507,6 +7545,8 @@ var niumaClient = (() => {
             T,
             today: todayKey,
             hideMoney: moneyHidden,
+            view: historyView,
+            configRevision: snapshot.revision,
             refresh: historyRevision + ":" + snapshot.revision,
             notify: historyChanged
           }) : null,

@@ -279,3 +279,73 @@ test('NT-03 real workbench requires deliberate archiving and cancellation leaves
     assert.equal(await page.evaluate(async()=> (await timer.history.getDay('2026-12-11')).daily.finalizationReason),'manualKeep')
   })
 }))
+
+test('NT-06 atomic month loading, aborted last batch, stale detail and hidden amounts',()=>harness(async(browser,url)=>{
+  await scenario(browser,url,async(page,ctx)=>{
+    await page.evaluate(async()=>{
+      await timer.loadConfig(true)
+      await transact(s=>{
+        const day='2026-12-11'
+        s('dailyRecords').put({date:day,state:'finalized',dayType:'work',plannedSeconds:28800,
+          estimatedIncomeMinor:52174,finalizationReason:'manualKeep',revision:2,zoneId:'Asia/Shanghai'})
+        for(let i=0;i<257;i++) s('overtimeRecords').put({id:String(i),serviceDate:day,startedAtMs:at+i*1000,
+          endedAtMs:at+(i+1)*1000,durationSeconds:1,state:'confirmed',zoneId:'Asia/Shanghai'})
+      })
+      const get=IDBIndex.prototype.getAll
+      window.delay=80
+      window.failLast=false
+      window.count=0
+      IDBIndex.prototype.getAll=function(range,n) {
+        const request=get.call(this,range,n)
+        if (this.name!=='serviceDate') return request
+        const tx=this.objectStore.transaction
+        if (n===256 && !range.lowerOpen) count++
+        if (!range.lowerOpen) {
+          const done=tx.oncomplete
+          const wait=delay
+          tx.oncomplete=()=>setTimeout(done,wait)
+        }
+        if (failLast && range.lowerOpen) request.addEventListener('success',()=>tx.abort())
+        return request
+      }
+      window.loadingSeen=false
+      new MutationObserver(()=>{if(document.body.innerText.includes('正在加载')) loadingSeen=true})
+        .observe(document.body,{subtree:true,childList:true})
+      mountTimer()
+    })
+    const button=name=>page.getByRole('button',{name,exact:true})
+    await page.locator('.nt-chip').click()
+    await button('历史记录').click()
+    const summary=page.locator('.nt-month-summary')
+    await summary.waitFor()
+    assert.match(await summary.innerText(),/521\.74/)
+    assert.equal(await page.evaluate(()=>loadingSeen),false)
+    assert.equal(await page.locator('.nt-his-table th').count(),4)
+    await page.evaluate(()=>{delay=180})
+    await button('下个月').click()
+    await page.waitForFunction(()=>loadingSeen)
+    await page.evaluate(()=>{failLast=true})
+    await button('上个月').click()
+    await page.getByText(/读取失败/).waitFor()
+    assert.equal(await summary.count(),0)
+    await page.evaluate(()=>{failLast=false;delay=0})
+    await button('重试').click()
+    await summary.waitFor()
+    await page.evaluate(()=>{delay=350})
+    await button('2026-12-11').click()
+    const other=await ctx.newPage()
+    await other.goto(url)
+    await other.evaluate(async()=>{
+      const cfg=await timer.loadConfig(true)
+      await timer.commitPatch({hideMoney:true},cfg.revision,cfg)
+      localStorage.setItem('dsh-niuma-timer.data.revision','privacy')
+    })
+    await page.waitForSelector('.nt-amount-hid')
+    await page.waitForTimeout(850)
+    assert.equal(await page.locator('.nt-his-day').count(),1)
+    assert(!/521\.74|¥|12000/.test(await page.evaluate(()=>document.body.innerHTML)))
+    const count=await page.evaluate(()=>window.count)
+    await page.waitForTimeout(1100)
+    assert.equal(await page.evaluate(()=>window.count),count)
+  })
+}))
