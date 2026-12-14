@@ -14,9 +14,9 @@ export function createClock(pruneReminderMemory, environment = globalThis, now =
     clockTimer = environment.setTimeout(refreshClock, Math.max(1, next - now))
   }
 
-  function refreshClock() {
+  function refreshClock(event) {
     var at = now()
-    clockSubscribers.forEach(function (entry) { entry.refresh(at) })
+    clockSubscribers.forEach(function (entry) { entry.refresh(at,event?.type) })
     planClock(at)
   }
 

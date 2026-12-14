@@ -69,7 +69,7 @@ export function createSettings({ React, h, notificationPermission, systemNotify 
     }, [setDraft, props.onEdit])
 
     React.useLayoutEffect(function () {
-      if (!props.focusRequest) { return }
+      if (!props.focusRequest || props.focusRequest.date) { return }
       var el = document.getElementById('nt-in-' + props.focusRequest.field)
       if (el) { el.focus() }
     }, [props.focusRequest])

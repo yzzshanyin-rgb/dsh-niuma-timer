@@ -14,8 +14,13 @@ function shiftMonth(month, delta) {
 export function createHistoryPanel({React,h}, history, overtime) {
   const memo = typeof React.memo === 'function' ? React.memo : component => component
 
-  function Record({T, row, generation, onChange}) {
-    const [draft,setDraft] = React.useState(null)
+  function Record({T, row, generation, onChange, drafts}) {
+    const [draft,updateDraft] = React.useState(()=>drafts.get(row.id) || null)
+    function setDraft(value) {
+      if (value) drafts.set(row.id,value)
+      else drafts.delete(row.id)
+      updateDraft(value)
+    }
     const [error,setError] = React.useState('')
     const [pending,setPending] = React.useState(false)
     const currentStart = zonedInput(row.startedAtMs,row.zoneId)
@@ -80,6 +85,7 @@ export function createHistoryPanel({React,h}, history, overtime) {
   }
 
   const HistoryPanel = memo(function HistoryPanel({T,today,hideMoney,refresh,notify,view,configRevision}) {
+    const drafts=view.current.drafts??=new Map()
     const [month,setMonth] = React.useState(view.current.month || today.slice(0,7))
     const [monthData,setMonthData] = React.useState(null)
     const [selected,setSelected] = React.useState(view.current.selected || '')
@@ -144,7 +150,7 @@ export function createHistoryPanel({React,h}, history, overtime) {
       const value=shiftMonth(month,delta)
       if (!validDateKey(value+'-01')) return
       request.current++
-      view.current={month:value}
+      view.current={month:value,drafts}
       setMonth(value)
       setSelected('')
       detailLoad.current=null
@@ -154,7 +160,7 @@ export function createHistoryPanel({React,h}, history, overtime) {
     function select(date) {
       if (date === selected) return
       detailLoad.current=null
-      view.current={month,selected:date}
+      view.current={month,selected:date,drafts}
       setSelected(date)
       setDetail(null)
     }
@@ -193,7 +199,7 @@ export function createHistoryPanel({React,h}, history, overtime) {
         const result=action==='clear' ? await history.clear(monthData.generation) : action==='day'
           ? await history.deleteDay(selected,detail.daily.revision,detail.generation)
           : await history.setEnabled(!monthData.enabled,monthData.configRevision,monthData.generation)
-        if (result.status==='saved') update()
+        if (result.status==='saved') { if (action==='clear') drafts.clear(); update() }
         else {
           setError(result.status==='conflict' ? 'hisConflict' : 'hisStorage')
           if (result.status==='conflict') setReload(n=>n+1)
@@ -238,7 +244,7 @@ export function createHistoryPanel({React,h}, history, overtime) {
         daily?.intervals?.length ? h('ul',null,daily.intervals.map(interval=>h('li',{key:interval.startAtMs},
           zonedInput(interval.startAtMs,daily.zoneId).replace('T',' ')+' – '+zonedInput(interval.endAtMs,daily.zoneId).replace('T',' ')))) : null,
         daily ? h('button',{className:'nt-btn',type:'button',disabled:pending,onClick:()=>write('day')},T('hisDeleteDay')) : null,
-        h('ul',null,detail.overtime.map(row=>h(Record,{T,row,generation:detail.generation,onChange:update,key:row.id}))),
+        h('ul',null,detail.overtime.map(row=>h(Record,{T,row,drafts,generation:detail.generation,onChange:update,key:row.id}))),
         detail.next ? h('button',{className:'nt-btn',type:'button',disabled:loadingMore,onClick:more},T('hisMore')) : null) : null,
       h('button',{className:'nt-btn',type:'button',disabled:!monthData||pending,onClick:()=>write('clear')},T('hisClear')))
   })

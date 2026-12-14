@@ -958,10 +958,10 @@ var niumaClient = (() => {
       });
       clockTimer = environment.setTimeout(refreshClock, Math.max(1, next - now2));
     }
-    function refreshClock() {
+    function refreshClock(event) {
       var at = now();
       clockSubscribers.forEach(function(entry) {
-        entry.refresh(at);
+        entry.refresh(at, event?.type);
       });
       planClock(at);
     }
@@ -3082,7 +3082,8 @@ var niumaClient = (() => {
       const key = memoryKey(day, channel);
       const epoch = db.generation();
       const live = () => epoch === db.generation() && (!options.live || options.live()) && (system ? options.granted?.() : visible());
-      if (!live() || db.state() === "unsupported" || ongoing.has(key) || localReminders.has(key)) return;
+      if (!live() || db.state() === "unsupported" || localReminders.has(key)) return;
+      if (ongoing.has(key)) return "busy";
       ongoing.add(key);
       const token = environment.crypto?.randomUUID?.() || Math.random().toString(36);
       const keys = system ? [key] : [key, memoryKey(day, "system:" + kind)];
@@ -3666,7 +3667,7 @@ var niumaClient = (() => {
     const model = React.useMemo(() => {
       const base = draftBase.current;
       const diff = scheduleDraft(base, draft);
-      const projected = diff.error ? { issue: diff.error.issue } : mergeConfigPatch(base.cfg, diff.patch, today);
+      const projected = diff.error ? { issue: diff.error.issue, error: diff.error } : mergeConfigPatch(base.cfg, diff.patch, today);
       return { ...diff, projected, base: base.cfg };
     }, [draft, snapshot, today]);
     return { model, review, setReview, request, draftBase, draft, setDraft, draftRef, maskResetKey, resetMask, errMsg, setErr, savedFlag, setSavedFlag };
@@ -3825,8 +3826,10 @@ var niumaClient = (() => {
             return Boolean(current);
           },
           notify: () => systemNotify2(T("notifyTitle"), message(current), current.kind)
-        }).then(() => {
+        }).then((result) => {
+          if (result === "busy") attempts.current.delete(key);
           if (live()) planClock(clock.now());
+          else if (mounted.current && id === sequence.current && result !== "busy") reminderTick.current();
         });
       }
     };
@@ -3961,7 +3964,7 @@ var niumaClient = (() => {
         setReady(false);
         setMainIO(reason);
         setShowGuide(false);
-        setBanner(null);
+        if (reason !== "loading") setBanner(null);
         setToast(null);
         resetMask();
       };
@@ -3979,6 +3982,7 @@ var niumaClient = (() => {
           mask("unavailable");
           return;
         }
+        if (saved.state !== "valid" || saved.revision !== snapshotRef.current.revision) setBanner(null);
         acceptConfig(saved, false, true);
         setMainIO("ready");
         setReady(true);
@@ -4465,7 +4469,7 @@ var niumaClient = (() => {
           var shown = 0;
           for (var i = 0; i < children.length - 1; i++) {
             budget -= children[i].getBoundingClientRect().width + gap;
-            if (i > fixedCount && budget < -0.5) {
+            if ((i > fixedCount || i === fixedCount && items[0]?.id === "activity") && budget < -0.5) {
               break;
             }
             shown++;
@@ -4799,7 +4803,7 @@ var niumaClient = (() => {
         return h(
           "p",
           { className: "nt-pv-warn", role: "status" },
-          T(draftResult.issue),
+          T(draftResult.issue, draftResult.error),
           draftResult.conflict ? " \xB7 " + describeConflict(draftResult.conflict, T) : ""
         );
       }
@@ -4970,7 +4974,11 @@ var niumaClient = (() => {
       var stayRef = React.useRef(null);
       var maskRef = React.useRef(null);
       React.useLayoutEffect(function() {
+        const trigger = document.activeElement;
         stayRef.current.focus();
+        return () => {
+          if (trigger?.isConnected) trigger.focus({ preventScroll: true });
+        };
       }, []);
       React.useEffect(function() {
         function onKey(e) {
@@ -5426,7 +5434,7 @@ var niumaClient = (() => {
         props.onEdit();
       }, [setDraft, props.onEdit]);
       React.useLayoutEffect(function() {
-        if (!props.focusRequest) {
+        if (!props.focusRequest || props.focusRequest.date) {
           return;
         }
         var el = document.getElementById("nt-in-" + props.focusRequest.field);
@@ -6105,8 +6113,13 @@ var niumaClient = (() => {
   }
   function createHistoryPanel({ React, h }, history, overtime) {
     const memo = typeof React.memo === "function" ? React.memo : (component) => component;
-    function Record({ T, row, generation, onChange }) {
-      const [draft, setDraft] = React.useState(null);
+    function Record({ T, row, generation, onChange, drafts }) {
+      const [draft, updateDraft] = React.useState(() => drafts.get(row.id) || null);
+      function setDraft(value) {
+        if (value) drafts.set(row.id, value);
+        else drafts.delete(row.id);
+        updateDraft(value);
+      }
       const [error, setError] = React.useState("");
       const [pending, setPending] = React.useState(false);
       const currentStart = zonedInput(row.startedAtMs, row.zoneId);
@@ -6212,6 +6225,8 @@ var niumaClient = (() => {
       );
     }
     const HistoryPanel = memo(function HistoryPanel2({ T, today, hideMoney, refresh, notify, view, configRevision }) {
+      var _a;
+      const drafts = (_a = view.current).drafts ?? (_a.drafts = /* @__PURE__ */ new Map());
       const [month, setMonth] = React.useState(view.current.month || today.slice(0, 7));
       const [monthData, setMonthData] = React.useState(null);
       const [selected, setSelected] = React.useState(view.current.selected || "");
@@ -6288,7 +6303,7 @@ var niumaClient = (() => {
         const value = shiftMonth(month, delta);
         if (!validDateKey(value + "-01")) return;
         request.current++;
-        view.current = { month: value };
+        view.current = { month: value, drafts };
         setMonth(value);
         setSelected("");
         detailLoad.current = null;
@@ -6298,7 +6313,7 @@ var niumaClient = (() => {
       function select(date) {
         if (date === selected) return;
         detailLoad.current = null;
-        view.current = { month, selected: date };
+        view.current = { month, selected: date, drafts };
         setSelected(date);
         setDetail(null);
       }
@@ -6338,8 +6353,10 @@ var niumaClient = (() => {
         setError("");
         try {
           const result = action === "clear" ? await history.clear(monthData.generation) : action === "day" ? await history.deleteDay(selected, detail.daily.revision, detail.generation) : await history.setEnabled(!monthData.enabled, monthData.configRevision, monthData.generation);
-          if (result.status === "saved") update();
-          else {
+          if (result.status === "saved") {
+            if (action === "clear") drafts.clear();
+            update();
+          } else {
             setError(result.status === "conflict" ? "hisConflict" : "hisStorage");
             if (result.status === "conflict") setReload((n) => n + 1);
           }
@@ -6430,7 +6447,7 @@ var niumaClient = (() => {
             zonedInput(interval.startAtMs, daily.zoneId).replace("T", " ") + " \u2013 " + zonedInput(interval.endAtMs, daily.zoneId).replace("T", " ")
           ))) : null,
           daily ? h("button", { className: "nt-btn", type: "button", disabled: pending, onClick: () => write("day") }, T("hisDeleteDay")) : null,
-          h("ul", null, detail.overtime.map((row) => h(Record, { T, row, generation: detail.generation, onChange: update, key: row.id }))),
+          h("ul", null, detail.overtime.map((row) => h(Record, { T, row, drafts, generation: detail.generation, onChange: update, key: row.id }))),
           detail.next ? h("button", { className: "nt-btn", type: "button", disabled: loadingMore, onClick: more }, T("hisMore")) : null
         ) : null,
         h("button", { className: "nt-btn", type: "button", disabled: !monthData || pending, onClick: () => write("clear") }, T("hisClear"))
@@ -6441,8 +6458,12 @@ var niumaClient = (() => {
 
   // src/ui/components/overtime.js
   function createOvertimeControls({ React, h }) {
-    return function OvertimeControls({ T, activity, receipt, tick, now, canStart, busy, error, mutate }) {
-      const [intent, setIntent] = React.useState(null);
+    return function OvertimeControls({ T, activity, receipt, stopDraft, tick, now, canStart, busy, error, mutate }) {
+      const [intent, updateIntent] = React.useState(() => stopDraft.current?.id === activity?.id ? stopDraft.current : null);
+      function setIntent(value) {
+        stopDraft.current = value;
+        updateIntent(value);
+      }
       const [inputError, setInputError] = React.useState(false);
       const focus = React.useRef(null);
       const needs = activity?.state === "needsConfirmation";
@@ -6452,9 +6473,10 @@ var niumaClient = (() => {
       React.useEffect(() => {
         if (!activity || intent && activity.id !== intent.id) setIntent(null);
       }, [activity?.id]);
+      const stale = intent && receipt && (intent.receipt.generation !== receipt.generation || intent.receipt.revision !== receipt.revision);
       React.useEffect(() => {
-        if (intent && receipt && (intent.receipt.generation !== receipt.generation || intent.receipt.revision !== receipt.revision)) setIntent(null);
-      }, [receipt, intent]);
+        if (stale) focus.current?.focus();
+      }, [stale]);
       if (!activity && !canStart && !error) return null;
       async function stop() {
         const end = needs ? wallTime(intent.end, activity.zoneId, intent.initialEnd) : intent.initialEnd;
@@ -6484,7 +6506,7 @@ var niumaClient = (() => {
         activity && intent ? h(
           "div",
           { className: "nt-pv nt-his-fields", role: "group", "aria-label": T("hisConfirmEnd") },
-          h("p", null, intent.receipt.expectedOutcome === "recorded" ? T("otRecord", { date: activity.serviceDate }) : T("otOnly") + " \xB7 " + T("otNoHistory")),
+          stale ? h("p", { className: "nt-err", role: "alert" }, T("otChanged")) : h("p", null, intent.receipt.expectedOutcome === "recorded" ? T("otRecord", { date: activity.serviceDate }) : T("otOnly") + " \xB7 " + T("otNoHistory")),
           h("p", null, T("hisStartTime"), " ", zonedInput(activity.startedAtMs, activity.zoneId).replace("T", " "), " \xB7 ", historyZone(activity.zoneId)),
           needs ? h("label", null, T("hisEndTime"), " ", h("input", {
             ref: focus,
@@ -6497,7 +6519,7 @@ var niumaClient = (() => {
             }
           })) : h("p", null, T("hisEndTime"), " ", intent.end.replace("T", " "), " \xB7 ", durTxt((intent.initialEnd - activity.startedAtMs) / 1e3, T)),
           inputError ? h("p", { className: "nt-err", role: "alert" }, T("hisInvalidTimes")) : null,
-          h("button", { ref: needs ? void 0 : focus, type: "button", className: "nt-btn primary", disabled: busy, onClick: stop }, T("hisConfirmEnd")),
+          h("button", { ref: needs ? void 0 : focus, type: "button", className: "nt-btn primary", disabled: busy, onClick: stale ? ask : stop }, T(stale ? "hisCheckStop" : "hisConfirmEnd")),
           h("button", { type: "button", className: "nt-btn", onClick: () => setIntent(null) }, T("calendarAbort"))
         ) : null
       );
@@ -6566,6 +6588,7 @@ var niumaClient = (() => {
       var overtimeRecord = overtimeState[0];
       var overtime = overtimeRecord?.entry;
       const activity = activityView(overtime, cfg, tick);
+      const stopDraft = React.useRef(null);
       var overtimePending = React.useRef(false);
       var overtimeError = React.useState("");
       const planDay = React.useMemo(() => new Date(tick), [dateKey(new Date(tick))]);
@@ -6717,12 +6740,14 @@ var niumaClient = (() => {
               nextClockTime(at, policy.cfg, visible, policy.live, policy.trusted, localReminders, policy.channels())
             );
           },
-          refresh: function(at) {
+          refresh: function(at, event) {
             if (document.visibilityState === "visible") {
               setTick(at);
             }
-            reminderTick.current();
-            historyTick.current(at);
+            if (!event || document.hidden) {
+              reminderTick.current();
+              historyTick.current(at);
+            }
           }
         });
       }, []);
@@ -6906,6 +6931,7 @@ var niumaClient = (() => {
       };
       const overtimeControls = ready && access.business ? h(OvertimeControls, {
         T,
+        stopDraft,
         activity: overtime && { ...overtime, state: activity.state },
         receipt,
         tick,
@@ -6975,6 +7001,7 @@ var niumaClient = (() => {
         setShowNotify(section === "notify");
         setShowHistory(section === "history");
         if (section === "close") {
+          stopDraft.current = null;
           setOpen(false);
         }
       }
@@ -7772,7 +7799,7 @@ var niumaClient = (() => {
     /* 金额隐藏时的统一占位符：不显示任何真实数字 */
     ".nt-amount-hid .val{letter-spacing:3px;color:var(--nt-ink-8)}",
     ".nt-foot{margin-top:12px;padding-top:10px;border-top:1.5px dashed rgba(var(--nt-line-rgb),.22);display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:11px;color:var(--nt-ink-4);letter-spacing:.3px;flex-wrap:wrap}",
-    ".nt-foot-actions{display:inline-flex;gap:6px;flex:0 0 auto}",
+    ".nt-foot-actions{display:inline-flex;gap:6px;flex:0 1 auto;flex-wrap:wrap;max-width:100%}",
     ".nt-display{margin-top:12px;padding-top:12px;border-top:1.5px dashed rgba(var(--nt-line-rgb),.22)}",
     /* ---------- 今日时间轴（只读） ----------
        一条带刻度感的横条：实心斜纹＝工作区间，淡蓝斜纹＝午休区间，
@@ -7929,6 +7956,7 @@ var niumaClient = (() => {
     ".nt-his-table .nt-cal-btn{min-width:0;max-width:100%;padding:2px 4px}",
     ".nt-his-fields label{display:flex;align-items:center;flex-wrap:wrap;gap:4px}",
     ".nt-his-fields input{min-width:0;max-width:100%;color:var(--nt-ink);background:var(--nt-input-bg)}",
+    "@media (max-width:420px){.nt-head{flex-wrap:wrap;gap:6px}.nt-head .nt-stamp{max-width:100%;transform:none}.nt-panel .nt-actions{justify-content:flex-start}.nt-panel .nt-btn{letter-spacing:.4px;padding:5px 8px}.nt-his{grid-template-columns:minmax(0,1fr)}.nt-roster label,.nt-his-fields label,.nt-cal-btn{min-width:0;max-width:100%;overflow-wrap:anywhere}}",
     ".nt-his-record{margin-bottom:8px;overflow-wrap:anywhere}"
   ].join("\n");
   function installStyles(document2) {

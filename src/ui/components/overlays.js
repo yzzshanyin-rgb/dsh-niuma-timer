@@ -67,7 +67,11 @@ export function createOverlays({ React, h, ReactDOM }, layoutDiagnostics, Previe
     var T = props.T
     var stayRef = React.useRef(null)
     var maskRef = React.useRef(null)
-    React.useLayoutEffect(function () { stayRef.current.focus() }, [])
+    React.useLayoutEffect(function () {
+      const trigger=document.activeElement
+      stayRef.current.focus()
+      return ()=>{ if (trigger?.isConnected) trigger.focus({preventScroll:true}) }
+    }, [])
     // Esc 用文档级监听：弹层是 portal 到 body 的，事件不一定冒泡到 mask 本身
     // （实测焦点在按钮内时 React 的 mask onKeyDown 收不到），而 Esc 必须等于「继续编辑」。
     React.useEffect(function () {

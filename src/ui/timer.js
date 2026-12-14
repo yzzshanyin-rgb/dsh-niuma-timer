@@ -86,6 +86,7 @@ export function createTimer(host, services) {
     var overtimeRecord = overtimeState[0]
     var overtime = overtimeRecord?.entry
     const activity = activityView(overtime,cfg,tick)
+    const stopDraft=React.useRef(null)
     var overtimePending = React.useRef(false)
     var overtimeError = React.useState('')
     const planDay = React.useMemo(()=>new Date(tick),[dateKey(new Date(tick))])
@@ -210,10 +211,13 @@ export function createTimer(host, services) {
           return Math.min(policy.boundary > at ? policy.boundary : Infinity,
             visible && policy.expanded ? Math.floor(at/1000)*1000+1000 : Infinity, historySchedule.current.next, nextClockTime(at, policy.cfg, visible, policy.live, policy.trusted, localReminders, policy.channels()))
         },
-        refresh: function (at) {
+        refresh: function (at, event) {
           if (document.visibilityState === 'visible') { setTick(at) }
-          reminderTick.current()
-          historyTick.current(at)
+          // A resume starts a new authoritative read. Its completion runs the first foreground check.
+          if (!event || document.hidden) {
+            reminderTick.current()
+            historyTick.current(at)
+          }
         }
       })
     }, [])
@@ -357,7 +361,7 @@ export function createTimer(host, services) {
     }
     historyTick.current = at => { if (at >= historySchedule.current.next) refreshHistory() }
 
-    const overtimeControls = ready && access.business ? h(OvertimeControls,{ T,activity:overtime && { ...overtime,state:activity.state },receipt,tick,now:clock.now,
+    const overtimeControls = ready && access.business ? h(OvertimeControls,{ T,stopDraft,activity:overtime && { ...overtime,state:activity.state },receipt,tick,now:clock.now,
       canStart:canStart && !problem,busy:overtimeBusy,error:overtimeError[0],mutate:mutateOvertime }) : null
 
     function boundary(at, serviceDate) {
@@ -411,7 +415,7 @@ export function createTimer(host, services) {
       setShowDisplay(section === 'display')
       setShowNotify(section === 'notify')
       setShowHistory(section === 'history')
-      if (section === 'close') { setOpen(false) }
+      if (section === 'close') { stopDraft.current=null; setOpen(false) }
     }
 
     // 只要草稿有未保存修改，任何「离开基础设置」的动作都先确认一次。

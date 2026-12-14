@@ -12,7 +12,7 @@ export function useConfigSync({ React, host, store, reminders, clock, configRequ
       setReady(false)
       setMainIO(reason)
       setShowGuide(false)
-      setBanner(null)
+      if (reason!=='loading') setBanner(null)
       setToast(null)
       resetMask()
     }
@@ -27,6 +27,7 @@ export function useConfigSync({ React, host, store, reminders, clock, configRequ
       const saved = await loadConfig(true)
       if (!live()) return
       if (saved.state === 'unavailable') { mask('unavailable'); return }
+      if (saved.state!=='valid' || saved.revision!==snapshotRef.current.revision) setBanner(null)
       acceptConfig(saved,false,true)
       setMainIO('ready')
       setReady(true)

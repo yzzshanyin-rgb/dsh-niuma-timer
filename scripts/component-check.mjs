@@ -238,6 +238,7 @@ test('NT-05 real calendar retains invalid interval rows, focuses errors, saves a
     assert(await start.evaluate(el=>el===document.activeElement))
     await start.press('Escape')
     await button('继续编辑').click()
+    assert(await start.evaluate(el=>el===document.activeElement))
     await start.fill('14:00')
     await button('应用到草稿').click()
     await button('下个月').click()
@@ -348,4 +349,105 @@ test('NT-06 atomic month loading, aborted last batch, stale detail and hidden am
     await page.waitForTimeout(1100)
     assert.equal(await page.evaluate(()=>window.count),count)
   })
+}))
+
+test('NT-01 migration rejects a future legacy schedule and detects a changed damaged source at equal revision',()=>harness(async(browser,url)=>{
+  await scenario(browser,url,async page=>{
+    const result=await page.evaluate(async()=>{
+      const old=await timer.loadConfig(true)
+      const saved=await transact(s=>{
+        const config=s('config').get('current'),marker=s('meta').get('migration')
+        return ()=>[config.result,marker.result]
+      })
+      return [old.state,...saved]
+    })
+    assert.deepEqual(result,['unsupported',undefined,undefined])
+  },{schedule:{version:9}})
+  await scenario(browser,url,async page=>{
+    assert.deepEqual(await page.evaluate(async()=>{
+      localStorage.setItem('dsh-niuma-timer.v1','{one')
+      const first=await timer.loadConfig(true)
+      await transact(s=>{s('meta').put({state:'needs-repair',revision:1,raw:'{two'},'migration')})
+      const backup=await timer.exportOriginal(first)
+      const reset=await timer.commitPatch({},first.revision,first,'reset')
+      return [backup.status,reset.status,(await timer.loadConfig(true)).state]
+    }),['conflict','conflict','corrupt'])
+  })
+}))
+
+test('NT-04 degraded receipts restore exact compound keys without overwriting another lease',()=>harness(async(browser,url)=>{
+  await scenario(browser,url,async page=>{
+    const result=await page.evaluate(async()=>{
+      const day='2026-12-11'
+      const due={day,kind:'atEnd'}
+      const open=IDBFactory.prototype.open
+      const tries=[]
+      IDBFactory.prototype.open=()=>{throw new DOMException('fixture','SecurityError')}
+      try {
+        await timer.deliverReminder(due,()=>due,()=>{tries.push('banner');return true},()=>{},
+          {visible:()=>true,granted:()=>true,notify:()=>tries.push('system')})
+      } finally { IDBFactory.prototype.open=open }
+      await timer.openReminderDB()
+      await transact(s=>{s('fired').put({state:'claimed',leaseUntil:at+15000,token:'other'},[day,'system:atEnd'])},'dsh-niuma-timer.reminders')
+      await timer.syncPendingLedger(day,()=>{})
+      const pending=timer.pendingLedgerSync.size
+      at+=16000
+      await timer.syncPendingLedger(day,()=>{})
+      const keys=await transact(s=>{ const read=s('fired').getAllKeys();return ()=>read.result },'dsh-niuma-timer.reminders')
+      return {tries,pending,keys,remaining:timer.pendingLedgerSync.size}
+    })
+    assert.deepEqual(result,{tries:['banner'],pending:1,keys:[['2026-12-11','atEnd'],['2026-12-11','system:atEnd']],remaining:0})
+  })
+}))
+
+test('NT-05 separate dates merge, concurrent same-date choices stay visible and require review',()=>harness(async(browser,url)=>{
+  for(const language of ['zh','en']) await scenario(browser,url,async(page,ctx)=>{
+    await page.evaluate(lang=>{document.documentElement.lang=lang;mountTimer()},language)
+    const en=language==='en'
+    const button=name=>page.getByRole('button',{name,exact:true})
+    await page.locator('.nt-chip').click()
+    await button(en?'Basic settings':'基础设置').click()
+    await page.locator('[aria-label^="2026-12-17"]').click()
+    await button(en?'Set rest day':'设为休息日').click()
+    const other=await ctx.newPage()
+    await other.goto(url)
+    await other.evaluate(async()=>{
+      const base=await timer.loadConfig(true)
+      await timer.commitPatch({overrides:{'2026-12-17':'work','2026-12-18':'rest'}},base.revision,base)
+    })
+    await button(en?'Save all':'保存全部').click()
+    const conflict=page.locator('.nt-config-conflict')
+    await conflict.waitFor()
+    assert.match(await conflict.innerText(),en?/Other window: Workday/:/另一窗口 工作日/)
+    assert.match(await conflict.innerText(),en?/My draft: Rest/:/当前草稿 休息日/)
+    assert(!/12000|12,000/.test(await conflict.innerText()))
+    assert(await page.locator('.nt-body').evaluate(el=>el.scrollWidth<=el.clientWidth+1))
+    const latest=await other.evaluate(()=>timer.loadConfig(true))
+    assert.equal(latest.cfg.overrides['2026-12-17'],'work')
+  },{theme:language==='en'?'dark':'light'})
+}))
+
+test('NT-04 foreground resume immediately queues a banner for an opt-in event with a hidden capsule',()=>harness(async(browser,url)=>{
+  await scenario(browser,url,async page=>{
+    await page.evaluate(()=>{
+      window.background=true
+      Object.defineProperty(document,'visibilityState',{get:()=>background?'hidden':'visible'})
+      Object.defineProperty(document,'hidden',{get:()=>background})
+      at=Date.parse('2026-12-11T18:01:00+08:00')
+      mountTimer()
+    })
+    await page.waitForSelector('.nt-dot-restore')
+    assert.equal(await page.locator('.nt-reminder').count(),0)
+    await page.evaluate(()=>{
+      background=false
+      document.dispatchEvent(new Event('visibilitychange'))
+      window.dispatchEvent(new Event('focus'))
+    })
+    await page.locator('.nt-reminder').waitFor({timeout:2000})
+    const ledger=await page.evaluate(()=>transact(s=>{
+      const req=s('fired').getAll()
+      return ()=>req.result.map(item=>item.result)
+    },'dsh-niuma-timer.reminders'))
+    assert.deepEqual(ledger,['queued','notRequested'])
+  },{hidden:true,notify:{atEnd:true}})
 }))

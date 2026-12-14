@@ -1,6 +1,5 @@
 import { CHIP_FIELDS, MONEY_FIELDS } from '../../core/config.js'
-import { progressText } from '../format.js'
-import { countdownTxt, currency, money } from '../format.js'
+import { countdownTxt, currency, money, progressText } from '../format.js'
 import { guardLayout, layoutContainer, layoutItems, observeLayout } from '../layout.js'
 
 export function chipFields(cfg, result, statusKey, isSample, T, h, estimateKey = 'chipLabel') {
@@ -94,7 +93,7 @@ export function createChip({ React, h }, layoutDiagnostics) {
         for (var i = 0; i < children.length - 1; i++) {
           budget -= children[i].getBoundingClientRect().width + gap
           // Required status and the first configured field may be shortened.
-          if (i > fixedCount && budget < -0.5) { break }
+          if ((i > fixedCount || i===fixedCount && items[0]?.id==='activity') && budget < -0.5) { break }
           shown++
         }
         setCount(shown)

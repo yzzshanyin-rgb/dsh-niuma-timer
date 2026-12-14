@@ -68,7 +68,11 @@ export function useReminders({ React, services, mounted, mountVersion, configReq
           return Boolean(current)
         },
         notify:()=>systemNotify(T('notifyTitle'),message(current),current.kind)
-      }).then(()=>{ if (live()) planClock(clock.now()) })
+      }).then(result=>{
+        if (result==='busy') attempts.current.delete(key)
+        if (live()) planClock(clock.now())
+        else if (mounted.current && id===sequence.current && result!=='busy') reminderTick.current()
+      })
     }
   }
 }

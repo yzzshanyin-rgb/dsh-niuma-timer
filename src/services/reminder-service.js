@@ -124,7 +124,8 @@ export function createReminderService(nowAt, environment = globalThis) {
     const epoch=db.generation()
     const live=()=>epoch===db.generation() && (!options.live || options.live()) &&
       (system ? options.granted?.() : visible())
-    if (!live() || db.state()==='unsupported' || ongoing.has(key) || localReminders.has(key)) return
+    if (!live() || db.state()==='unsupported' || localReminders.has(key)) return
+    if (ongoing.has(key)) return 'busy'
     ongoing.add(key)
     const token=environment.crypto?.randomUUID?.() || Math.random().toString(36)
     const keys=system?[key]:[key,memoryKey(day,'system:'+kind)]

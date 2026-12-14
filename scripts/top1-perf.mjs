@@ -10,6 +10,7 @@ import vm from 'node:vm'
 
 const [baseline, candidate, mode = 'full'] = process.argv.slice(2)
 assert(baseline && candidate && ['full', 'smoke', 'preflight'].includes(mode), 'Usage: node scripts/top1-perf.mjs BASELINE_TARBALL CANDIDATE_TARBALL [full|smoke|preflight]')
+const verifyReminder = mode==='preflight' && process.env.NIUMA_CHECK_REMINDER==='1'
 const headed = process.env.NIUMA_PERF_HEADED === '1'
 const browserExecutable = process.env.CHROMIUM_EXECUTABLE
 assert((mode === 'smoke' && !headed) || (headed && browserExecutable),
@@ -173,6 +174,16 @@ async function scenario(browser, defaultContext, label, tarball) {
         page = await context.newPage()
         const cdp = await context.newCDPSession(page)
         if (defaultContext) await cdp.send('Storage.clearDataForOrigin', {origin:new URL(url).origin, storageTypes:'all'})
+        const checkReminder=verifyReminder && label==='candidate'
+        if (checkReminder) {
+          await page.clock.setFixedTime(new Date(2026,11,11,17,55))
+          await page.addInitScript(()=>{
+            if (location.protocol!=='http:') return
+            localStorage.setItem('dsh-niuma-timer.v1',JSON.stringify({
+              salary:12000,start:'09:00',end:'18:00',breakStart:'12:00',breakMin:60,onboard:'done',notify:{atEnd:true}
+            }))
+          })
+        }
         await page.goto(url)
         await page.bringToFront()
         await page.locator('[data-slot="conversation.input.dock"]').waitFor({state:'attached'})
@@ -186,6 +197,33 @@ async function scenario(browser, defaultContext, label, tarball) {
           const coverCdp = await context.newCDPSession(cover)
           const { windowId:coverWindow } = await coverCdp.send('Browser.getWindowForTarget')
           const background = windowId === coverWindow && await waitVisibility(page, 'hidden')
+          if (checkReminder && background) {
+            const permission=await page.evaluate(()=>globalThis.Notification?.permission)
+            assert.notEqual(permission,'granted','Use a fresh profile without permission for this test')
+            await page.clock.setFixedTime(new Date(2026,11,11,18,1))
+            // Trigger the ordinary profile recheck while the real tab remains hidden.
+            await page.evaluate(()=>dispatchEvent(new StorageEvent('storage',{key:'dsh-niuma-timer.data.revision'})))
+            await pause(1200)
+            const probe=await page.evaluate(()=>new Promise((resolve,reject)=>{
+              const open=indexedDB.open('dsh-niuma-timer.data',2)
+              open.onerror=()=>reject(open.error)
+              open.onsuccess=()=>{
+                const db=open.result
+                const read=db.transaction('config').objectStore('config').get('current')
+                read.onsuccess=()=>{
+                  db.close()
+                  const cfg=read.result.payload
+                  resolve({enabled:cfg.notify.atEnd,expectedEnd:cfg.schedule.simple.end==='18:00',
+                    atEnd:new Date(Date.now()).getHours()===18,hidden:document.hidden})
+                }
+                read.onerror=()=>reject(read.error)
+              }
+            }))
+            out('reminder-input',probe)
+            assert(probe.hidden && probe.enabled && probe.expectedEnd && probe.atEnd)
+            assert.equal(await page.locator('.nt-reminder').count(),0)
+            out('reminder-background',{permission,banners:0})
+          }
           await cover.close()
           cover = null
           await page.bringToFront()
@@ -193,6 +231,21 @@ async function scenario(browser, defaultContext, label, tarball) {
           const valid = foreground && background && restored
           out('visibility-preflight', {label,run,foreground,background,restored,status:valid ? 'PASS' : 'BLOCKED'})
           assert(valid, 'Chromium did not report a visible, hidden, visible transition in one window')
+          if (checkReminder) {
+            await page.locator('.nt-reminder').waitFor({timeout:4000})
+            const entries=await page.evaluate(()=>new Promise((resolve,reject)=>{
+              const open=indexedDB.open('dsh-niuma-timer.reminders',1)
+              open.onerror=()=>reject(open.error)
+              open.onsuccess=()=>{
+                const db=open.result
+                const items=db.transaction('fired').objectStore('fired').getAll()
+                items.onerror=()=>reject(items.error)
+                items.onsuccess=()=>{ db.close(); resolve(items.result.map(row=>row.result).sort()) }
+              }
+            }))
+            assert.deepEqual(entries,['notRequested','queued'])
+            out('reminder-foreground',{status:'PASS',entries})
+          }
           if (mode === 'preflight') continue
         }
         await cdp.send('Performance.enable')

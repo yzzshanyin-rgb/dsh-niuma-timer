@@ -129,7 +129,7 @@ export var CSS = [
   /* 金额隐藏时的统一占位符：不显示任何真实数字 */
   '.nt-amount-hid .val{letter-spacing:3px;color:var(--nt-ink-8)}',
   '.nt-foot{margin-top:12px;padding-top:10px;border-top:1.5px dashed rgba(var(--nt-line-rgb),.22);display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:11px;color:var(--nt-ink-4);letter-spacing:.3px;flex-wrap:wrap}',
-  '.nt-foot-actions{display:inline-flex;gap:6px;flex:0 0 auto}',
+  '.nt-foot-actions{display:inline-flex;gap:6px;flex:0 1 auto;flex-wrap:wrap;max-width:100%}',
   '.nt-display{margin-top:12px;padding-top:12px;border-top:1.5px dashed rgba(var(--nt-line-rgb),.22)}',
 
   /* ---------- 今日时间轴（只读） ----------
@@ -299,6 +299,7 @@ export var CSS = [
   '.nt-his-table .nt-cal-btn{min-width:0;max-width:100%;padding:2px 4px}',
   '.nt-his-fields label{display:flex;align-items:center;flex-wrap:wrap;gap:4px}',
   '.nt-his-fields input{min-width:0;max-width:100%;color:var(--nt-ink);background:var(--nt-input-bg)}',
+  '@media (max-width:420px){.nt-head{flex-wrap:wrap;gap:6px}.nt-head .nt-stamp{max-width:100%;transform:none}.nt-panel .nt-actions{justify-content:flex-start}.nt-panel .nt-btn{letter-spacing:.4px;padding:5px 8px}.nt-his{grid-template-columns:minmax(0,1fr)}.nt-roster label,.nt-his-fields label,.nt-cal-btn{min-width:0;max-width:100%;overflow-wrap:anywhere}}',
   '.nt-his-record{margin-bottom:8px;overflow-wrap:anywhere}',
 ].join('\n')
 
