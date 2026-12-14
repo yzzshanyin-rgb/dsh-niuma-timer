@@ -124,6 +124,7 @@ export function createEstimate({ React, h }) {
     const currentDay = dateKey(now)
     const { start, end, breakStart, breakMin, schedule } = draft
     const draftResult = React.useMemo(function () {
+      if (props.projection) return props.projection
       const fields = { start, end, breakStart, breakMin }
       if (!schedule || schedule.simple) {
         const issue = timelineOf(fields, now).scheduleIssue
@@ -131,7 +132,7 @@ export function createEstimate({ React, h }) {
       }
       if (!schedule) return { cfg:mergeCfg(props.cfg, fields) }
       return mergeConfigPatch(props.cfg, { schedule:{ ...schedule, simple:schedule.simple ? fields : null } }, now)
-    }, [start, end, breakStart, breakMin, schedule, props.cfg, currentDay])
+    }, [start, end, breakStart, breakMin, schedule, props.cfg, currentDay, props.projection])
     const advanced = draftResult.cfg?.schedule
     const tl = advanced ? timelineAt(advanced, now) : null
     const serviceDay = tl?.serviceDate

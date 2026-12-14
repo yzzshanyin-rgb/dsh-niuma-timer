@@ -6,6 +6,21 @@ export function allocatedMinor(salaryMinor, workdays, elapsed) {
   return Math.floor(salaryMinor / workdays) + (elapsed < salaryMinor % workdays ? 1 : 0)
 }
 
+export function planDraft(cfg,revision,state,date,createdAtMs,zoneId) {
+  const plan = checkedDay(cfg.schedule,date)
+  const boundary = plan.kind==='rest' ? parseLocalDate(addDays(date,1))?.setHours(0,0,0,0) : plan.end
+  if (!Number.isFinite(boundary) || plan.scheduleIssue) return null
+  const month = monthPlan(cfg.schedule,date)
+  if (month.invalid || !month.total) return null
+  return {
+    schemaVersion:1,date,state:'draft',dayType:plan.kind,zoneId,
+    intervals:plan.segments.map(segment=>({startAtMs:segment.start,endAtMs:segment.end})),
+    plannedSeconds:plan.planned,
+    estimatedIncomeMinor:plan.kind==='rest'?0:allocatedMinor(Math.round(Number(cfg.salary)*100),month.total,month.elapsed),
+    configRevision:revision,calculationVersion:1,createdAtMs,pendingAtMs:boundary,revision:1,generation:state.generation,
+  }
+}
+
 export function observedDrafts(snapshot, state, nowMs, zoneId) {
   const { cfg, revision } = snapshot
   if (!snapshot.authoritative || snapshot.state !== 'valid' || !cfg.historyEnabled || !cfg.schedule ||
@@ -18,19 +33,8 @@ export function observedDrafts(snapshot, state, nowMs, zoneId) {
   const result = []
   for (const date of dates) {
     if (state.suppressed.includes(date)) continue
-    const plan = date === active.serviceDate ? active : checkedDay(cfg.schedule, date)
-    const boundary = plan.kind === 'rest' ? parseLocalDate(addDays(date,1))?.setHours(0,0,0,0) : plan.end
-    if (!(boundary > nowMs) || plan.scheduleIssue) continue
-    const month = monthPlan(cfg.schedule, date)
-    if (month.invalid || !month.total) continue
-    result.push({
-      schemaVersion:1, date, state:'draft', dayType:plan.kind, zoneId,
-      intervals: plan.segments.map(segment => ({ startAtMs:segment.start, endAtMs:segment.end })),
-      plannedSeconds:plan.planned,
-      estimatedIncomeMinor: plan.kind === 'rest' ? 0 : allocatedMinor(Math.round(Number(cfg.salary)*100), month.total, month.elapsed),
-      configRevision:revision, calculationVersion:1, createdAtMs:nowMs,
-      pendingAtMs:boundary, revision:1, generation:state.generation,
-    })
+    const row = planDraft(cfg,revision,state,date,nowMs,zoneId)
+    if (row && row.pendingAtMs>nowMs) result.push(row)
   }
   return result
 }

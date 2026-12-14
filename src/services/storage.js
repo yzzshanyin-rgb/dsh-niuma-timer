@@ -1,3 +1,4 @@
+import { historyImpact } from './history-impact.js'
 import { accessPolicy } from '../core/access.js'
 import { blankConfig, isObject } from '../core/config.js'
 import { mergeConfigPatch, patchConflicts, persistedConfig, rosterSnapshot, sameConfig } from './roster-config-store.js'
@@ -153,10 +154,24 @@ export function createConfigStore(now, environment = globalThis) {
     })
   }
 
-  async function commitPatch(patch, baseRev, baseValues, recovery) {
+  const previewConfigChange = (patch,revision,base,recovery) => changeConfig(patch,revision,base,recovery,null,true)
+
+  async function commitPatch(patch,baseRev,baseValues,recovery,decision) {
+    const result=await changeConfig(patch,baseRev,baseValues,recovery,decision,false)
+    if (result.status!=='expired') return result
+    // Due rows must finish against their original plan, independently of the proposed patch.
+    const settled=await withHistory(async (current,save,tx)=>{
+      await settleDrafts(tx,now(),environment.IDBKeyRange)
+      return {status:'impactChanged'}
+    })
+    if (decision || settled.status==='blocked') return settled
+    return changeConfig(patch,baseRev,baseValues,recovery,null,false)
+  }
+
+  async function changeConfig(patch, baseRev, baseValues, recovery, decision, preview) {
     let db
     try { db = await configDB.open() } catch { return blocked(configDB.state()) }
-    return openConfigTransaction(db, 'readwrite', async function (current, save, tx) {
+    return openConfigTransaction(db, preview?'readonly':'readwrite', async function (current, save, tx) {
       const access = accessPolicy(current,configDB.state())
       if (!access.business && !(access.repair && ['reset','repair'].includes(recovery))) {
         return { ...blocked(access.reason),current }
@@ -168,6 +183,7 @@ export function createConfigStore(now, environment = globalThis) {
       if (Object.prototype.hasOwnProperty.call(patch, 'historyEnabled')) return { status:'blocked', current }
       const at = new Date(now())
       if (recovery === 'reset') {
+        if (preview) return {status:'blocked'}
         const state = await historyState(tx)
         const settled = await settleDrafts(tx, at.getTime(), environment.IDBKeyRange, true)
         if (current.cfg.historyEnabled || state.enabledSinceMs !== null || settled) {
@@ -183,12 +199,24 @@ export function createConfigStore(now, environment = globalThis) {
         return { status: 'invalid', current: current }
       }
       if (current.authoritative && !current.needsUpgrade && sameConfig(next, current.cfg) && !recovery) {
-        return { status: 'saved', current }
+        return { status: preview?'unchanged':'saved', current }
       }
       const mark = at.getTime()
-      if (current.cfg.historyEnabled) await settleDrafts(tx, mark, environment.IDBKeyRange)
+      const affectsPlan = ['salary','schedule','overrides','start','end','breakStart','breakMin','onboard']
+        .some(key=>Object.hasOwn(patch,key))
+      if (affectsPlan || preview || decision) {
+        const change=await historyImpact(tx,current,next,mark,timeZone(environment))
+        if (change.expired) return {status:'expired'}
+        if (change.issue) return {status:'invalid',issue:change.issue,current}
+        const { impact,needsDecision } = change
+        if (preview) return {status:needsDecision?'needsDecision':'ready',impact}
+        if (decision && JSON.stringify(impact)!==JSON.stringify(decision.impact)) return {status:'impactChanged'}
+        if (needsDecision && impact.items.some(item=>item.allowedChoices.length &&
+          !item.allowedChoices.includes(decision?.choices?.[item.date]))) return {status:'needsDecision',impact}
+        change.apply(decision?.choices)
+      }
       const saved = save(next, 'migrated')
-      if (saved.cfg.historyEnabled) {
+      if (affectsPlan && saved.cfg.historyEnabled) {
         await reconcileDrafts(tx, saved, await historyState(tx), mark, timeZone(environment), environment.IDBKeyRange)
       }
       return { status:'saved', current:saved }
@@ -206,7 +234,7 @@ export function createConfigStore(now, environment = globalThis) {
     return result
   }
 
-  return { readLegacyConfig:()=>snapshotOf(readLegacyConfig()), loadConfig, commitPatch, withHistory, exportOriginal, mainIO:configDB.state,
+  return { readLegacyConfig:()=>snapshotOf(readLegacyConfig()), loadConfig, previewConfigChange, commitPatch, withHistory, exportOriginal, mainIO:configDB.state,
     subscribe(listener) { listeners.add(listener); return () => listeners.delete(listener) },
     close() { fault=null; configDB.close() } }
 }

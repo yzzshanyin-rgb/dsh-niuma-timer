@@ -56,3 +56,23 @@ test('weekly rosters ignore an old alternating anchor and accept an omitted zero
     assert.equal(mergeConfigPatch(cfg, { schedule:alternating }, now).issue, 'scheduleAnchor')
   }
 })
+
+test('NT-05 normalized net patches keep unrelated rules and dates out of a save',async()=>{
+  const { scheduleDraft }=await import('../src/core/schedule-draft.js')
+  const { draftOf,cloneDefaults }=await import('../src/core/config.js')
+  const { rosterFromLegacy }=await import('../src/core/roster-config.js')
+  const cfg={...cloneDefaults(),onboard:'done'}
+  cfg.schedule=rosterFromLegacy(cfg)
+  const base={cfg,state:'valid'}
+  const draft=draftOf(cfg)
+  const project=changes=>scheduleDraft(base,{...draft,...changes},new Date(2026,11,11))
+  assert(!project({salary:'12000.00'}).dirty)
+  assert.deepEqual(project({salary:'20000'}).patch,{salary:20000})
+  assert.deepEqual(project({dates:{'2026-12-17':{kind:'rest'}}}).patch,{overrides:{'2026-12-17':{kind:'rest'}}})
+  assert(!project({dates:{'2026-12-17':null}}).dirty)
+  assert.deepEqual(Object.keys(project({end:'17:00'}).patch),['schedule'])
+  const invalid=project({dates:{'2026-12-17':{kind:'custom',intervals:[{start:'09:00',end:'12:00'},{start:'11:00',end:'16:00'}]}}})
+  assert(invalid.dirty)
+  assert.equal(invalid.error.date,'2026-12-17')
+  assert.equal(invalid.error.row,2)
+})

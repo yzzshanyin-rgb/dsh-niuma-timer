@@ -226,6 +226,7 @@ export var CSS = [
   '.nt-basis .nt-pv-grid{margin-top:6px}',
   '.nt-basis .nt-pv-k,.nt-basis .nt-pv-v{white-space:normal}',
   '.nt-basis .nt-pv-v{flex-shrink:0;max-width:60%;overflow-wrap:anywhere;text-align:right}',
+  '.nt-impact fieldset{min-width:0;margin:6px 0;padding:6px;border:1px solid var(--nt-line)}.nt-impact,.nt-config-conflict{overflow-wrap:anywhere}.nt-activity{flex-shrink:0}',
   '.nt-cal-bar{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-top:7px}',
   '.nt-cal-sel{font-size:10.5px;color:var(--nt-ink-3);margin-right:auto}',
   '.nt-cal-btn{font-family:inherit;font-size:10.5px;letter-spacing:.3px;padding:2px 7px;border-radius:2px;border:1px solid rgba(var(--nt-line-rgb),.26);background:rgba(var(--nt-card-rgb),.8);color:var(--nt-ink-2);cursor:pointer}',

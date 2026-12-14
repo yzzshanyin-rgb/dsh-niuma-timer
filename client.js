@@ -30,6 +30,25 @@ var niumaClient = (() => {
   // src/locale/strings.js
   var STR = {
     zh: {
+      saveAll: "\u4FDD\u5B58\u5168\u90E8",
+      applyDraft: "\u5E94\u7528\u5230\u8349\u7A3F",
+      editDay: "\u8FD4\u56DE\u8BE5\u65E5\u4FEE\u6539",
+      dateOverlap: "{date} \u7B2C {row} \u6BB5\u4E0E\u5176\u4ED6\u65F6\u6BB5\u91CD\u53E0",
+      dateInvalid: "{date} \u7B2C {row} \u6BB5\u65F6\u95F4\u4E0D\u5B8C\u6574\u6216\u65E0\u6548",
+      draftReplace: "\u4EE5\u4E0B\u65E5\u671F\u6709\u672A\u63D0\u4EA4\u7684\u4FEE\u6539\uFF0C\u786E\u8BA4\u8986\u76D6\uFF1F{dates}",
+      monthDiff: "\u672C\u6708\u5DE5\u4F5C\u65E5 {before} \u2192 {after} \u5929\uFF0C\u8BA1\u5212 {old} \u2192 {next}\u3002\u5DF2\u4FEE\u6539 {count} \u4E2A\u65E5\u671F\u3002",
+      impactReview: "\u6838\u5BF9\u8BA1\u5212\u5F52\u6863\u65B9\u5F0F",
+      impactChanged: "\u8BA1\u5212\u6216\u5386\u53F2\u5DF2\u53D8\u5316\uFF0C\u8BF7\u91CD\u65B0\u9884\u89C8\u5E76\u4FDD\u5B58\u3002",
+      impactEnded: "\u65B0\u73ED\u6B21\u5DF2\u7ED3\u675F",
+      impactZone: "\u65F6\u533A\u6539\u53D8\uFF0C\u65E0\u6CD5\u6838\u5BF9\u5F52\u5C5E\u65E5\u3002",
+      impactLate: "\u9996\u6B21\u8BB0\u5F55 {first} \u665A\u4E8E\u65B0\u73ED\u6B21\u7ED3\u675F {end}",
+      impactKeep: "\u4FDD\u7559\u539F\u5B9A {end} \u7ED3\u675F\u7684 {duration} \u8BA1\u5212\uFF0C\u7ACB\u5373\u5C01\u5B58\uFF0C\u4EE5\u540E\u6539\u73ED\u4E0D\u91CD\u7B97\u3002\u8FD9\u4E0D\u662F\u5DF2\u5B8C\u6210\u5DE5\u65F6\u3002",
+      replanned: "\u6309\u65B0\u8BA1\u5212\u5F52\u6863",
+      manualKeep: "\u7ACB\u5373\u5C01\u5B58\u539F\u8BA1\u5212",
+      theirDay: "{date} \u53E6\u4E00\u7A97\u53E3 {value}",
+      mineDay: "\u5F53\u524D\u8349\u7A3F {value}",
+      dayDefault: "\u9ED8\u8BA4\u6392\u73ED",
+      draftPending: "\u65E5\u671F\u8C03\u6574\u53EA\u5F71\u54CD\u9884\u89C8\uFF0C\u4FDD\u5B58\u5168\u90E8\u540E\u751F\u6548\u3002",
       unitS: "\u79D2",
       otActive: "\u52A0\u73ED\u4E2D",
       otReview: "\u5F85\u6838\u5BF9",
@@ -311,7 +330,7 @@ var niumaClient = (() => {
       leaveBody: "\u73B0\u5728\u79BB\u5F00\u4F1A\u4E22\u6389\u8FD9\u4E9B\u6539\u52A8\u3002",
       leaveStay: "\u7EE7\u7EED\u7F16\u8F91",
       leaveDiscard: "\u653E\u5F03\u4FEE\u6539",
-      leaveSave: "\u4FDD\u5B58\u5E76\u79BB\u5F00",
+      leaveSave: "\u4FDD\u5B58\u5168\u90E8",
       calTotal: "\u5F53\u6708\u5DE5\u4F5C\u65E5 {n} \u5929",
       calNote: "\u6309\u5F53\u524D\u6392\u73ED\u548C\u5DF2\u542F\u7528\u7684\u79BB\u7EBF\u8282\u5047\u65E5\u663E\u793A\u3002\u53EF\u624B\u52A8\u8C03\u6574\u6307\u5B9A\u65E5\u671F\u3002",
       calWork: "\u5DE5\u4F5C\u65E5",
@@ -367,6 +386,25 @@ var niumaClient = (() => {
       remAtEnd: "\u5230\u8BA1\u5212\u4E0B\u73ED\u65F6\u95F4\u4E86\uFF08{t}\uFF09"
     },
     en: {
+      saveAll: "Save all",
+      applyDraft: "Apply to draft",
+      editDay: "Edit this day",
+      dateOverlap: "{date} interval {row} overlaps another interval",
+      dateInvalid: "{date} interval {row} has an invalid time",
+      draftReplace: "Replace unsaved edits on {dates}?",
+      monthDiff: "Workdays {before} \u2192 {after}. Planned {old} \u2192 {next}. Edited dates: {count}.",
+      impactReview: "Review plan archiving",
+      impactChanged: "Plans or history changed. Preview and save again.",
+      impactEnded: "The new shift has ended",
+      impactZone: "The time zone changed. The service date cannot be verified.",
+      impactLate: "First seen at {first}, after shift end {end}",
+      impactKeep: "Archive the original {duration} plan ending at {end} now. Later edits will not change it. This is planned time, not hours worked.",
+      replanned: "Archive new plan",
+      manualKeep: "Archive original now",
+      theirDay: "{date} Other window: {value}",
+      mineDay: "My draft: {value}",
+      dayDefault: "Default schedule",
+      draftPending: "Date changes affect the preview until you save all.",
       unitS: "s",
       otActive: "Overtime",
       otReview: "Review OT",
@@ -647,8 +685,8 @@ var niumaClient = (() => {
       leaveTitle: "Unsaved changes",
       leaveBody: "Leaving now will discard them.",
       leaveStay: "Keep editing",
-      leaveDiscard: "Discard",
-      leaveSave: "Save and leave",
+      leaveDiscard: "Discard changes",
+      leaveSave: "Save all",
       calTotal: "{n} workdays this month",
       calNote: "Shows your schedule and any enabled offline holidays. You can adjust individual dates.",
       calWork: "Workday",
@@ -2053,6 +2091,29 @@ var niumaClient = (() => {
   function allocatedMinor(salaryMinor, workdays, elapsed) {
     return Math.floor(salaryMinor / workdays) + (elapsed < salaryMinor % workdays ? 1 : 0);
   }
+  function planDraft(cfg, revision, state, date, createdAtMs, zoneId) {
+    const plan = checkedDay(cfg.schedule, date);
+    const boundary = plan.kind === "rest" ? parseLocalDate(addDays(date, 1))?.setHours(0, 0, 0, 0) : plan.end;
+    if (!Number.isFinite(boundary) || plan.scheduleIssue) return null;
+    const month = monthPlan(cfg.schedule, date);
+    if (month.invalid || !month.total) return null;
+    return {
+      schemaVersion: 1,
+      date,
+      state: "draft",
+      dayType: plan.kind,
+      zoneId,
+      intervals: plan.segments.map((segment) => ({ startAtMs: segment.start, endAtMs: segment.end })),
+      plannedSeconds: plan.planned,
+      estimatedIncomeMinor: plan.kind === "rest" ? 0 : allocatedMinor(Math.round(Number(cfg.salary) * 100), month.total, month.elapsed),
+      configRevision: revision,
+      calculationVersion: 1,
+      createdAtMs,
+      pendingAtMs: boundary,
+      revision: 1,
+      generation: state.generation
+    };
+  }
   function observedDrafts(snapshot, state, nowMs, zoneId) {
     const { cfg, revision } = snapshot;
     if (!snapshot.authoritative || snapshot.state !== "valid" || !cfg.historyEnabled || !cfg.schedule || !validSalary(cfg.salary) || state.enabledSinceMs === null || nowMs < state.enabledSinceMs) return [];
@@ -2063,27 +2124,8 @@ var niumaClient = (() => {
     const result = [];
     for (const date of dates) {
       if (state.suppressed.includes(date)) continue;
-      const plan = date === active.serviceDate ? active : checkedDay(cfg.schedule, date);
-      const boundary = plan.kind === "rest" ? parseLocalDate(addDays(date, 1))?.setHours(0, 0, 0, 0) : plan.end;
-      if (!(boundary > nowMs) || plan.scheduleIssue) continue;
-      const month = monthPlan(cfg.schedule, date);
-      if (month.invalid || !month.total) continue;
-      result.push({
-        schemaVersion: 1,
-        date,
-        state: "draft",
-        dayType: plan.kind,
-        zoneId,
-        intervals: plan.segments.map((segment) => ({ startAtMs: segment.start, endAtMs: segment.end })),
-        plannedSeconds: plan.planned,
-        estimatedIncomeMinor: plan.kind === "rest" ? 0 : allocatedMinor(Math.round(Number(cfg.salary) * 100), month.total, month.elapsed),
-        configRevision: revision,
-        calculationVersion: 1,
-        createdAtMs: nowMs,
-        pendingAtMs: boundary,
-        revision: 1,
-        generation: state.generation
-      });
+      const row = planDraft(cfg, revision, state, date, nowMs, zoneId);
+      if (row && row.pendingAtMs > nowMs) result.push(row);
     }
     return result;
   }
@@ -2132,14 +2174,14 @@ var niumaClient = (() => {
     return due.length;
   }
   function sameDraft2(a, b) {
-    return a.configRevision === b.configRevision && a.zoneId === b.zoneId && a.pendingAtMs === b.pendingAtMs && a.plannedSeconds === b.plannedSeconds && a.estimatedIncomeMinor === b.estimatedIncomeMinor && JSON.stringify(a.intervals) === JSON.stringify(b.intervals);
+    return a.dayType === b.dayType && a.zoneId === b.zoneId && a.pendingAtMs === b.pendingAtMs && a.plannedSeconds === b.plannedSeconds && a.estimatedIncomeMinor === b.estimatedIncomeMinor && JSON.stringify(a.intervals) === JSON.stringify(b.intervals);
   }
   async function reconcileDrafts(tx, snapshot, state, now, zone, ranges) {
     let changed = await settleDrafts(tx, now, ranges);
     const store = tx.objectStore("dailyRecords");
     for (const next of observedDrafts(snapshot, state, now, zone)) {
       const old = await readRequest(store.get(next.date));
-      if (old && (old.state !== "draft" || old.generation !== state.generation || sameDraft2(old, next))) continue;
+      if (old && (old.state !== "draft" || old.generation !== state.generation || old.zoneId !== zone || sameDraft2(old, next))) continue;
       store.put(old ? { ...next, createdAtMs: old.createdAtMs, revision: old.revision + 1 } : next);
       changed++;
     }
@@ -3047,6 +3089,61 @@ var niumaClient = (() => {
     };
   }
 
+  // src/services/history-impact.js
+  async function historyImpact(tx, current, cfg, now, zoneId) {
+    const state = await historyState(tx);
+    const impact = { configRevision: current.revision, generation: state.generation, zoneId, items: [] };
+    const changes = [];
+    if (current.cfg.historyEnabled && state.enabledSinceMs !== null && cfg.schedule) {
+      const pending = await readRequest(tx.objectStore("dailyRecords").index("pendingAtMs").getAll());
+      for (const row of pending) {
+        if (row.state !== "draft" || row.generation !== state.generation || state.suppressed.includes(row.date)) continue;
+        if (row.pendingAtMs <= now) return { expired: true };
+        const next = planDraft(cfg, current.revision + 1, state, row.date, row.createdAtMs, zoneId);
+        if (!next) return { issue: "scheduleUnavailable" };
+        if (sameDraft2(row, next)) continue;
+        const impactKind = row.zoneId !== zoneId ? "zoneChanged" : next.pendingAtMs < row.createdAtMs ? "late" : next.pendingAtMs <= now ? "ended" : "future";
+        const item = {
+          date: row.date,
+          rowRevision: row.revision,
+          createdAtMs: row.createdAtMs,
+          oldSeconds: row.plannedSeconds,
+          newSeconds: next.plannedSeconds,
+          oldEnd: row.pendingAtMs,
+          newEnd: next.pendingAtMs,
+          impactKind,
+          allowedChoices: impactKind === "future" ? [] : impactKind === "ended" ? ["replanned", "manualKeep"] : ["manualKeep"]
+        };
+        impact.items.push(item);
+        changes.push({ row, next, item });
+      }
+    }
+    const needsDecision = impact.items.some((item) => item.allowedChoices.length);
+    function apply(choices) {
+      const store = tx.objectStore("dailyRecords");
+      for (const { row, next, item } of changes) {
+        const revision = row.revision + 1;
+        if (item.impactKind === "future") {
+          store.put({ ...next, revision });
+          continue;
+        }
+        const reason = choices[item.date];
+        const keep = reason === "manualKeep";
+        const { pendingAtMs, ...data } = keep ? row : next;
+        store.put({
+          ...data,
+          revision,
+          state: "finalized",
+          finalizationReason: reason,
+          decidedAtMs: now,
+          finalizedAtMs: keep ? now : pendingAtMs,
+          ...keep ? { plannedEndAtMs: pendingAtMs } : {}
+        });
+      }
+    }
+    return { impact, needsDecision, apply };
+  }
+
   // src/core/access.js
   function accessPolicy(snapshot, mainIO, reminderIO) {
     const state = snapshot?.state;
@@ -3324,14 +3421,25 @@ var niumaClient = (() => {
         return save(current.cfg, state);
       });
     }
-    async function commitPatch(patch, baseRev, baseValues, recovery) {
+    const previewConfigChange = (patch, revision, base, recovery) => changeConfig(patch, revision, base, recovery, null, true);
+    async function commitPatch(patch, baseRev, baseValues, recovery, decision) {
+      const result = await changeConfig(patch, baseRev, baseValues, recovery, decision, false);
+      if (result.status !== "expired") return result;
+      const settled = await withHistory(async (current, save, tx) => {
+        await settleDrafts(tx, now(), environment.IDBKeyRange);
+        return { status: "impactChanged" };
+      });
+      if (decision || settled.status === "blocked") return settled;
+      return changeConfig(patch, baseRev, baseValues, recovery, null, false);
+    }
+    async function changeConfig(patch, baseRev, baseValues, recovery, decision, preview) {
       let db;
       try {
         db = await configDB.open();
       } catch {
         return blocked(configDB.state());
       }
-      return openConfigTransaction(db, "readwrite", async function(current, save, tx) {
+      return openConfigTransaction(db, preview ? "readonly" : "readwrite", async function(current, save, tx) {
         const access = accessPolicy(current, configDB.state());
         if (!access.business && !(access.repair && ["reset", "repair"].includes(recovery))) {
           return { ...blocked(access.reason), current };
@@ -3347,6 +3455,7 @@ var niumaClient = (() => {
         if (Object.prototype.hasOwnProperty.call(patch, "historyEnabled")) return { status: "blocked", current };
         const at = new Date(now());
         if (recovery === "reset") {
+          if (preview) return { status: "blocked" };
           const state = await historyState(tx);
           const settled = await settleDrafts(tx, at.getTime(), environment.IDBKeyRange, true);
           if (current.cfg.historyEnabled || state.enabledSinceMs !== null || settled) {
@@ -3362,12 +3471,22 @@ var niumaClient = (() => {
           return { status: "invalid", current };
         }
         if (current.authoritative && !current.needsUpgrade && sameConfig(next, current.cfg) && !recovery) {
-          return { status: "saved", current };
+          return { status: preview ? "unchanged" : "saved", current };
         }
         const mark = at.getTime();
-        if (current.cfg.historyEnabled) await settleDrafts(tx, mark, environment.IDBKeyRange);
+        const affectsPlan = ["salary", "schedule", "overrides", "start", "end", "breakStart", "breakMin", "onboard"].some((key) => Object.hasOwn(patch, key));
+        if (affectsPlan || preview || decision) {
+          const change = await historyImpact(tx, current, next, mark, timeZone(environment));
+          if (change.expired) return { status: "expired" };
+          if (change.issue) return { status: "invalid", issue: change.issue, current };
+          const { impact, needsDecision } = change;
+          if (preview) return { status: needsDecision ? "needsDecision" : "ready", impact };
+          if (decision && JSON.stringify(impact) !== JSON.stringify(decision.impact)) return { status: "impactChanged" };
+          if (needsDecision && impact.items.some((item) => item.allowedChoices.length && !item.allowedChoices.includes(decision?.choices?.[item.date]))) return { status: "needsDecision", impact };
+          change.apply(decision?.choices);
+        }
         const saved = save(next, "migrated");
-        if (saved.cfg.historyEnabled) {
+        if (affectsPlan && saved.cfg.historyEnabled) {
           await reconcileDrafts(tx, saved, await historyState(tx), mark, timeZone(environment), environment.IDBKeyRange);
         }
         return { status: "saved", current: saved };
@@ -3390,6 +3509,7 @@ var niumaClient = (() => {
     return {
       readLegacyConfig: () => snapshotOf(readLegacyConfig()),
       loadConfig,
+      previewConfigChange,
       commitPatch,
       withHistory,
       exportOriginal,
@@ -3426,8 +3546,39 @@ var niumaClient = (() => {
     };
   }
 
+  // src/core/schedule-draft.js
+  var same = (a, b) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
+  var rules2 = (schedule) => schedule && { ...schedule, dateOverrides: {} };
+  function scheduleDraft(base, draft) {
+    const { cfg } = base;
+    const original = draftOf(cfg);
+    const changed = Object.keys(original).some((key) => !same(original[key], draft[key]));
+    const dates = draft.dates || {};
+    const patch = {};
+    const invalid = (error) => ({ dirty: changed || Object.keys(dates).length > 0, error, patch });
+    const selected = draft.schedule || rosterFromLegacy(draft);
+    const simple = selected?.simple ? { start: draft.start, end: draft.end, breakStart: draft.breakStart, breakMin: draft.breakMin } : null;
+    const result = normalizeRoster({ ...selected, simple, dateOverrides: {} });
+    if (result.issue) return invalid({ issue: result.issue, field: result.field });
+    if (!same(result.schedule, rules2(cfg.schedule))) patch.schedule = result.schedule;
+    for (const [date, value] of Object.entries(dates)) {
+      const next = normalizeOverride(value);
+      if (value !== null && !next) {
+        const intervals = value.intervals || [];
+        const row = intervals.findIndex((_, i) => !normalizeIntervals(intervals.slice(0, i + 1))) + 1;
+        const overlap = row > 1 && normalizeIntervals([intervals[row - 1]]);
+        return invalid({ date, row: row || 1, issue: overlap ? "dateOverlap" : "dateInvalid" });
+      }
+      if (!same(next, cfg.schedule?.dateOverrides[date])) (patch.overrides ?? (patch.overrides = {}))[date] = next;
+    }
+    if (!validSalary(draft.salary)) return invalid({ issue: "errSalary", field: "salary" });
+    if (Number(draft.salary) !== cfg.salary) patch.salary = Number(draft.salary);
+    if (cfg.onboard !== "done") patch.onboard = "done";
+    return { patch, dirty: Object.keys(patch).length > 0 };
+  }
+
   // src/ui/hooks/schedule-draft.js
-  function useScheduleDraft(React, snapshot) {
+  function useScheduleDraft(React, snapshot, today) {
     const cfg = snapshot.cfg;
     const draftBase = React.useRef(snapshot);
     var draftState = React.useState(function() {
@@ -3447,7 +3598,18 @@ var niumaClient = (() => {
     var savedState = React.useState(false);
     var savedFlag = savedState[0];
     var setSavedFlag = savedState[1];
-    return { draftBase, draft, setDraft, draftRef, maskResetKey, resetMask, errMsg, setErr, savedFlag, setSavedFlag };
+    const [review, setReview] = React.useState(null);
+    const request = React.useRef(0);
+    React.useEffect(() => () => {
+      request.current++;
+    }, []);
+    const model = React.useMemo(() => {
+      const base = draftBase.current;
+      const diff = scheduleDraft(base, draft);
+      const projected = diff.error ? { issue: diff.error.issue } : mergeConfigPatch(base.cfg, diff.patch, today);
+      return { ...diff, projected, base: base.cfg };
+    }, [draft, snapshot, today]);
+    return { model, review, setReview, request, draftBase, draft, setDraft, draftRef, maskResetKey, resetMask, errMsg, setErr, savedFlag, setSavedFlag };
   }
 
   // src/ui/format.js
@@ -3860,6 +4022,104 @@ var niumaClient = (() => {
       }
     }
     return { mask, refreshConfig, checkLedger, announceRevision };
+  }
+
+  // src/ui/history-time.js
+  function timeFormat(zone) {
+    const options = {
+      timeZone: zone || "UTC",
+      calendar: "iso8601",
+      numberingSystem: "latn",
+      hourCycle: "h23",
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
+      hour: "2-digit",
+      minute: "2-digit",
+      second: "2-digit"
+    };
+    try {
+      return new Intl.DateTimeFormat("en-CA", options);
+    } catch (error) {
+      if (!(error instanceof RangeError)) throw error;
+      return new Intl.DateTimeFormat("en-CA", { ...options, timeZone: "UTC" });
+    }
+  }
+  function historyZone(zone) {
+    return timeFormat(zone).resolvedOptions().timeZone;
+  }
+  function localParts(at, zone) {
+    const parts = timeFormat(zone).formatToParts(new Date(at));
+    const fields = Object.fromEntries(parts.map((part) => [part.type, part.value]));
+    if (fields.hour === "24") fields.hour = "00";
+    return fields;
+  }
+  function zonedInput(at, zone) {
+    const p = localParts(at, zone);
+    return p.year.padStart(4, "0") + "-" + p.month + "-" + p.day + "T" + p.hour + ":" + p.minute + ":" + p.second;
+  }
+  function wallTime(input, zone, original) {
+    if (!/^\d{4}-\d\d-\d\dT\d\d:\d\d(?::\d\d)?$/.test(input)) return null;
+    const text = input.length === 16 ? input + ":00" : input;
+    if (Number.isFinite(original) && zonedInput(original, zone) === text) return original;
+    const naive = Date.parse(text + "Z");
+    if (!Number.isFinite(naive) || new Date(naive).toISOString().slice(0, 19) !== text) return null;
+    const offsets = [naive - 864e5, naive, naive + 864e5].map((probe) => Date.parse(zonedInput(probe, zone) + "Z") - probe);
+    const candidates = offsets.map((offset) => naive - offset).filter((at) => zonedInput(at, zone) === text);
+    return candidates.length ? Math.min(...candidates) : null;
+  }
+
+  // src/ui/components/impact.js
+  function createImpactReview({ React, h }) {
+    return function ImpactReview({ T, impact, onSave, onCancel }) {
+      const [choices, setChoices] = React.useState({});
+      const ref = React.useRef(null);
+      React.useLayoutEffect(() => {
+        ref.current?.focus();
+      }, [impact]);
+      const time = (ms) => zonedInput(ms, impact.zoneId).slice(5, 16).replace("T", " ");
+      const items = impact.items.filter((item) => item.allowedChoices.length);
+      const ready = items.every((item) => item.allowedChoices.includes(choices[item.date]));
+      return h(
+        "section",
+        { className: "nt-pv nt-impact", ref, tabIndex: -1, "aria-label": T("impactReview") },
+        h("strong", null, T("impactReview")),
+        items.map((item) => h(
+          "fieldset",
+          { key: item.date },
+          h("legend", null, item.date, " \xB7 ", durTxt(item.oldSeconds, T), " \u2192 ", durTxt(item.newSeconds, T)),
+          h("p", null, T(
+            item.impactKind === "late" ? "impactLate" : item.impactKind === "zoneChanged" ? "impactZone" : "impactEnded",
+            { first: time(item.createdAtMs), end: time(item.newEnd) }
+          )),
+          h("p", null, T("impactKeep", { end: time(item.oldEnd), duration: durTxt(item.oldSeconds, T) })),
+          ...["replanned", "manualKeep"].map((key) => h(
+            "label",
+            { key, style: { display: "block" } },
+            h("input", {
+              type: "radio",
+              name: "decision-" + item.date,
+              checked: choices[item.date] === key,
+              disabled: !item.allowedChoices.includes(key),
+              onChange: () => setChoices({ ...choices, [item.date]: key })
+            }),
+            T(key)
+          ))
+        )),
+        h(
+          "div",
+          { className: "nt-actions" },
+          h("button", { type: "button", className: "nt-btn", onClick: onCancel }, T("calendarAbort")),
+          h("button", { type: "button", className: "nt-btn primary", disabled: !ready, onClick: () => onSave({ impact, choices }) }, T("saveAll"))
+        )
+      );
+    };
+  }
+  function describeOverride(value, T) {
+    if (!value) return T("dayDefault");
+    if (value.kind !== "custom") return T((value.kind || value) === "work" ? "calWork" : "calRest");
+    const label = (time, next) => next ? T("scheduleNextTime", { time }) : time;
+    return value.intervals.map((x) => label(x.start, x.startDayOffset) + "\u2013" + label(x.end, x.endDayOffset)).join(" / ");
   }
 
   // src/version.js
@@ -4462,6 +4722,7 @@ var niumaClient = (() => {
       const currentDay = dateKey(now);
       const { start, end, breakStart, breakMin, schedule } = draft;
       const draftResult = React.useMemo(function() {
+        if (props.projection) return props.projection;
         const fields = { start, end, breakStart, breakMin };
         if (!schedule || schedule.simple) {
           const issue = timelineOf(fields, now).scheduleIssue;
@@ -4469,7 +4730,7 @@ var niumaClient = (() => {
         }
         if (!schedule) return { cfg: mergeCfg(props.cfg, fields) };
         return mergeConfigPatch(props.cfg, { schedule: { ...schedule, simple: schedule.simple ? fields : null } }, now);
-      }, [start, end, breakStart, breakMin, schedule, props.cfg, currentDay]);
+      }, [start, end, breakStart, breakMin, schedule, props.cfg, currentDay, props.projection]);
       const advanced = draftResult.cfg?.schedule;
       const tl = advanced ? timelineAt(advanced, now) : null;
       const serviceDay = tl?.serviceDate;
@@ -5092,6 +5353,7 @@ var niumaClient = (() => {
       var cfg = props.cfg;
       var draft = props.draft;
       var setDraft = props.setDraft;
+      const { projected, base, patch: changes, error } = props.model;
       const patch = React.useCallback(function(key, value) {
         setDraft(function(prev) {
           var next = {};
@@ -5141,13 +5403,25 @@ var niumaClient = (() => {
           }, T("workdaysLabel")),
           h(MonthCalendar, {
             T,
-            overrides: cfg.overrides || {},
-            schedule: cfg.schedule,
+            overrides: projected.cfg?.overrides || Object.fromEntries(Object.entries({ ...base.schedule?.dateOverrides, ...draft.dates }).filter(([, v]) => v).map(([k, v]) => [k, v.kind === "rest" ? "rest" : "work"])),
+            schedule: projected.cfg?.schedule || draft.schedule,
+            base: base.schedule,
+            changes: changes.overrides,
+            dates: draft.dates,
+            invalid: !projected.cfg,
+            focus: props.focusRequest,
             now: props.calendarDay,
             resetView: props.focusRequest && props.focusRequest.field === "calendar" ? props.focusRequest : null,
             onSet: props.onSetDays
           }),
+          error?.date ? h(
+            "div",
+            { className: "nt-err", role: "alert" },
+            T(error.issue, error),
+            h("button", { type: "button", className: "nt-cal-btn", onClick: props.onSubmit }, T("editDay"))
+          ) : null,
           h(Preview, {
+            projection: projected,
             T,
             cfg,
             draft,
@@ -5155,13 +5429,14 @@ var niumaClient = (() => {
             isSample: props.isSample,
             now: props.now
           }),
-          h("div", { className: "nt-err" }, props.errMsg),
+          h("div", { className: "nt-err", role: "status" }, props.errMsg),
+          props.review,
           h(
             "div",
             { className: "nt-actions" },
             props.saved ? h("span", { className: "nt-hint", style: { alignSelf: "center", marginRight: "auto" } }, T("saved")) : null,
             props.dirty ? h("button", { className: "nt-btn", type: "button", onClick: props.onCancel }, T("scheduleCancelDraft")) : null,
-            h("button", { className: "nt-btn primary", type: "button", onClick: props.onSubmit }, T("save"))
+            !props.review ? h("button", { id: "nt-in-save", className: "nt-btn primary", type: "button", disabled: !props.dirty, onClick: props.onSubmit }, T("saveAll")) : null
           )
         )
       );
@@ -5473,7 +5748,8 @@ var niumaClient = (() => {
       var errorState = React.useState(false);
       var failed = errorState[0];
       var setFailed = errorState[1];
-      const editedDay = React.useState(null);
+      const [editing, setEditing] = React.useState("");
+      const dayEditor = React.useRef(null);
       var clearRef = React.useRef(null);
       var confirmRef = React.useRef(null);
       var y = view.getFullYear();
@@ -5493,7 +5769,7 @@ var niumaClient = (() => {
       var currentMonth = dateKey(now).slice(0, 7);
       function resetSelection() {
         setSelected([]);
-        editedDay[1](null);
+        setEditing("");
         setConfirming(false);
         setFailed(false);
       }
@@ -5519,7 +5795,6 @@ var niumaClient = (() => {
       }
       async function apply(keys, kind2) {
         if (!await props.onSet(keys, kind2)) {
-          setFailed(true);
           return false;
         }
         resetSelection();
@@ -5527,7 +5802,7 @@ var niumaClient = (() => {
       }
       function pick(key) {
         setFailed(false);
-        editedDay[1](null);
+        setEditing("");
         setSelected(function(previous) {
           var hasKey = previous.indexOf(key) >= 0;
           if (!multi) {
@@ -5579,8 +5854,22 @@ var niumaClient = (() => {
         }, T(label));
       }
       const detail = !multi && picked.length === 1 && schedule ? checkedDay(schedule, picked[0]) : null;
-      const summary = schedule && monthPlan(schedule, prefix + "-01");
-      const customIntervals = editedDay[0];
+      const summary = !props.invalid && schedule && monthPlan(schedule, prefix + "-01");
+      const original = props.base && monthPlan(props.base, prefix + "-01");
+      const customIntervals = detail && editing === detail.serviceDate && (props.dates?.[editing]?.intervals || (detail.intervals.length ? detail.intervals : schedule.defaultIntervals));
+      React.useLayoutEffect(() => {
+        if (!props.focus?.date) return;
+        const date = props.focus.date;
+        setView(parseLocalDate(date));
+        setMulti(false);
+        setSelected([date]);
+        setEditing(date);
+      }, [props.focus]);
+      React.useLayoutEffect(() => {
+        if (editing && editing === props.focus?.date) {
+          dayEditor.current?.querySelectorAll(".nt-roster-segment")[props.focus.row - 1]?.querySelector("input")?.focus();
+        }
+      }, [editing, props.focus]);
       return h(
         "div",
         null,
@@ -5612,10 +5901,21 @@ var niumaClient = (() => {
             }
           }, T("calendarCurrent")) : null
         ),
+        summary && !summary.invalid ? h(
+          "p",
+          { className: "nt-note", "aria-live": "polite" },
+          original ? T("monthDiff", {
+            before: original.total,
+            after: summary.total,
+            old: durTxt(original.seconds, T),
+            next: durTxt(summary.seconds, T),
+            count: Object.keys(props.changes || {}).filter((date) => date.startsWith(prefix)).length
+          }) : T("calTotal", { n: summary.total })
+        ) : null,
         h(
           "p",
           { className: "nt-note" },
-          T("calTotal", { n: summary ? summary.total : monthWorkdays(view, overrides) }),
+          T("draftPending"),
           " \xB7 ",
           T("calendarOverrides", { n: customDays.length })
         ),
@@ -5623,7 +5923,8 @@ var niumaClient = (() => {
         h("div", { className: "nt-cal" }, cells),
         detail ? h(
           "div",
-          { className: "nt-pv" },
+          { className: "nt-pv", ref: dayEditor },
+          h("p", null, detail.intervals.map((i2) => i2.start + "\u2013" + (i2.endDayOffset ? T("scheduleNextTime", { time: i2.end }) : i2.end)).join(" / ")),
           h(
             "p",
             { className: "nt-note" },
@@ -5638,18 +5939,21 @@ var niumaClient = (() => {
             type: "button",
             className: "nt-cal-btn",
             "aria-expanded": Boolean(customIntervals),
-            onClick: () => editedDay[1](customIntervals ? null : detail.intervals.length ? detail.intervals : schedule.defaultIntervals)
+            onClick: () => setEditing(customIntervals ? "" : detail.serviceDate)
           }, T("scheduleCustomDay")),
           customIntervals ? h(
             React.Fragment,
             null,
-            h(IntervalEditor, { T, intervals: customIntervals, onChange: editedDay[1], id: "nt-custom-day", label: detail.serviceDate }),
+            h(IntervalEditor, { T, intervals: customIntervals, onChange: (intervals) => props.onSet([editing], { kind: "custom", intervals }, true), id: "nt-custom-day", label: detail.serviceDate }),
             h("button", {
               type: "button",
               className: "nt-btn primary",
               disabled: !normalizeIntervals(customIntervals),
-              onClick: () => apply([detail.serviceDate], { kind: "custom", intervals: customIntervals })
-            }, T("save"))
+              onClick: () => {
+                props.onSet([editing], { kind: "custom", intervals: customIntervals }, true);
+                setEditing("");
+              }
+            }, T("applyDraft"))
           ) : null
         ) : null,
         h(
@@ -5730,51 +6034,6 @@ var niumaClient = (() => {
       );
     });
     return { Settings, ScheduleFields, DisplaySettings, NotifySettings, Day };
-  }
-
-  // src/ui/history-time.js
-  function timeFormat(zone) {
-    const options = {
-      timeZone: zone || "UTC",
-      calendar: "iso8601",
-      numberingSystem: "latn",
-      hourCycle: "h23",
-      year: "numeric",
-      month: "2-digit",
-      day: "2-digit",
-      hour: "2-digit",
-      minute: "2-digit",
-      second: "2-digit"
-    };
-    try {
-      return new Intl.DateTimeFormat("en-CA", options);
-    } catch (error) {
-      if (!(error instanceof RangeError)) throw error;
-      return new Intl.DateTimeFormat("en-CA", { ...options, timeZone: "UTC" });
-    }
-  }
-  function historyZone(zone) {
-    return timeFormat(zone).resolvedOptions().timeZone;
-  }
-  function localParts(at, zone) {
-    const parts = timeFormat(zone).formatToParts(new Date(at));
-    const fields = Object.fromEntries(parts.map((part) => [part.type, part.value]));
-    if (fields.hour === "24") fields.hour = "00";
-    return fields;
-  }
-  function zonedInput(at, zone) {
-    const p = localParts(at, zone);
-    return p.year.padStart(4, "0") + "-" + p.month + "-" + p.day + "T" + p.hour + ":" + p.minute + ":" + p.second;
-  }
-  function wallTime(input, zone, original) {
-    if (!/^\d{4}-\d\d-\d\dT\d\d:\d\d(?::\d\d)?$/.test(input)) return null;
-    const text = input.length === 16 ? input + ":00" : input;
-    if (Number.isFinite(original) && zonedInput(original, zone) === text) return original;
-    const naive = Date.parse(text + "Z");
-    if (!Number.isFinite(naive) || new Date(naive).toISOString().slice(0, 19) !== text) return null;
-    const offsets = [naive - 864e5, naive, naive + 864e5].map((probe) => Date.parse(zonedInput(probe, zone) + "Z") - probe);
-    const candidates = offsets.map((offset) => naive - offset).filter((at) => zonedInput(at, zone) === text);
-    return candidates.length ? Math.min(...candidates) : null;
   }
 
   // src/ui/components/history.js
@@ -6154,6 +6413,7 @@ var niumaClient = (() => {
     const { FloatingPanel, LeaveConfirm, Onboard, Reminder, Toast } = createOverlays(host, layoutDiagnostics, Preview, ScheduleFields);
     const useLatestCallback = createLatestCallback(React);
     const HistoryPanel = createHistoryPanel(host, history, services.overtime);
+    const ImpactReview = createImpactReview(host);
     const OvertimeControls = createOvertimeControls(host);
     function NiumaTimer() {
       var report = layoutDiagnostics();
@@ -6202,7 +6462,8 @@ var niumaClient = (() => {
       const activity = activityView(overtime, cfg, tick);
       var overtimePending = React.useRef(false);
       var overtimeError = React.useState("");
-      const { draftBase, draft, setDraft, draftRef, maskResetKey, resetMask, errMsg, setErr, savedFlag, setSavedFlag } = useScheduleDraft(React, snapshot);
+      const planDay = React.useMemo(() => new Date(tick), [dateKey(new Date(tick))]);
+      const { model, review, setReview, request: draftRequest, draftBase, draft, setDraft, draftRef, maskResetKey, resetMask, errMsg, setErr, savedFlag, setSavedFlag } = useScheduleDraft(React, snapshot, planDay);
       var leaveState = React.useState(false);
       var askLeave = leaveState[0];
       var setAskLeave = leaveState[1];
@@ -6429,7 +6690,7 @@ var niumaClient = (() => {
         var previous = snapshotRef.current;
         if (!saved) return;
         if (!revalidated && saved.revision < previous.revision && !keepDraft && !["corrupt", "unsupported"].includes(saved.state) && ready) return;
-        var edited = !sameDraft(draftRef.current, draftOf(draftBase.current.cfg));
+        var edited = scheduleDraft(draftBase.current, draftRef.current).dirty;
         if (!edited && !keepDraft) {
           draftBase.current = saved;
           setDraft(draftOf(saved.cfg));
@@ -6597,7 +6858,7 @@ var niumaClient = (() => {
         goto("form");
         setFocusRequest({ field });
       }
-      var dirty = !sameDraft(draft, draftOf(draftBase.current.cfg));
+      var dirty = model.dirty;
       var isSample = !trusted;
       function applySection(section) {
         setAskLeave(false);
@@ -6628,7 +6889,7 @@ var niumaClient = (() => {
         } catch (e) {
         }
       }
-      async function saveChange(patch, base, recovery, onSaved) {
+      async function saveChange(patch, base, recovery, onSaved, decision) {
         if (!ready || busy.current) {
           return false;
         }
@@ -6636,10 +6897,48 @@ var niumaClient = (() => {
         busy.current = true;
         try {
           const request = configRequest.current;
-          var result = await commitPatch(patch, base.revision, base, recovery);
+          const editId = draftRequest.current;
+          const planEdit = !recovery || recovery === "repair" ? ["salary", "start", "end", "schedule", "overrides", "breakStart", "breakMin"].some((k) => Object.hasOwn(patch, k)) : false;
+          let result;
+          if (planEdit && !decision) {
+            result = await store.previewConfigChange(patch, base.revision, base, recovery);
+            if (result.status === "expired") {
+              await history.reconcile();
+              result = await store.previewConfigChange(patch, base.revision, base, recovery);
+            }
+            if (!mounted.current || request !== configRequest.current || editId !== draftRequest.current) return false;
+            if (result.status === "ready") {
+              decision = { impact: result.impact };
+              result = null;
+            }
+            if (result?.status === "unchanged") result = { status: "saved", current: result.current };
+          }
+          if (!result) result = await commitPatch(patch, base.revision, base, recovery, decision);
           if (!mounted.current || request !== configRequest.current) return false;
           if (result.status === "blocked") {
             refreshConfig();
+            return false;
+          }
+          if (result.status === "needsDecision") {
+            if (editId !== draftRequest.current) return false;
+            if (showGuide) {
+              setDraft({ ...draftOf(base.cfg), ...patch, salary: String(patch.salary), breakMin: String(patch.breakMin) });
+              setShowGuide(false);
+              setOpen(true);
+              applySection("form");
+              onSaved = (saved) => {
+                draftBase.current = saved;
+                setDraft(draftOf(saved.cfg));
+                showToast(T("fbSaved"));
+              };
+            }
+            setConflict(null);
+            setReview({ impact: result.impact, patch, base, recovery, onSaved });
+            return false;
+          }
+          setReview(null);
+          if (["impactChanged", "expired"].includes(result.status)) {
+            setErr(T("impactChanged"));
             return false;
           }
           if (result.status === "conflict") {
@@ -6677,39 +6976,20 @@ var niumaClient = (() => {
         }
       }
       function saveDraft() {
-        const selectedRules = draft.schedule;
-        const proposed = selectedRules && {
-          ...selectedRules,
-          simple: selectedRules.simple ? Object.fromEntries(["start", "end", "breakStart", "breakMin"].map((key) => [key, draft[key]])) : null
-        };
-        const normalized = proposed && normalizeRoster(proposed);
-        var code = !validSalary(draft.salary) ? "salary" : !proposed || proposed.simple ? validateDraft(draft, now) : "";
-        if (code) {
-          setErr(T(ERR_KEY[code]));
-          setSavedFlag(false);
-          focusField(draftErrorField(code, timelineOf(draft, now)));
-          return Promise.resolve(false);
+        const base = draftBase.current;
+        const { patch, error } = model;
+        if (error?.date) {
+          setErr(T(error.issue, error));
+          setFocusRequest(error);
+          return false;
         }
-        if (normalized?.issue) {
-          setErr(T(normalized.issue) + (normalized.field ? " \xB7 " + normalized.field : ""));
-          focusField("schedule");
-          return Promise.resolve(false);
+        const code = !validSalary(draft.salary) ? "salary" : !draft.schedule || draft.schedule.simple ? validateDraft(draft, now) : "";
+        if (code || error) {
+          setErr(T(code ? ERR_KEY[code] : error.issue));
+          focusField(code ? draftErrorField(code, timelineOf(draft, now)) : "schedule");
+          return false;
         }
-        var base = draftBase.current;
-        var patch = setupValues(draft);
-        if (normalized?.schedule) {
-          for (const key of ["start", "end", "breakStart", "breakMin"]) delete patch[key];
-          if (!sameDraft({ ...draft, schedule: normalized.schedule }, { ...draft, schedule: base.cfg.schedule })) {
-            patch.schedule = normalized.schedule;
-          }
-        }
-        if (base.state === "valid") {
-          Object.keys(patch).forEach(function(key) {
-            if (patch[key] === base.cfg[key]) {
-              delete patch[key];
-            }
-          });
-        }
+        if (!dirty) return true;
         if ((snapshot.state === "corrupt" || snapshot.state === "invalid") && !window.confirm(T("cfgReplace"))) {
           return Promise.resolve(false);
         }
@@ -6719,7 +6999,7 @@ var niumaClient = (() => {
           snapshot.state === "invalid" || snapshot.state === "corrupt" ? "repair" : null,
           function(saved) {
             draftBase.current = saved;
-            if (sameDraft(draftRef.current, draft)) {
+            if (draftRef.current === draft) {
               setDraft(draftOf(saved.cfg));
               resetMask();
             }
@@ -6731,6 +7011,9 @@ var niumaClient = (() => {
         );
       }
       function discardDraft() {
+        draftRequest.current++;
+        setReview(null);
+        setConflict(null);
         draftBase.current = snapshotRef.current;
         setDraft(draftOf(snapshotRef.current.cfg));
         resetMask();
@@ -6739,24 +7022,20 @@ var niumaClient = (() => {
         setSavedFlag(false);
       }
       const onEdit = React.useCallback(function() {
+        draftRequest.current++;
+        setReview(null);
+        setConflict(null);
+        retryWrite.current = null;
         setErr("");
         setSavedFlag(false);
       }, [setErr, setSavedFlag]);
-      const setDayTypes = useLatestCallback(async function(keys, kind) {
-        if (dirty) {
-          if (!window.confirm(T("scheduleSaveBeforeDate")) || !await saveDraft()) return false;
-        }
-        var overrides = Object.fromEntries(keys.map(function(key) {
-          return [key, kind];
-        }));
-        return saveChange(
-          { overrides },
-          snapshotRef.current,
-          null,
-          function() {
-            showToast(T("calendarSaved", { n: keys.length }));
-          }
-        );
+      const setDayTypes = useLatestCallback(function(keys, kind, typing = false) {
+        const affected = keys.filter((key) => Object.hasOwn(draftRef.current.dates || {}, key));
+        if (!typing && affected.length && !window.confirm(T("draftReplace", { dates: affected.join(", ") }))) return false;
+        const value = typeof kind === "string" ? { kind } : kind;
+        setDraft((old) => ({ ...old, dates: { ...old.dates, ...Object.fromEntries(keys.map((key) => [key, value])) } }));
+        onEdit();
+        return true;
       });
       async function changeChipVisibility(hidden) {
         if (!ready || busy.current) return false;
@@ -6920,6 +7199,15 @@ var niumaClient = (() => {
             ref: conflictRef
           },
           h("p", null, T("cfgConflict"), " ", fieldNames(conflict.fields)),
+          ...conflict.fields.filter((key) => key.startsWith("overrides.")).map((key) => {
+            const date = key.slice(10);
+            return h(
+              "div",
+              { key },
+              h("p", null, T("theirDay", { date, value: describeOverride(conflict.current.cfg.schedule?.dateOverrides[date], T) })),
+              h("p", null, T("mineDay", { value: describeOverride(conflict.patch.overrides[date], T) }))
+            );
+          }),
           h(
             "div",
             { className: "nt-actions" },
@@ -6929,6 +7217,7 @@ var niumaClient = (() => {
             } }, T("cfgLoadLatest")),
             h("button", { className: "nt-btn primary", type: "button", onClick: function() {
               if (window.confirm(T("cfgConfirmOverwrite"))) {
+                setConflict(null);
                 saveChange(conflict.patch, conflict.current, conflict.recovery, conflict.onSaved);
               }
             } }, T("cfgKeepMine")),
@@ -7106,6 +7395,16 @@ var niumaClient = (() => {
             )
           ),
           showForm ? h(Settings, {
+            model,
+            review: review && h(ImpactReview, {
+              T,
+              impact: review.impact,
+              onCancel: () => {
+                setReview(null);
+                setFocusRequest({ field: "save" });
+              },
+              onSave: (decision) => saveChange(review.patch, review.base, review.recovery, review.onSaved, decision)
+            }),
             cfg,
             T,
             now,
@@ -7454,6 +7753,7 @@ var niumaClient = (() => {
     ".nt-basis .nt-pv-grid{margin-top:6px}",
     ".nt-basis .nt-pv-k,.nt-basis .nt-pv-v{white-space:normal}",
     ".nt-basis .nt-pv-v{flex-shrink:0;max-width:60%;overflow-wrap:anywhere;text-align:right}",
+    ".nt-impact fieldset{min-width:0;margin:6px 0;padding:6px;border:1px solid var(--nt-line)}.nt-impact,.nt-config-conflict{overflow-wrap:anywhere}.nt-activity{flex-shrink:0}",
     ".nt-cal-bar{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-top:7px}",
     ".nt-cal-sel{font-size:10.5px;color:var(--nt-ink-3);margin-right:auto}",
     ".nt-cal-btn{font-family:inherit;font-size:10.5px;letter-spacing:.3px;padding:2px 7px;border-radius:2px;border:1px solid rgba(var(--nt-line-rgb),.26);background:rgba(var(--nt-card-rgb),.8);color:var(--nt-ink-2);cursor:pointer}",

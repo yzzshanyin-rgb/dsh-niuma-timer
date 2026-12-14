@@ -1,6 +1,8 @@
+import { scheduleDraft } from '../../core/schedule-draft.js'
+import { mergeConfigPatch } from '../../services/roster-config-store.js'
 import { draftOf } from '../../core/config.js'
 
-export function useScheduleDraft(React,snapshot) {
+export function useScheduleDraft(React,snapshot,today) {
   const cfg = snapshot.cfg
   const draftBase = React.useRef(snapshot)
   // 草稿放在这里而不是 Settings 里面：切分区、关面板都不会丢，
@@ -20,5 +22,14 @@ export function useScheduleDraft(React,snapshot) {
   var savedState = React.useState(false)
   var savedFlag = savedState[0]
   var setSavedFlag = savedState[1]
-  return { draftBase, draft, setDraft, draftRef, maskResetKey, resetMask, errMsg, setErr, savedFlag, setSavedFlag }
+  const [review,setReview] = React.useState(null)
+  const request = React.useRef(0)
+  React.useEffect(()=>()=>{ request.current++ },[])
+  const model = React.useMemo(()=>{
+    const base=draftBase.current
+    const diff=scheduleDraft(base,draft)
+    const projected=diff.error ? {issue:diff.error.issue} : mergeConfigPatch(base.cfg,diff.patch,today)
+    return { ...diff,projected,base:base.cfg }
+  },[draft,snapshot,today])
+  return { model,review,setReview,request,draftBase, draft, setDraft, draftRef, maskResetKey, resetMask, errMsg, setErr, savedFlag, setSavedFlag }
 }

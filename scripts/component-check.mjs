@@ -163,3 +163,119 @@ test('NT-04 channel receipts, old markers, throwing notifications and real concu
     for(const old of ['2026-12-15','2026-12-16']) assert.deepEqual(await fire(other,old,false,true),[0,0])
   })
 }))
+
+test('NT-03 preview never writes, revalidates each decision and seals only existing observed drafts',()=>harness(async(browser,url)=>{
+  for(const choice of ['replanned','manualKeep','cancel','stale','late','equal','abort']) await scenario(browser,url,async page=>{
+    const result=await page.evaluate(async choice=>{
+      const cfg=await timer.loadConfig(true)
+      if (choice==='late') at=Date.parse('2026-12-12T19:00:00+08:00')
+      if (choice==='equal') at+=6*3600000
+      const {current:base}=await timer.history.setEnabled(true,cfg.revision,0)
+      const late=choice==='late'
+      const date=late?'2026-12-12':'2026-12-11'
+      const patch=late?{overrides:{[date]:'work'}}:{end:'16:00'}
+      const initial=(await timer.history.getDay(date)).daily
+      if(!late) at=Date.parse('2026-12-11T17:00:00+08:00')
+      const preview=await timer.previewConfigChange(patch,base.revision,base)
+      const item=preview.impact.items[0]
+      const confirm={impact:preview.impact,choices:{[date]:choice==='manualKeep'?'manualKeep':'replanned'}}
+      const commit=decision=>timer.commitPatch(patch,base.revision,base,null,decision)
+      const missing=await commit()
+      if (choice==='stale') at+=3600000
+      const put=IDBObjectStore.prototype.put
+      if (choice==='abort') IDBObjectStore.prototype.put=function(...args){
+        const req=put.apply(this,args)
+        if (this.name==='config') this.transaction.abort()
+        return req
+      }
+      let saved
+      try { if (choice!=='cancel') saved=await commit(confirm) }
+      catch {saved={status:'abort'}}
+      finally {IDBObjectStore.prototype.put=put}
+      const row=(await timer.history.getDay(date)).daily
+      const latest=await timer.loadConfig(false)
+      if (saved?.status==='saved') await timer.commitPatch({end:'19:00'},latest.revision,latest)
+      const after=(await timer.history.getDay(date)).daily
+      return { row,initial,after,latest:latest.revision,base:base.revision,missing:missing.status,status:saved?.status,item,at }
+    },choice)
+    assert.equal(result.missing,'needsDecision')
+    assert(!JSON.stringify(result.item).includes('estimatedIncome'))
+    if (['late','stale','cancel','abort'].includes(choice)) {
+      assert.equal(result.latest,result.base)
+      if(choice==='stale') {
+        assert.equal(result.status,'impactChanged')
+        assert.equal(result.row.state,'finalized')
+      } else assert.deepEqual(result.initial,result.row)
+      if(choice==='late') assert.deepEqual(result.item.allowedChoices,['manualKeep'])
+      if(choice==='abort') assert.equal(result.status,'abort')
+      return
+    }
+    assert.equal(result.status,'saved')
+    const keep=choice==='manualKeep'
+    assert.equal(result.row.finalizationReason,keep?'manualKeep':'replanned')
+    assert.equal(result.row.plannedSeconds,keep?28800:21600)
+    assert.equal(result.row.revision,result.initial.revision+1)
+    assert.equal(result.row.finalizedAtMs,keep?result.at:result.at-3600000)
+    if(keep) assert.equal(result.row.plannedEndAtMs,result.at+3600000)
+    assert.deepEqual(result.row,result.after)
+  })
+}))
+
+test('NT-05 real calendar retains invalid interval rows, focuses errors, saves all changes once',()=>harness(async(browser,url)=>{
+  await scenario(browser,url,async page=>{
+    const button=name=>page.getByRole('button',{name,exact:true})
+    await page.evaluate(()=>mountTimer())
+    await page.locator('.nt-chip').click()
+    await button('基础设置').click()
+    await page.locator('[aria-label^="2026-12-17"]').click()
+    await button('编辑当日专属班次').click()
+    const start=page.locator('.nt-cal + .nt-pv .nt-roster-segment').nth(1).locator('input[type=time]').first()
+    await start.fill('11:00')
+    await button('下个月').click()
+    await button('保存全部').click()
+    await start.waitFor()
+    assert.equal(await start.inputValue(),'11:00')
+    assert(await start.evaluate(el=>el===document.activeElement))
+    await start.press('Escape')
+    await button('继续编辑').click()
+    await start.fill('14:00')
+    await button('应用到草稿').click()
+    await button('下个月').click()
+    await page.locator('[aria-label^="2027-01-04"]').click()
+    await button('设为休息日').click()
+    await page.locator('#nt-in-salary').fill('12345')
+    assert.equal(await page.evaluate(async()=> (await timer.loadConfig(false)).revision),1)
+    await button('保存全部').click()
+    await page.waitForFunction(async()=> (await timer.loadConfig(false)).revision===2)
+    const base=await page.evaluate(()=>timer.loadConfig(false))
+    assert.equal(base.cfg.schedule.dateOverrides['2026-12-17'].intervals[1].start,'14:00')
+    assert.equal(base.cfg.overrides['2027-01-04'],'rest')
+    assert.equal(base.cfg.salary,12345)
+    assert(await button('保存全部').isDisabled())
+  })
+}))
+
+test('NT-03 real workbench requires deliberate archiving and cancellation leaves edits intact',()=>harness(async(browser,url)=>{
+  await scenario(browser,url,async page=>{
+    const button=name=>page.getByRole('button',{name,exact:true})
+    await page.evaluate(async()=>{
+      const cfg=await timer.loadConfig(true)
+      await timer.history.setEnabled(true,cfg.revision,0)
+      at+=7*3600000
+      mountTimer()
+    })
+    await page.locator('.nt-chip').click()
+    await button('基础设置').click()
+    await page.locator('#nt-in-end').fill('16:00')
+    await button('保存全部').click()
+    await page.locator('.nt-impact').waitFor()
+    assert(await button('保存全部').isDisabled())
+    await page.locator('.nt-impact').getByText('取消').click()
+    assert.equal(await page.locator('#nt-in-end').inputValue(),'16:00')
+    await button('保存全部').click()
+    await page.getByLabel('立即封存原计划').check()
+    await button('保存全部').dblclick()
+    await page.waitForFunction(async()=> (await timer.loadConfig(false)).revision===3)
+    assert.equal(await page.evaluate(async()=> (await timer.history.getDay('2026-12-11')).daily.finalizationReason),'manualKeep')
+  })
+}))

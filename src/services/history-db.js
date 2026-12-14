@@ -42,8 +42,8 @@ export async function settleDrafts(tx, now, ranges, clearPending = false) {
   return due.length
 }
 
-function sameDraft(a,b) {
-  return a.configRevision === b.configRevision && a.zoneId === b.zoneId && a.pendingAtMs === b.pendingAtMs &&
+export function sameDraft(a,b) {
+  return a.dayType === b.dayType && a.zoneId === b.zoneId && a.pendingAtMs === b.pendingAtMs &&
     a.plannedSeconds === b.plannedSeconds && a.estimatedIncomeMinor === b.estimatedIncomeMinor &&
     JSON.stringify(a.intervals) === JSON.stringify(b.intervals)
 }
@@ -53,7 +53,7 @@ export async function reconcileDrafts(tx, snapshot, state, now, zone, ranges) {
   const store = tx.objectStore('dailyRecords')
   for (const next of observedDrafts(snapshot,state,now,zone)) {
     const old = await readRequest(store.get(next.date))
-    if (old && (old.state !== 'draft' || old.generation !== state.generation || sameDraft(old,next))) continue
+    if (old && (old.state !== 'draft' || old.generation !== state.generation || old.zoneId !== zone || sameDraft(old,next))) continue
     store.put(old ? { ...next, createdAtMs:old.createdAtMs, revision:old.revision + 1 } : next)
     changed++
   }

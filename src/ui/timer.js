@@ -4,10 +4,11 @@ import { useOvertime } from './hooks/overtime.js'
 import { useConfigSync } from './hooks/config-sync.js'
 import { accessPolicy } from '../core/access.js'
 import { formatBoundary, monthPlan, rosterDay, timelineAt } from '../core/roster.js'
-import { normalizeRoster } from '../core/roster-config.js'
+import { scheduleDraft } from '../core/schedule-draft.js'
+import { createImpactReview, describeOverride } from './components/impact.js'
 import { CLIENT_VERSION } from '../version.js'
 import { getDayType, monthWorkdays, workdaysBeforeToday } from '../core/calendar.js'
-import { blankConfig, CHIP_FIELDS, cloneDefaults, draftErrorField, draftOf, ERR_KEY, sameDraft, validSalary, validateDraft } from '../core/config.js'
+import { blankConfig, CHIP_FIELDS, cloneDefaults, draftErrorField, draftOf, ERR_KEY, validSalary, validateDraft } from '../core/config.js'
 import { dateKey, parseLocalDate } from '../core/date.js'
 import { compute } from '../core/income.js'
 import { activityView, assessActivity, eligibleOvertime } from '../core/overtime-history.js'
@@ -39,6 +40,7 @@ export function createTimer(host, services) {
   const { FloatingPanel, LeaveConfirm, Onboard, Reminder, Toast } = createOverlays(host, layoutDiagnostics, Preview, ScheduleFields)
   const useLatestCallback = createLatestCallback(React)
   const HistoryPanel = createHistoryPanel(host,history,services.overtime)
+  const ImpactReview = createImpactReview(host)
   const OvertimeControls = createOvertimeControls(host)
 
   function NiumaTimer() {
@@ -85,8 +87,9 @@ export function createTimer(host, services) {
     const activity = activityView(overtime,cfg,tick)
     var overtimePending = React.useRef(false)
     var overtimeError = React.useState('')
-    const { draftBase, draft, setDraft, draftRef, maskResetKey, resetMask, errMsg, setErr, savedFlag, setSavedFlag } =
-      useScheduleDraft(React,snapshot)
+    const planDay = React.useMemo(()=>new Date(tick),[dateKey(new Date(tick))])
+    const { model,review,setReview,request:draftRequest,draftBase, draft, setDraft, draftRef, maskResetKey, resetMask, errMsg, setErr, savedFlag, setSavedFlag } =
+      useScheduleDraft(React,snapshot,planDay)
     var leaveState = React.useState(false)
     var askLeave = leaveState[0]
     var setAskLeave = leaveState[1]
@@ -290,7 +293,7 @@ export function createTimer(host, services) {
       var previous = snapshotRef.current
       if (!saved) return
       if (!revalidated && saved.revision < previous.revision && !keepDraft && !['corrupt','unsupported'].includes(saved.state) && ready) return
-      var edited = !sameDraft(draftRef.current, draftOf(draftBase.current.cfg))
+      var edited = scheduleDraft(draftBase.current,draftRef.current).dirty
       if (!edited && !keepDraft) {
         draftBase.current = saved
         setDraft(draftOf(saved.cfg))
@@ -396,7 +399,7 @@ export function createTimer(host, services) {
       setFocusRequest({ field: field })
     }
 
-    var dirty = !sameDraft(draft, draftOf(draftBase.current.cfg))
+    var dirty = model.dirty
     var isSample = !trusted
 
     function applySection(section) {
@@ -427,15 +430,43 @@ export function createTimer(host, services) {
       } catch (e) { /* 聚焦只是锦上添花 */ }
     }
 
-    async function saveChange(patch, base, recovery, onSaved) {
+    async function saveChange(patch, base, recovery, onSaved, decision) {
       if (!ready || busy.current) { return false }
       retryWrite.current = null
       busy.current = true
       try {
         const request = configRequest.current
-        var result = await commitPatch(patch, base.revision, base, recovery)
+        const editId = draftRequest.current
+        const planEdit = !recovery || recovery==='repair' ? ['salary','start','end','schedule','overrides','breakStart','breakMin'].some(k=>Object.hasOwn(patch,k)) : false
+        let result
+        if (planEdit && !decision) {
+          result=await store.previewConfigChange(patch,base.revision,base,recovery)
+          if (result.status==='expired') {
+            await history.reconcile()
+            result=await store.previewConfigChange(patch,base.revision,base,recovery)
+          }
+          if (!mounted.current || request!==configRequest.current || editId!==draftRequest.current) return false
+          if (result.status==='ready') { decision={impact:result.impact}; result=null }
+          if (result?.status==='unchanged') result={status:'saved',current:result.current}
+        }
+        if (!result) result=await commitPatch(patch, base.revision, base, recovery,decision)
         if (!mounted.current || request !== configRequest.current) return false
         if (result.status === 'blocked') { refreshConfig(); return false }
+        if (result.status==='needsDecision') {
+          if (editId!==draftRequest.current) return false
+          if (showGuide) {
+            setDraft({ ...draftOf(base.cfg),...patch,salary:String(patch.salary),breakMin:String(patch.breakMin) })
+            setShowGuide(false)
+            setOpen(true)
+            applySection('form')
+            onSaved=saved=>{ draftBase.current=saved; setDraft(draftOf(saved.cfg)); showToast(T('fbSaved')) }
+          }
+          setConflict(null)
+          setReview({impact:result.impact,patch,base,recovery,onSaved})
+          return false
+        }
+        setReview(null)
+        if (['impactChanged','expired'].includes(result.status)) { setErr(T('impactChanged')); return false }
         if (result.status === 'conflict') {
           acceptConfig(result.current, true)
           setShowGuide(false)
@@ -470,38 +501,25 @@ export function createTimer(host, services) {
     }
 
     function saveDraft() {
-      const selectedRules = draft.schedule
-      const proposed = selectedRules && { ...selectedRules,
-        simple: selectedRules.simple ? Object.fromEntries(['start','end','breakStart','breakMin'].map(key => [key, draft[key]])) : null }
-      const normalized = proposed && normalizeRoster(proposed)
-      var code = !validSalary(draft.salary) ? 'salary' : !proposed || proposed.simple ? validateDraft(draft, now) : ''
-      if (code) {
-        setErr(T(ERR_KEY[code]))
-        setSavedFlag(false)
-        focusField(draftErrorField(code, timelineOf(draft, now)))
-        return Promise.resolve(false)
+      const base=draftBase.current
+      const {patch,error}=model
+      if (error?.date) {
+        setErr(T(error.issue,error))
+        setFocusRequest(error)
+        return false
       }
-      if (normalized?.issue) {
-        setErr(T(normalized.issue) + (normalized.field ? ' · ' + normalized.field : ''))
-        focusField('schedule')
-        return Promise.resolve(false)
+      const code=!validSalary(draft.salary)?'salary':!draft.schedule || draft.schedule.simple ? validateDraft(draft,now) : ''
+      if (code || error) {
+        setErr(T(code?ERR_KEY[code]:error.issue))
+        focusField(code ? draftErrorField(code,timelineOf(draft,now)) : 'schedule')
+        return false
       }
-      var base = draftBase.current
-      var patch = setupValues(draft)
-      if (normalized?.schedule) {
-        for (const key of ['start','end','breakStart','breakMin']) delete patch[key]
-        if (!sameDraft({ ...draft, schedule: normalized.schedule }, { ...draft, schedule: base.cfg.schedule })) {
-          patch.schedule = normalized.schedule
-        }
-      }
-      if (base.state === 'valid') {
-        Object.keys(patch).forEach(function (key) { if (patch[key] === base.cfg[key]) { delete patch[key] } })
-      }
+      if (!dirty) return true
       if ((snapshot.state === 'corrupt' || snapshot.state === 'invalid') && !window.confirm(T('cfgReplace'))) { return Promise.resolve(false) }
       return saveChange(patch, base, snapshot.state === 'invalid' || snapshot.state === 'corrupt' ? 'repair' : null,
         function (saved) {
           draftBase.current = saved
-          if (sameDraft(draftRef.current, draft)) {
+          if (draftRef.current === draft) {
             setDraft(draftOf(saved.cfg))
             resetMask()
           }
@@ -513,6 +531,9 @@ export function createTimer(host, services) {
     }
 
     function discardDraft() {
+      draftRequest.current++
+      setReview(null)
+      setConflict(null)
       draftBase.current = snapshotRef.current
       setDraft(draftOf(snapshotRef.current.cfg))
       resetMask()
@@ -522,17 +543,21 @@ export function createTimer(host, services) {
     }
 
     const onEdit = React.useCallback(function () {
+      draftRequest.current++
+      setReview(null)
+      setConflict(null)
+      retryWrite.current=null
       setErr('')
       setSavedFlag(false)
     }, [setErr, setSavedFlag])
 
-    const setDayTypes = useLatestCallback(async function (keys, kind) {
-      if (dirty) {
-        if (!window.confirm(T('scheduleSaveBeforeDate')) || !await saveDraft()) return false
-      }
-      var overrides = Object.fromEntries(keys.map(function (key) { return [key, kind] }))
-      return saveChange({ overrides: overrides }, snapshotRef.current, null,
-        function () { showToast(T('calendarSaved', { n: keys.length })) })
+    const setDayTypes = useLatestCallback(function (keys, kind, typing=false) {
+      const affected = keys.filter(key=>Object.hasOwn(draftRef.current.dates || {},key))
+      if (!typing && affected.length && !window.confirm(T('draftReplace',{dates:affected.join(', ')}))) return false
+      const value=typeof kind==='string'?{kind}:kind
+      setDraft(old=>({ ...old, dates:{ ...old.dates,...Object.fromEntries(keys.map(key=>[key,value])) } }))
+      onEdit()
+      return true
     })
 
     async function changeChipVisibility(hidden) {
@@ -653,12 +678,18 @@ export function createTimer(host, services) {
         conflict ? h('div', { role: 'alert', className: 'nt-config-conflict', tabIndex: -1,
           ref: conflictRef },
           h('p', null, T('cfgConflict'), ' ', fieldNames(conflict.fields)),
+          ...conflict.fields.filter(key=>key.startsWith('overrides.')).map(key=>{
+            const date=key.slice(10)
+            return h('div',{key},h('p',null,T('theirDay',{date,value:describeOverride(conflict.current.cfg.schedule?.dateOverrides[date],T)})),
+              h('p',null,T('mineDay',{value:describeOverride(conflict.patch.overrides[date],T)})))
+          }),
           h('div', { className: 'nt-actions' },
             h('button', { className: 'nt-btn', type: 'button', onClick: function () {
               discardDraft(); setConflict(null)
             } }, T('cfgLoadLatest')),
             h('button', { className: 'nt-btn primary', type: 'button', onClick: function () {
               if (window.confirm(T('cfgConfirmOverwrite'))) {
+                setConflict(null)
                 saveChange(conflict.patch, conflict.current, conflict.recovery, conflict.onSaved)
               }
             } }, T('cfgKeepMine')),
@@ -777,6 +808,9 @@ export function createTimer(host, services) {
         ),
 
         showForm ? h(Settings, {
+          model,review:review && h(ImpactReview,{T,impact:review.impact,
+            onCancel:()=>{setReview(null);setFocusRequest({field:'save'})},
+            onSave:decision=>saveChange(review.patch,review.base,review.recovery,review.onSaved,decision)}),
           cfg: cfg,
           T: T,
           now: now,
