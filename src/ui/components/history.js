@@ -88,7 +88,9 @@ export function createHistoryPanel({React,h}, history, overtime) {
     React.useEffect(() => {
       let live = true
       history.listMonth(month).then(data => {
-        if (live) setMonthData(data)
+        if (!live) return
+        if (data.status !== 'saved') { setMonthData(null); setError('hisStorage'); return }
+        setMonthData(data)
       },() => { if (live) setError('hisStorage') })
       return () => { live=false }
     },[month,refresh,reload,hideMoney])
@@ -101,6 +103,7 @@ export function createHistoryPanel({React,h}, history, overtime) {
       setLoadingMore(false)
       history.getDay(selected).then(data => {
         if (live && detailLoad.current === token) {
+          if (data.status !== 'saved') { setDetail(null); setError('hisStorage'); return }
           token.ready=true
           setDetail(data)
         }
@@ -133,6 +136,7 @@ export function createHistoryPanel({React,h}, history, overtime) {
       setLoadingMore(true)
       try {
         const result=await history.getDay(selected,detail.next)
+        if (result.status !== 'saved') { if (detailLoad.current===load) setError('hisStorage'); return }
         if (detailLoad.current === load && result.generation === detail.generation) {
           setDetail(current => {
             if (!current || current.generation !== result.generation || current.next !== detail.next) return current

@@ -15,6 +15,7 @@ export var CSS = [
   /* conversation.input.dock places the chip on its own row above the editor. */
   '.nt-wrap{display:flex;flex-direction:column;align-items:center;gap:8px;font-family:"Kaiti SC","Songti SC",system-ui,sans-serif;box-sizing:border-box;flex:0 1 auto;min-width:0;max-width:100%;align-self:center}',
   '.nt-diagnostic{flex-direction:row;flex-wrap:wrap;padding:4px;color:var(--nt-ink)}',
+  '.nt-diagnostic>[role=alert]{width:100%;overflow-wrap:anywhere}.nt-diagnostic .nt-actions,.nt-panel .nt-actions{flex-wrap:wrap}.nt-diagnostic .nt-btn,.nt-panel .nt-btn,.nt-modal .nt-btn{white-space:normal;overflow-wrap:anywhere;max-width:100%}',
   '.nt-diagnostic textarea,.nt-config-status textarea{max-width:100%;box-sizing:border-box}',
   '.nt-wrap *,.nt-wrap *::before,.nt-wrap *::after{box-sizing:border-box}',
 

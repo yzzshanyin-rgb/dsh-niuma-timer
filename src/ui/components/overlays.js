@@ -102,7 +102,7 @@ export function createOverlays({ React, h, ReactDOM }, layoutDiagnostics, Previe
   function Onboard(props) {
     var T = props.T
     var cfg = props.cfg
-    var state = React.useState(function () { return draftOf(cfg) })
+    var state = React.useState(function () { return props.draftRef.current || draftOf(cfg) })
     var draft = state[0]
     var setDraft = state[1]
     var failedState = React.useState(false)
@@ -118,7 +118,8 @@ export function createOverlays({ React, h, ReactDOM }, layoutDiagnostics, Previe
     }, [])
 
     function patch(key, value) {
-      setDraft(function (previous) { return Object.assign({}, previous, { [key]: value }) })
+      props.draftRef.current = { ...draft, [key]:value }
+      setDraft(props.draftRef.current)
       setFailed(false)
     }
 

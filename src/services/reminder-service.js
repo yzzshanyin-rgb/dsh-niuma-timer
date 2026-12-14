@@ -119,6 +119,7 @@ export function createReminderService(nowAt, environment = globalThis) {
         storageStatus(true)
         if (claimed === 'presented') { localReminders.add(key); return }
       } catch (e) {
+        if (reminderDatabase.state() === 'unsupported') { storageStatus(false); return }
         shared = false
         storageStatus(false)
         if (readLegacyFired(day)[kind] === true) { localReminders.add(key); return }
@@ -143,5 +144,5 @@ export function createReminderService(nowAt, environment = globalThis) {
     }
   }
 
-  return { close: reminderDatabase.close, openReminderDB, deliverReminder, updateLedger, pruneReminderMemory, syncPendingLedger, localReminders, pendingLedgerSync }
+  return { subscribe:reminderDatabase.subscribe, state:reminderDatabase.state, close: reminderDatabase.close, openReminderDB, deliverReminder, updateLedger, pruneReminderMemory, syncPendingLedger, localReminders, pendingLedgerSync }
 }

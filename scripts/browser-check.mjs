@@ -153,7 +153,9 @@ test('Chromium shares configuration, claims and clock resources across the expec
     for (const recovery of ['reset', 'repair']) {
       const blocked = await second.evaluate(([base, recovery]) => timer.commitPatch({}, base.revision, base, recovery), [incompatible, recovery])
       assert.equal(blocked.status, 'blocked')
-      assert.deepEqual(JSON.parse(blocked.current.raw), future)
+      assert(!('raw' in blocked.current))
+      const original = await second.evaluate(base=>timer.exportOriginal(base),incompatible)
+      assert.deepEqual(JSON.parse(original.raw), future)
     }
     await first.evaluate(record => new Promise((resolve, reject) => {
       const request = indexedDB.open('dsh-niuma-timer.data')
@@ -359,7 +361,8 @@ test('Chromium shares configuration, claims and clock resources across the expec
       await page.evaluate(value => localStorage.setItem('dsh-niuma-timer.v1', value), raw)
       const corrupt = await load(page)
       assert.equal(corrupt.state, 'corrupt')
-      assert.equal(corrupt.raw, raw)
+      assert(!('raw' in corrupt))
+      assert.equal((await page.evaluate(base=>timer.exportOriginal(base),corrupt)).raw, raw)
       assert.equal(corrupt.revision, 1)
       assert.equal(corrupt.authoritative, true)
       const reloaded = await page.evaluate(async () => {

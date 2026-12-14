@@ -43,7 +43,7 @@ export function createHistoryService(store, nowAt, environment = globalThis) {
 
   async function listMonth(month) {
     if (!validDateKey(month + '-01')) return { status:'invalid' }
-    return store.withHistory(async (current, save, tx) => {
+    return store.withHistory(async (current, save, tx, access) => {
       const [year, monthNumber] = month.split('-').map(Number)
       const date = new Date(0)
       date.setUTCFullYear(year,monthNumber,0)
@@ -69,7 +69,7 @@ export function createHistoryService(store, nowAt, environment = globalThis) {
           const daily = dayMap.get(date)
           const summary = totalMap.get(date)
           return { date, dayType:daily?.dayType, state:daily?.state, plannedSeconds:daily?.plannedSeconds,
-            ...(current.cfg.hideMoney ? {} : { estimatedIncomeMinor:daily?.estimatedIncomeMinor }),
+            ...(!access.money ? {} : { estimatedIncomeMinor:daily?.estimatedIncomeMinor }),
             overtimeSeconds:summary?.durationSeconds, overtimeCount:summary?.count }
         }) }
     }, 'readonly')
@@ -79,7 +79,7 @@ export function createHistoryService(store, nowAt, environment = globalThis) {
     if (!validDateKey(date) || cursor && (!Number.isSafeInteger(cursor.startedAtMs) || typeof cursor.id !== 'string')) {
       return { status:'invalid' }
     }
-    return store.withHistory(async (current, save, tx) => {
+    return store.withHistory(async (current, save, tx, access) => {
       const lower = cursor ? [date,cursor.startedAtMs,cursor.id] : [date]
       const upper = [date,Number.MAX_SAFE_INTEGER,[]]
       const [daily, overtime, state] = await Promise.all([
@@ -90,7 +90,7 @@ export function createHistoryService(store, nowAt, environment = globalThis) {
       const rows = overtime.slice(0,50)
       const next = overtime.length > 50 ? { startedAtMs:rows.at(-1).startedAtMs, id:rows.at(-1).id } : null
       const record = daily?.state === 'deleted' ? null : daily ?? null
-      if (record && current.cfg.hideMoney) delete record.estimatedIncomeMinor
+      if (record && !access.money) delete record.estimatedIncomeMinor
       return { status:'saved', daily:record, overtime:rows, next, generation:state.generation }
     }, 'readonly')
   }

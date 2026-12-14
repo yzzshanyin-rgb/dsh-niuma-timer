@@ -330,6 +330,9 @@ async function checkResetAfterCorruption(browser,url) {
     await clock(page,at(12,9,10))
     assert.equal((await history(page,'reconcile')).changed,false)
     assert.equal((await history(page,'getDay','2026-12-08')).daily,null)
+    const {estimatedIncomeMinor,...redacted}=settled
+    assert.deepEqual((await history(page,'getDay','2026-12-07')).daily,redacted)
+    assert.equal((await config(page,legacy)).status,'saved')
     assert.deepEqual((await history(page,'getDay','2026-12-07')).daily,settled)
   } finally { await context.close() }
 }

@@ -1,3 +1,4 @@
+import { accessPolicy } from '../core/access.js'
 import { dueReminders, formatBoundary, monthPlan, rosterDay, timelineAt } from '../core/roster.js'
 import { normalizeRoster } from '../core/roster-config.js'
 import { CLIENT_VERSION } from '../version.js'
@@ -26,7 +27,7 @@ import { createOvertimeControls } from './components/overtime.js'
 export function createTimer(host, services) {
   const { React, h, readLocale, subscribeLocale, translate, systemNotify } = host
   const { clock, store, overtime, reminders, history } = services
-  const { loadConfig, commitPatch, readLegacyConfig } = store
+  const { loadConfig, commitPatch, exportOriginal } = store
   const { changeOvertime } = overtime
   const { deliverReminder, localReminders, pendingLedgerSync, syncPendingLedger } = reminders
   const { planClock, subscribeClock } = clock
@@ -46,7 +47,13 @@ export function createTimer(host, services) {
     })
     var snapshot = cfgState[0], setSnapshot = cfgState[1]
     var cfg = snapshot.cfg
-    var trusted = snapshot.state === 'valid'
+    const [mainIO,setMainIO] = React.useState('loading')
+    const [reminderIO,setReminderIO] = React.useState('loading')
+    const guideDraft = React.useRef(null)
+    const configRequest = React.useRef(0)
+    const ledgerRequest = React.useRef(0)
+    const access = accessPolicy(snapshot,mainIO,reminderIO)
+    const trusted = access.valid
     var openState = React.useState(false)
     var open = openState[0]
     var setOpen = openState[1]
@@ -223,7 +230,7 @@ export function createTimer(host, services) {
       planClock(clock.now())
       if (document.visibilityState === 'visible') { setTick(clock.now()) }
       reminderTick.current()
-    }, [cfg, ready, open])
+    }, [cfg, ready, open, reminderIO])
 
     var localeState = React.useState(readLocale)
     var locale = localeState[0]
@@ -256,7 +263,7 @@ export function createTimer(host, services) {
     }[r.status]
     var stampClass = 'nt-stamp' + (r.status === 'break' ? ' blue' : r.status === 'off' ? ' green'
       : r.status === 'working' ? '' : ' grey')
-    var moneyHidden = cfg.hideMoney === true
+    var moneyHidden = !access.money
     var nt = resolveTheme(cfg.theme, sysDark)
     var subLine = r.incomeIssue ? T(r.incomeIssue)
       : r.status === 'rest' ? T('restLine')
@@ -272,7 +279,7 @@ export function createTimer(host, services) {
       : null
 
     React.useEffect(function () {
-      if (ready) {
+      if (ready && access.business) {
         refreshOvertime()
         refreshHistory()
       }
@@ -292,9 +299,10 @@ export function createTimer(host, services) {
       if (assessActivity(overtime,cfg,tick,drift)==='needsConfirmation') refreshOvertime(drift)
     }, [tick,overtime,cfg])
 
-    function acceptConfig(saved, keepDraft) {
+    function acceptConfig(saved, keepDraft, revalidated) {
       var previous = snapshotRef.current
-      if (saved.revision < previous.revision && saved.state !== 'corrupt' && saved.state !== 'unsupported') { return }
+      if (!saved) return
+      if (!revalidated && saved.revision < previous.revision && !keepDraft && !['corrupt','unsupported'].includes(saved.state) && ready) return
       var edited = !sameDraft(draftRef.current, draftOf(draftBase.current.cfg))
       if (!edited && !keepDraft) {
         draftBase.current = saved
@@ -306,39 +314,57 @@ export function createTimer(host, services) {
       snapshotRef.current = saved
       setSnapshot(saved)
       setProblem(saved.state === 'unavailable' ? 'storageUnavailable' : '')
-      if (saved.state !== 'empty' || saved.cfg.onboard === 'skipped') { setShowGuide(false) }
+      if (saved.state !== 'empty' || saved.cfg.onboard === 'skipped') { setShowGuide(false); guideDraft.current = null }
     }
 
+    function mask(reason) {
+      configRequest.current++
+      const clear = () => {
+        setReady(false)
+        setMainIO(reason)
+        setShowGuide(false)
+        setBanner(null)
+        setToast(null)
+        resetMask()
+      }
+      if (mounted.current && host.ReactDOM?.flushSync && snapshotRef.current.authoritative) host.ReactDOM.flushSync(clear)
+      else clear()
+    }
     async function refreshConfig() {
-      var version = mountVersion.current
-      function live() { return mounted.current && version === mountVersion.current }
+      mask('loading')
+      const id = configRequest.current
+      const live = () => mounted.current && id === configRequest.current
       try {
-        var saved = await loadConfig(true)
-        if (!live()) { return }
-        if (saved.state === 'unavailable') {
-          setProblem('storageUnavailable')
-          setShowGuide(false)
-        } else {
-          acceptConfig(saved)
-          setShowGuide(saved.state === 'empty' && saved.cfg.onboard === 'none' && !openedRef.current)
-        }
-      } catch (e) {
-        if (live()) {
-          if (snapshotRef.current.revision === 0 && snapshotRef.current.raw === undefined) {
-            var legacy = readLegacyConfig()
-            if (legacy.state !== 'unavailable') { acceptConfig(legacy) }
-          }
-          setProblem('storageUnavailable')
-          setShowGuide(false)
-        }
-      } finally {
-        if (live()) { setReady(true) }
+        const saved = await loadConfig(true)
+        if (!live()) return
+        if (saved.state === 'unavailable') { mask('unavailable'); return }
+        acceptConfig(saved,false,true)
+        setMainIO('ready')
+        setReady(true)
+        setShowGuide(saved.authoritative && saved.state === 'empty' && saved.cfg.onboard === 'none' && !openedRef.current)
+      } catch {
+        if (live()) mask(store.mainIO() === 'unsupported' ? 'unsupported' : 'unavailable')
       }
     }
 
+    async function checkLedger() {
+      const id = ++ledgerRequest.current
+      setReminderIO('loading')
+      try { await reminders.openReminderDB() } catch { /* IO state distinguishes newer data. */ }
+      if (mounted.current && ledgerRequest.current === id) {
+        setReminderIO(reminders.state())
+        ledgerHealthy[1](reminders.state()==='ready')
+      }
+    }
     React.useEffect(function () {
       mounted.current = true
       mountVersion.current++
+      const offMain = store.subscribe(({ reason }) => {
+        if (reason === 'unavailable' || reason === 'unsupported' && store.mainIO() !== 'ready') mask(reason)
+        else refreshConfig()
+      })
+      const offLedger = reminders.subscribe(checkLedger)
+      checkLedger()
       function onHistorySignal() {
         refreshConfig()
         refreshOvertime()
@@ -359,7 +385,7 @@ export function createTimer(host, services) {
         else if (event.key === OVERTIME_SIGNAL) { refreshOvertime() }
         else if (event.key === DATA_SIGNAL) { refreshConfig() }
       }
-      function resetClockSample() { clockSample.current = null }
+      function resetClockSample() { clockSample.current = null; if (!document.hidden) onResume() }
       function onResume() {
         clockSample.current = null
         setHistoryRevision(value=>value+1)
@@ -374,6 +400,10 @@ export function createTimer(host, services) {
       refreshConfig()
       return function () {
         mounted.current = false
+        configRequest.current++
+        ledgerRequest.current++
+        offMain()
+        offLedger()
         window.removeEventListener('storage', onStorage)
         window.removeEventListener('focus', onResume)
         window.removeEventListener('pageshow', onResume)
@@ -405,7 +435,7 @@ export function createTimer(host, services) {
 
     async function refreshHistory() {
       const plan = historySchedule.current
-      if (!mounted.current || plan.pending) return
+      if (!mounted.current || plan.pending || !access.business) return
       plan.pending = true
       // While a transaction is pending the shared clock must use its normal cadence.
       plan.next = Infinity
@@ -415,6 +445,7 @@ export function createTimer(host, services) {
         let result = await history.reconcile(plan.generation)
         if (result.status==='conflict' && live()) result = await history.reconcile()
         if (!live()) return
+        if (result.status==='blocked') return
         plan.generation = result.generation
         setHistoryError(false)
         const next = new Date(clock.now())
@@ -432,6 +463,7 @@ export function createTimer(host, services) {
     historyTick.current = at => { if (at >= historySchedule.current.next) refreshHistory() }
 
     function acceptOvertime(result) {
+      if (!result.record) return
       overtimeState[1](previous => !previous || result.record.revision > previous.revision ? result.record : previous)
       if (result.status !== 'saved') return
       try { channel.current?.postMessage(OVERTIME_SIGNAL) } catch {}
@@ -439,7 +471,7 @@ export function createTimer(host, services) {
     }
 
     async function refreshOvertime(drift = false) {
-      if (!mounted.current || overtimePending.current) return
+      if (!mounted.current || overtimePending.current || !access.business) return
       const version = mountVersion.current
       try {
         const result = await changeOvertime('recover',undefined,undefined,{ clockDrift:drift })
@@ -485,7 +517,7 @@ export function createTimer(host, services) {
       }
     })
 
-    const overtimeControls = ready ? h(OvertimeControls,{ T,activity:overtime,tick,now:clock.now,
+    const overtimeControls = ready && access.business ? h(OvertimeControls,{ T,activity:overtime,tick,now:clock.now,
       canStart:canStart && !problem,busy:overtimeBusy,error:overtimeError[0],mutate:mutateOvertime }) : null
 
     function boundary(at, serviceDate) {
@@ -521,9 +553,13 @@ export function createTimer(host, services) {
     const lastLedgerSync = React.useRef(0)
     reminderTick.current = function () {
       const at = clock.now()
+      if (!ready || !access.remind) return
+      const check = configRequest.current
+      const ledger = ledgerRequest.current
       const candidates = ready ? reminderCandidates(snapshotRef.current, at) : []
       const version = mountVersion.current
-      const live = () => mounted.current && version === mountVersion.current
+      const live = () => mounted.current && version === mountVersion.current &&
+        check === configRequest.current && ledger === ledgerRequest.current
       const storageStatus = healthy => { if (live()) ledgerHealthy[1](healthy) }
       const valid = candidates.filter(candidate => !localReminders.has(candidate.day + ':' + candidate.kind))
       const recent = lastReminderCheck.current
@@ -628,8 +664,10 @@ export function createTimer(host, services) {
       retryWrite.current = null
       busy.current = true
       try {
+        const request = configRequest.current
         var result = await commitPatch(patch, base.revision, base, recovery)
-        if (!mounted.current) { return false }
+        if (!mounted.current || request !== configRequest.current) return false
+        if (result.status === 'blocked') { refreshConfig(); return false }
         if (result.status === 'conflict') {
           acceptConfig(result.current, true)
           setShowGuide(false)
@@ -782,16 +820,22 @@ export function createTimer(host, services) {
       return saveChange({ onboard: 'skipped' }, snapshot, null, function () { setShowGuide(false) })
     }
 
-    function downloadRaw() {
-      if (snapshot.raw == null || !window.confirm(T('cfgBackupConfirm'))) { return }
-      var url = URL.createObjectURL(new Blob([snapshot.raw], { type: 'application/json' }))
-      var link = document.createElement('a')
-      link.href = url
-      link.download = 'niuma-timer-config-backup.json'
-      document.body.appendChild(link)
-      link.click()
-      link.remove()
-      URL.revokeObjectURL(url)
+    async function downloadRaw() {
+      if (!snapshot.sourceId || !window.confirm(T('cfgBackupConfirm'))) return
+      const request = configRequest.current
+      try {
+        const result = await exportOriginal(snapshot)
+        if (request !== configRequest.current) return
+        if (result.status !== 'saved') { setProblem('faultChanged'); return }
+        const url = URL.createObjectURL(new Blob([result.raw], { type:'application/json' }))
+        const link = document.createElement('a')
+        try {
+          link.href = url
+          link.download = 'niuma-timer-config-backup.json'
+          document.body.appendChild(link)
+          link.click()
+        } finally { link.remove(); URL.revokeObjectURL(url) }
+      } catch { mask('unavailable') }
     }
 
     async function resetConfiguration() {
@@ -822,7 +866,7 @@ export function createTimer(host, services) {
           ? h('p', { className: 'nt-pv-warn', role: 'status' }, T(snapshot.state === 'corrupt' ? 'cfgCorrupt' : 'cfgInvalid'),
             snapshot.issues?.length ? ' ' + fieldNames(snapshot.issues) : '') : null,
         snapshot.state === 'unsupported' ? h('p', { className: 'nt-pv-warn', role: 'status' }, T('cfgUnsupported')) : null,
-        problem || snapshot.state === 'unsupported' ? h(DiagnosticCopy, { T: T,
+        problem || access.repair || snapshot.state === 'unsupported' ? h(DiagnosticCopy, { T: T,
           code: snapshot.state === 'unsupported' ? 'CONFIG_UNSUPPORTED' : 'CONFIG_UNAVAILABLE',
           storage: snapshot.state === 'unsupported' ? 'unsupported' : 'unavailable' }) : null,
         newer ? h('p', { role: 'status' }, T('cfgNewer')) : null,
@@ -835,7 +879,7 @@ export function createTimer(host, services) {
           } }, T('cfgRetrySave')) : null,
           snapshot.state !== 'unsupported'
             ? h('button', { className: 'nt-btn', type: 'button', onClick: repairEstimate }, T('fixSettings')) : null,
-          snapshot.raw != null ? h('button', { className: 'nt-btn', type: 'button', onClick: downloadRaw }, T('cfgBackup')) : null,
+          snapshot.sourceId ? h('button', { className: 'nt-btn', type: 'button', onClick: downloadRaw }, T('cfgBackup')) : null,
           snapshot.state === 'invalid' || snapshot.state === 'corrupt'
             ? h('button', { className: 'nt-btn', type: 'button', onClick: resetConfiguration }, T('cfgReset')) : null),
         conflict ? h('div', { role: 'alert', className: 'nt-config-conflict', tabIndex: -1,
@@ -900,10 +944,11 @@ export function createTimer(host, services) {
         ),
 
         recoveryControls,
-        !ledgerHealthy[0] ? h('div', null,
-          h('p', { className: 'nt-err', role: 'status' }, T('remLocalOnly')),
+        reminderIO !== 'ready' || !ledgerHealthy[0] ? h('div', null,
+          h('p', { className: 'nt-err', role: 'status' }, T(reminderIO==='unsupported'?'remFuture':reminderIO==='loading'?'remChecking':'remLocalOnly')),
+          h('button',{className:'nt-btn',type:'button',onClick:checkLedger},T('retry')),
           h(DiagnosticCopy, { T: T, code: 'REMINDER_LOCAL', storage: 'unavailable' })) : null,
-        isSample ? h('details', { className: 'nt-pv' },
+        snapshot.state==='empty' ? h('details', { className: 'nt-pv' },
           h('summary', null, T('cfgSample')),
           h('p', { className: 'nt-note' }, T('cfgSession')),
           h(Preview, { T: T, cfg: cloneDefaults(), draft: draftOf(cloneDefaults()), now: now, hideMoney: moneyHidden, isSample: true }))
@@ -996,7 +1041,7 @@ export function createTimer(host, services) {
           T: T,
           onChange: applyNotify
         }) : null,
-        showHistory ? h(HistoryPanel,{ T,today:todayKey,hideMoney:moneyHidden,
+        showHistory && access.business ? h(HistoryPanel,{ T,today:todayKey,hideMoney:moneyHidden,
           refresh:historyRevision + ':' + snapshot.revision,notify:historyChanged }) : null,
         historyError ? h('div',null,h('p',{ className:'nt-err',role:'status' },T('hisStorage')),
           h(DiagnosticCopy,{ T,code:'HISTORY_WRITE',storage:'unavailable' })) : null,
@@ -1034,6 +1079,7 @@ export function createTimer(host, services) {
         nt: nt,
         cfg: cfg,
         now: now,
+        draftRef:guideDraft,
         onFinish: finishGuide,
         onSkip: skipGuide
       })
@@ -1052,8 +1098,19 @@ export function createTimer(host, services) {
       })
       : null
 
+    if (mainIO === 'loading') return h('span',{ className:'nt-placeholder','aria-hidden':true },'—')
+    if (!access.business && !access.repair) {
+      const future = access.reason === 'unsupported'
+      return h('div',{ className:'nt-wrap nt-diagnostic','data-nt':nt },
+        h('span',{role:'alert'},T(future?'mainFuture':'mainFailed')),
+        h('div',{className:'nt-actions'},
+          h('button',{className:'nt-btn',type:'button',onClick:refreshConfig},T('retry')),
+          h(DiagnosticCopy,{ T,code:future?'CONFIG_UNSUPPORTED':'CONFIG_UNAVAILABLE',storage:access.reason }),
+          snapshot.sourceId && mainIO==='ready' ? h('button',{className:'nt-btn',type:'button',onClick:downloadRaw},T('cfgBackup')) : null),
+        problem==='faultChanged' ? h('span',{role:'alert'},T(problem)) : null)
+    }
     // 一键隐藏：胶囊整体不渲染，只在右下角留一个极小圆点把它们叫回来。
-    if (cfg.hidden) {
+    if (cfg.hidden && !access.repair) {
       return h(React.Fragment, null,
         h('button', {
           className: 'nt-dot-restore',

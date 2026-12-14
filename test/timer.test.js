@@ -40,15 +40,15 @@ function loadTimer(globals = {}) {
 
 const monday = (hour, minute = 0) => new Date(2026, 10, 30, hour, minute)
 
-test('STB-T10 diagnostics serialize only known codes and capability flags', () => {
+test('STB-T10 diagnostics serialize only the NT-01 diagnostic allowlist', () => {
   const { diagnosticData } = loadTimer()
   const sensitive = 'salary=98765.43, path=/secret, message=private'
   const safe = diagnosticData(sensitive, sensitive, 2)
-  assert.deepEqual(Object.keys(safe).sort(), ['capabilities', 'errorCode', 'hostVersion', 'platform', 'pluginVersion', 'retryCount', 'storage'])
-  assert.equal(safe.hostVersion, null)
+  assert.deepEqual(Object.keys(safe).sort(), ['database', 'errorCode', 'pluginVersion', 'retryable'])
+  assert.equal(safe.database,'main')
   assert.equal(safe.errorCode, 'UNKNOWN')
-  assert.equal(safe.storage, 'unknown')
-  assert.equal(safe.retryCount, 2)
+  assert.equal(safe.retryable,true)
+  assert.equal(diagnosticData('REMINDER_LOCAL','unsupported').retryable,false)
   assert(!JSON.stringify(safe).includes(sensitive))
 })
 

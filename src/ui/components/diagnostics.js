@@ -7,13 +7,9 @@ export function createDiagnostics({ React, h, ReactDOM }, version, environment =
     var errorCodes = ['RENDER_FAILED', 'LAYOUT_OBSERVER', 'CONFIG_UNAVAILABLE', 'CONFIG_UNSUPPORTED', 'OVERTIME_WRITE', 'REMINDER_LOCAL', 'HISTORY_WRITE']
     return {
       pluginVersion: version,
-      hostVersion: null,
-      platform: typeof environment.navigator === 'object' && /\bElectron\//.test(environment.navigator.userAgent) ? 'desktop' : 'web',
-      capabilities: { portal: !!ReactDOM, resizeObserver: typeof environment.ResizeObserver === 'function',
-        indexedDB: typeof environment.indexedDB !== 'undefined', broadcastChannel: typeof environment.BroadcastChannel === 'function' },
-      storage: ['unknown', 'available', 'unavailable', 'unsupported'].includes(storage) ? storage : 'unknown',
-      errorCode: errorCodes.includes(code) ? code : 'UNKNOWN',
-      retryCount: Number.isSafeInteger(retries) && retries >= 0 ? retries : 0
+      database:code === 'REMINDER_LOCAL' ? 'reminder' : 'main',
+      errorCode:errorCodes.includes(code) ? code : 'UNKNOWN',
+      retryable:storage !== 'unsupported'
     }
   }
 

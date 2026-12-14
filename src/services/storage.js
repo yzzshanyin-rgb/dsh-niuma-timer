@@ -1,3 +1,4 @@
+import { accessPolicy } from '../core/access.js'
 import { blankConfig, isObject } from '../core/config.js'
 import { mergeConfigPatch, patchConflicts, persistedConfig, rosterSnapshot, sameConfig } from './roster-config-store.js'
 import { database } from './database.js'
@@ -19,11 +20,34 @@ export function createConfigStore(now, environment = globalThis) {
     if (raw === null) { return { cfg: blankConfig(), state: 'empty', revision: 0, raw: null } }
     try {
       var saved = JSON.parse(raw)
+      if (saved?.schemaVersion !== undefined && ![1,2,3].includes(saved.schemaVersion)) {
+        return { cfg:blankConfig(), state:'unsupported', revision:0, raw }
+      }
       if (isObject(saved)) { return rosterSnapshot(saved, 0, raw, new Date(now())) }
     } catch (e) { /* Preserve the original value for recovery. */ }
     return { cfg: blankConfig(), state: 'corrupt', revision: 0, raw: raw }
   }
   var configDB = database(DATA_DB, createHistoryStores, environment, 2)
+
+  // Keep the fault source private and only while repair/export can still use it.
+  let fault, sequence = 0
+  function snapshotOf(current) {
+    const { raw, ...snapshot } = current
+    if (!['corrupt','invalid','unsupported'].includes(current.state) || raw == null) {
+      fault = null
+      return snapshot
+    }
+    if (!fault || fault.raw !== raw || fault.revision !== current.revision) {
+      fault = { raw, revision:current.revision, id:++sequence }
+    }
+    return { ...snapshot, sourceId:fault.id }
+  }
+  const blocked = reason => ({ status:'blocked',reason })
+  const listeners = new Set()
+  function invalidate(reason) {
+    for (const listener of listeners) listener({ name:DATA_DB, reason, generation:configDB.generation() })
+  }
+  configDB.subscribe(event => { fault = null; invalidate(event.reason) })
 
   function openConfigTransaction(db, mode, operate, history = false) {
     return new Promise(function (resolve, reject) {
@@ -49,21 +73,33 @@ export function createConfigStore(now, environment = globalThis) {
                 value.revision < 1 || !isObject(value.payload)) {
               current = { cfg: blankConfig(), state: 'corrupt', revision: 0, raw: JSON.stringify(value), authoritative: true }
             } else {
-              current = rosterSnapshot(value.payload, value.revision, JSON.stringify(value.payload), new Date(now()))
+              current = rosterSnapshot(value.payload, value.revision, undefined, new Date(now()))
+              if (!['valid','empty'].includes(current.state)) current.raw = JSON.stringify(value)
+              if (current.state !== 'unsupported' && previous !== undefined &&
+                  (previous?.state !== 'migrated' || !Number.isSafeInteger(previous.revision) ||
+                   previous.revision < 1 || previous.revision > value.revision ||
+                   (value.schemaVersion === 3 && previous.revision !== value.revision))) {
+                current = { cfg:blankConfig(), revision:value.revision, state:'corrupt', raw:JSON.stringify({ value,previous }) }
+              }
               if (value.schemaVersion === 2 && ['valid', 'empty'].includes(current.state)) current.needsUpgrade = true
               current.authoritative = true
             }
+          } else if (previous !== undefined && (!Number.isSafeInteger(previous?.revision) || previous.revision < 1 ||
+              !['reset','needs-repair'].includes(previous.state) ||
+              previous.state === 'needs-repair' && typeof previous.raw !== 'string')) {
+            current = { cfg:blankConfig(), state:'corrupt', revision:0, raw:JSON.stringify(previous), authoritative:true }
           } else if (previous && previous.state === 'reset') {
             current = { cfg: blankConfig(), state: 'empty', revision: previous.revision, authoritative: true }
           } else if (previous && previous.state === 'needs-repair') {
             current = parseLegacyConfig(previous.raw)
+            if (['valid','empty'].includes(current.state)) current.state = 'corrupt'
             current.revision = previous.revision
             current.authoritative = true
           } else {
             current = readLegacyConfig()
           }
           function save(cfg, state) {
-            var revision = current.revision + 1
+            var revision = Math.max(current.revision, Number.isSafeInteger(previous?.revision) ? previous.revision : 0) + 1
             var marker = { state: state, sourceVersion: value?.schemaVersion || 1, revision: revision }
             if (value?.schemaVersion === 2) {
               meta.put({ record: value, previous: previous ?? null, migratedAt: now() }, 'backup-schema-2')
@@ -72,15 +108,14 @@ export function createConfigStore(now, environment = globalThis) {
               // Preserve the original value for export and repair without treating it as valid config.
               marker.raw = current.raw
               meta.put(marker, 'migration')
-              return Object.assign({}, current, { revision: revision, authoritative: true })
+              return snapshotOf({ ...current, revision, authoritative:true })
             }
             if (state === 'reset') { store.delete('current') }
             else { store.put({ schemaVersion: 3, revision: revision, updatedAt: now(), payload: persistedConfig(cfg) }, 'current') }
             meta.put(marker, 'migration')
-            return Object.assign(rosterSnapshot(persistedConfig(cfg), revision,
-              state === 'reset' ? null : JSON.stringify(persistedConfig(cfg)), new Date(now())), { authoritative: true })
+            return snapshotOf({ ...rosterSnapshot(persistedConfig(cfg), revision, undefined, new Date(now())), authoritative:true })
           }
-          const valueOrPromise = operate(current, save, tx)
+          const valueOrPromise = operate(snapshotOf(current), save, tx, current.raw)
           if (valueOrPromise instanceof Promise) {
             valueOrPromise.then(value => { result = value }, error => {
               failure = error
@@ -93,9 +128,24 @@ export function createConfigStore(now, environment = globalThis) {
   }
 
   async function loadConfig(migrate) {
+    try { return await readConfig(migrate) }
+    catch (error) {
+      invalidate(configDB.state() === 'unsupported' ? 'unsupported' : 'unavailable')
+      throw error
+    }
+  }
+
+  async function exportOriginal(base) {
+    const db = await configDB.open()
+    return openConfigTransaction(db,'readonly',(current,save,tx,raw) =>
+      current.sourceId && current.sourceId === base.sourceId && current.revision === base.revision
+        ? { status:'saved',raw } : { status:'conflict' })
+  }
+
+  async function readConfig(migrate) {
     var db = await configDB.open()
     return openConfigTransaction(db, migrate ? 'readwrite' : 'readonly', function (current, save) {
-      if (!migrate || current.state === 'unavailable') { return current }
+      if (!migrate || ['unavailable','unsupported'].includes(current.state)) { return current }
       if (current.needsUpgrade) return save(current.cfg, 'migrated')
       if (current.authoritative) return current
       var state = current.state === 'invalid' || current.state === 'corrupt' ? 'needs-repair' : 'migrated'
@@ -104,19 +154,17 @@ export function createConfigStore(now, environment = globalThis) {
   }
 
   async function commitPatch(patch, baseRev, baseValues, recovery) {
-    var db = await configDB.open()
+    let db
+    try { db = await configDB.open() } catch { return blocked(configDB.state()) }
     return openConfigTransaction(db, 'readwrite', async function (current, save, tx) {
-      if (current.state === 'unsupported') { return { status: 'blocked', current: current } }
-      var changedSource = current.state === 'corrupt' || baseValues.state === 'corrupt' ||
-        current.revision === 0 && baseRev === 0
-      var conflicts = patchConflicts(current.cfg, baseValues.cfg, patch)
-      if (changedSource && current.raw !== baseValues.raw && (recovery || current.state === 'corrupt' || baseValues.state === 'invalid')) {
-        conflicts.push('config')
+      const access = accessPolicy(current,configDB.state())
+      if (!access.business && !(access.repair && ['reset','repair'].includes(recovery))) {
+        return { ...blocked(access.reason),current }
       }
+      const conflicts = patchConflicts(current.cfg, baseValues.cfg, patch)
+      if ((current.sourceId || baseValues.sourceId) && current.sourceId !== baseValues.sourceId) conflicts.push('config')
       if (recovery && current.revision !== baseRev && !conflicts.includes('config')) { conflicts.push('config') }
       if (conflicts.length) { return { status: 'conflict', current: current, fields: conflicts } }
-      if (current.state === 'unavailable' || current.state === 'corrupt' && !recovery ||
-          current.state === 'invalid' && !recovery) { return { status: 'blocked', current: current } }
       if (Object.prototype.hasOwnProperty.call(patch, 'historyEnabled')) return { status:'blocked', current }
       const at = new Date(now())
       if (recovery === 'reset') {
@@ -148,9 +196,17 @@ export function createConfigStore(now, environment = globalThis) {
   }
 
   async function withHistory(operate, mode = 'readwrite') {
-    const db = await configDB.open()
-    return openConfigTransaction(db, mode, operate, true)
+    let db
+    try { db = await configDB.open() } catch { return blocked(configDB.state()) }
+    const result = await openConfigTransaction(db,mode,(current,save,tx) => {
+      const access = accessPolicy(current,configDB.state())
+      return access.business ? operate(current, save, tx, access) : blocked(access.reason)
+    },true)
+    if (result?.status === 'blocked' && result.reason) invalidate(result.reason)
+    return result
   }
 
-  return { readLegacyConfig, loadConfig, commitPatch, withHistory, close:configDB.close }
+  return { readLegacyConfig:()=>snapshotOf(readLegacyConfig()), loadConfig, commitPatch, withHistory, exportOriginal, mainIO:configDB.state,
+    subscribe(listener) { listeners.add(listener); return () => listeners.delete(listener) },
+    close() { fault=null; configDB.close() } }
 }

@@ -30,6 +30,15 @@ var niumaClient = (() => {
   // src/locale/strings.js
   var STR = {
     zh: {
+      unsupported: "\u8BF7\u66F4\u65B0\u63D2\u4EF6",
+      unavailable: "\u6682\u65F6\u65E0\u6CD5\u8BFB\u53D6\u8BBE\u7F6E",
+      mainFuture: "\u672C\u673A\u6570\u636E\u7248\u672C\u8F83\u65B0\uFF0C\u8BF7\u66F4\u65B0\u63D2\u4EF6",
+      mainFailed: "\u6682\u65F6\u8BFB\u4E0D\u5230\u672C\u673A\u8BBE\u7F6E\uFF0C\u91D1\u989D\u5DF2\u9690\u85CF",
+      retry: "\u91CD\u8BD5",
+      reminderPaused: "\u63D0\u9192\u5DF2\u6682\u505C",
+      remFuture: "\u63D0\u9192\u6570\u636E\u7248\u672C\u8F83\u65B0\uFF0C\u63D0\u9192\u5DF2\u6682\u505C",
+      remChecking: "\u6B63\u5728\u68C0\u67E5\u63D0\u9192\u6570\u636E",
+      faultChanged: "\u539F\u4EF6\u5DF2\u66F4\u6539\uFF0C\u8BF7\u91CD\u8BD5\u5E76\u6838\u5BF9",
       hisTitle: "\u5386\u53F2\u8BB0\u5F55",
       hisPrivacy: "\u8BB0\u5F55\u4EC5\u4FDD\u5B58\u5728\u672C\u673A\uFF0C\u5305\u542B\u8BA1\u5212\u5DE5\u65F6\u3001\u6536\u5165\u9884\u4F30\u548C\u4E3B\u52A8\u786E\u8BA4\u7684\u52A0\u73ED\u3002\u4E0D\u4F1A\u91C7\u96C6\u5B9E\u9645\u51FA\u52E4\uFF0C\u4E5F\u4E0D\u4F1A\u8865\u5F55\u8FC7\u53BB\u672A\u8BB0\u5F55\u7684\u65E5\u671F\u3002",
       hisCollect: "\u91C7\u96C6\u5386\u53F2\u8BB0\u5F55",
@@ -346,6 +355,15 @@ var niumaClient = (() => {
       remAtEnd: "\u5230\u8BA1\u5212\u4E0B\u73ED\u65F6\u95F4\u4E86\uFF08{t}\uFF09"
     },
     en: {
+      unsupported: "Update the plugin",
+      unavailable: "Settings unavailable",
+      mainFuture: "Newer local data. Update the plugin.",
+      mainFailed: "Settings unavailable. Amounts are hidden.",
+      retry: "Retry",
+      reminderPaused: "Reminders paused",
+      remFuture: "Newer reminder data. Reminders paused.",
+      remChecking: "Checking reminder data",
+      faultChanged: "Original changed. Retry and review.",
       hisTitle: "History",
       hisPrivacy: "History is stored locally and includes planned hours, earnings estimates and overtime you confirm. It does not track attendance or fill in dates that were never recorded.",
       hisCollect: "Record history",
@@ -2150,7 +2168,7 @@ var niumaClient = (() => {
     }
     async function listMonth(month) {
       if (!validDateKey(month + "-01")) return { status: "invalid" };
-      return store.withHistory(async (current, save, tx) => {
+      return store.withHistory(async (current, save, tx, access) => {
         const [year, monthNumber] = month.split("-").map(Number);
         const date = /* @__PURE__ */ new Date(0);
         date.setUTCFullYear(year, monthNumber, 0);
@@ -2184,7 +2202,7 @@ var niumaClient = (() => {
               dayType: daily2?.dayType,
               state: daily2?.state,
               plannedSeconds: daily2?.plannedSeconds,
-              ...current.cfg.hideMoney ? {} : { estimatedIncomeMinor: daily2?.estimatedIncomeMinor },
+              ...!access.money ? {} : { estimatedIncomeMinor: daily2?.estimatedIncomeMinor },
               overtimeSeconds: summary?.durationSeconds,
               overtimeCount: summary?.count
             };
@@ -2196,7 +2214,7 @@ var niumaClient = (() => {
       if (!validDateKey(date) || cursor && (!Number.isSafeInteger(cursor.startedAtMs) || typeof cursor.id !== "string")) {
         return { status: "invalid" };
       }
-      return store.withHistory(async (current, save, tx) => {
+      return store.withHistory(async (current, save, tx, access) => {
         const lower = cursor ? [date, cursor.startedAtMs, cursor.id] : [date];
         const upper = [date, Number.MAX_SAFE_INTEGER, []];
         const [daily, overtime, state] = await Promise.all([
@@ -2207,7 +2225,7 @@ var niumaClient = (() => {
         const rows = overtime.slice(0, 50);
         const next = overtime.length > 50 ? { startedAtMs: rows.at(-1).startedAtMs, id: rows.at(-1).id } : null;
         const record2 = daily?.state === "deleted" ? null : daily ?? null;
-        if (record2 && current.cfg.hideMoney) delete record2.estimatedIncomeMinor;
+        if (record2 && !access.money) delete record2.estimatedIncomeMinor;
         return { status: "saved", daily: record2, overtime: rows, next, generation: state.generation };
       }, "readonly");
     }
@@ -2665,66 +2683,88 @@ var niumaClient = (() => {
 
   // src/services/database.js
   function database(name, createStores, environment = globalThis, version = 1) {
-    var opening;
-    return {
-      open: function() {
-        if (opening) {
-          return opening;
+    let opening, generation = 0, state = "loading";
+    const listeners = /* @__PURE__ */ new Set();
+    function invalidate(connection, reason) {
+      generation++;
+      opening = null;
+      state = reason;
+      connection?.close();
+      for (const notify of listeners) notify({ name, generation, reason });
+    }
+    function open() {
+      if (opening) return opening;
+      const epoch = generation;
+      let blocked = false;
+      let versionError = false;
+      const pending = new Promise((resolve, reject) => {
+        let request, upgradeFailure;
+        try {
+          request = environment.indexedDB.open(name, version);
+        } catch (error) {
+          versionError = error.name === "VersionError";
+          reject(error);
+          return;
         }
-        var requestPromise = new Promise(function(resolve, reject) {
-          var request = environment.indexedDB.open(name, version);
-          var blocked = false;
-          var upgradeFailure;
-          request.onupgradeneeded = function(event) {
-            try {
-              createStores(request.result, event.oldVersion);
-            } catch (error) {
-              upgradeFailure = error;
-              request.transaction.abort();
-            }
-          };
-          request.onerror = function() {
-            reject(upgradeFailure || request.error);
-          };
-          request.onblocked = function() {
-            blocked = true;
-            reject(new Error("IndexedDB upgrade blocked"));
-          };
-          request.onsuccess = function() {
-            var db = request.result;
-            if (blocked) {
-              db.close();
-              return;
-            }
-            function clear() {
-              if (opening === requestPromise) {
-                opening = null;
-              }
-            }
-            db.onclose = clear;
-            db.onversionchange = function() {
-              db.close();
-              clear();
-            };
-            resolve(db);
-          };
-        });
-        opening = requestPromise;
-        requestPromise.catch(function() {
-          if (opening === requestPromise) {
-            opening = null;
+        request.onupgradeneeded = (event) => {
+          if (blocked || epoch !== generation) {
+            request.transaction.abort();
+            return;
           }
-        });
-        return requestPromise;
-      },
-      close: function() {
-        if (opening) {
-          opening.then(function(db) {
+          try {
+            createStores(request.result, event.oldVersion);
+          } catch (error) {
+            upgradeFailure = error;
+            request.transaction.abort();
+          }
+        };
+        request.onerror = () => {
+          versionError = !upgradeFailure && request.error?.name === "VersionError";
+          reject(upgradeFailure || request.error);
+        };
+        request.onblocked = () => {
+          blocked = true;
+          reject(Error("IndexedDB upgrade blocked"));
+        };
+        request.onsuccess = () => {
+          const db = request.result;
+          if (blocked || epoch !== generation) {
             db.close();
-          }, function() {
-          });
-        }
+            reject(Error("Stale connection"));
+            return;
+          }
+          db.onclose = () => {
+            if (opening === pending) invalidate(null, "unavailable");
+          };
+          db.onversionchange = () => {
+            if (opening === pending) invalidate(db, "loading");
+          };
+          state = "ready";
+          resolve(db);
+        };
+      });
+      opening = pending;
+      pending.catch(() => {
+        if (opening !== pending) return;
+        state = versionError ? "unsupported" : "unavailable";
         opening = null;
+      });
+      return pending;
+    }
+    return {
+      open,
+      state: () => state,
+      generation: () => generation,
+      subscribe(listener) {
+        listeners.add(listener);
+        return () => listeners.delete(listener);
+      },
+      close() {
+        generation++;
+        opening?.then((db) => db.close(), () => {
+        });
+        opening = null;
+        state = "loading";
       }
     };
   }
@@ -2869,6 +2909,10 @@ var niumaClient = (() => {
             return;
           }
         } catch (e) {
+          if (reminderDatabase.state() === "unsupported") {
+            storageStatus(false);
+            return;
+          }
           shared = false;
           storageStatus(false);
           if (readLegacyFired(day)[kind] === true) {
@@ -2900,7 +2944,26 @@ var niumaClient = (() => {
         ongoingReminders.delete(key);
       }
     }
-    return { close: reminderDatabase.close, openReminderDB, deliverReminder, updateLedger, pruneReminderMemory, syncPendingLedger, localReminders, pendingLedgerSync };
+    return { subscribe: reminderDatabase.subscribe, state: reminderDatabase.state, close: reminderDatabase.close, openReminderDB, deliverReminder, updateLedger, pruneReminderMemory, syncPendingLedger, localReminders, pendingLedgerSync };
+  }
+
+  // src/core/access.js
+  function accessPolicy(snapshot, mainIO, reminderIO) {
+    const state = snapshot?.state;
+    const readable = mainIO === "ready" && snapshot?.authoritative === true;
+    const valid = readable && state === "valid";
+    const business = valid || readable && state === "empty";
+    const localOnly = valid && reminderIO === "unavailable";
+    const reason = mainIO !== "ready" ? mainIO : state === "unsupported" ? state : ["corrupt", "invalid"].includes(state) ? state : business ? null : "unavailable";
+    return {
+      business,
+      valid,
+      reason,
+      money: valid && snapshot.cfg.hideMoney === false,
+      repair: readable && ["corrupt", "invalid"].includes(state),
+      remind: valid && (reminderIO === "ready" || localOnly),
+      localOnly
+    };
   }
 
   // src/services/roster-config-store.js
@@ -3020,6 +3083,9 @@ var niumaClient = (() => {
       }
       try {
         var saved = JSON.parse(raw);
+        if (saved?.schemaVersion !== void 0 && ![1, 2, 3].includes(saved.schemaVersion)) {
+          return { cfg: blankConfig(), state: "unsupported", revision: 0, raw };
+        }
         if (isObject(saved)) {
           return rosterSnapshot(saved, 0, raw, new Date(now()));
         }
@@ -3028,6 +3094,27 @@ var niumaClient = (() => {
       return { cfg: blankConfig(), state: "corrupt", revision: 0, raw };
     }
     var configDB = database(DATA_DB, createHistoryStores, environment, 2);
+    let fault, sequence = 0;
+    function snapshotOf(current) {
+      const { raw, ...snapshot } = current;
+      if (!["corrupt", "invalid", "unsupported"].includes(current.state) || raw == null) {
+        fault = null;
+        return snapshot;
+      }
+      if (!fault || fault.raw !== raw || fault.revision !== current.revision) {
+        fault = { raw, revision: current.revision, id: ++sequence };
+      }
+      return { ...snapshot, sourceId: fault.id };
+    }
+    const blocked = (reason) => ({ status: "blocked", reason });
+    const listeners = /* @__PURE__ */ new Set();
+    function invalidate(reason) {
+      for (const listener of listeners) listener({ name: DATA_DB, reason, generation: configDB.generation() });
+    }
+    configDB.subscribe((event) => {
+      fault = null;
+      invalidate(event.reason);
+    });
     function openConfigTransaction(db, mode, operate, history = false) {
       return new Promise(function(resolve, reject) {
         const stores = history ? ["config", "meta", "dailyRecords", "overtimeRecords"] : ["config", "meta"];
@@ -3047,7 +3134,7 @@ var niumaClient = (() => {
         migration.onsuccess = function() {
           try {
             let save = function(cfg, state) {
-              var revision = current.revision + 1;
+              var revision = Math.max(current.revision, Number.isSafeInteger(previous?.revision) ? previous.revision : 0) + 1;
               var marker = { state, sourceVersion: value?.schemaVersion || 1, revision };
               if (value?.schemaVersion === 2) {
                 meta.put({ record: value, previous: previous ?? null, migratedAt: now() }, "backup-schema-2");
@@ -3055,7 +3142,7 @@ var niumaClient = (() => {
               if (state === "needs-repair") {
                 marker.raw = current.raw;
                 meta.put(marker, "migration");
-                return Object.assign({}, current, { revision, authoritative: true });
+                return snapshotOf({ ...current, revision, authoritative: true });
               }
               if (state === "reset") {
                 store.delete("current");
@@ -3063,12 +3150,7 @@ var niumaClient = (() => {
                 store.put({ schemaVersion: 3, revision, updatedAt: now(), payload: persistedConfig(cfg) }, "current");
               }
               meta.put(marker, "migration");
-              return Object.assign(rosterSnapshot(
-                persistedConfig(cfg),
-                revision,
-                state === "reset" ? null : JSON.stringify(persistedConfig(cfg)),
-                new Date(now())
-              ), { authoritative: true });
+              return snapshotOf({ ...rosterSnapshot(persistedConfig(cfg), revision, void 0, new Date(now())), authoritative: true });
             };
             var value = record2.result;
             var previous = migration.result;
@@ -3079,20 +3161,27 @@ var niumaClient = (() => {
               } else if (!isObject(value) || ![2, 3].includes(value.schemaVersion) || !Number.isSafeInteger(value.revision) || value.revision < 1 || !isObject(value.payload)) {
                 current = { cfg: blankConfig(), state: "corrupt", revision: 0, raw: JSON.stringify(value), authoritative: true };
               } else {
-                current = rosterSnapshot(value.payload, value.revision, JSON.stringify(value.payload), new Date(now()));
+                current = rosterSnapshot(value.payload, value.revision, void 0, new Date(now()));
+                if (!["valid", "empty"].includes(current.state)) current.raw = JSON.stringify(value);
+                if (current.state !== "unsupported" && previous !== void 0 && (previous?.state !== "migrated" || !Number.isSafeInteger(previous.revision) || previous.revision < 1 || previous.revision > value.revision || value.schemaVersion === 3 && previous.revision !== value.revision)) {
+                  current = { cfg: blankConfig(), revision: value.revision, state: "corrupt", raw: JSON.stringify({ value, previous }) };
+                }
                 if (value.schemaVersion === 2 && ["valid", "empty"].includes(current.state)) current.needsUpgrade = true;
                 current.authoritative = true;
               }
+            } else if (previous !== void 0 && (!Number.isSafeInteger(previous?.revision) || previous.revision < 1 || !["reset", "needs-repair"].includes(previous.state) || previous.state === "needs-repair" && typeof previous.raw !== "string")) {
+              current = { cfg: blankConfig(), state: "corrupt", revision: 0, raw: JSON.stringify(previous), authoritative: true };
             } else if (previous && previous.state === "reset") {
               current = { cfg: blankConfig(), state: "empty", revision: previous.revision, authoritative: true };
             } else if (previous && previous.state === "needs-repair") {
               current = parseLegacyConfig(previous.raw);
+              if (["valid", "empty"].includes(current.state)) current.state = "corrupt";
               current.revision = previous.revision;
               current.authoritative = true;
             } else {
               current = readLegacyConfig();
             }
-            const valueOrPromise = operate(current, save, tx);
+            const valueOrPromise = operate(snapshotOf(current), save, tx, current.raw);
             if (valueOrPromise instanceof Promise) {
               valueOrPromise.then((value2) => {
                 result = value2;
@@ -3112,9 +3201,21 @@ var niumaClient = (() => {
       });
     }
     async function loadConfig(migrate) {
+      try {
+        return await readConfig(migrate);
+      } catch (error) {
+        invalidate(configDB.state() === "unsupported" ? "unsupported" : "unavailable");
+        throw error;
+      }
+    }
+    async function exportOriginal(base) {
+      const db = await configDB.open();
+      return openConfigTransaction(db, "readonly", (current, save, tx, raw) => current.sourceId && current.sourceId === base.sourceId && current.revision === base.revision ? { status: "saved", raw } : { status: "conflict" });
+    }
+    async function readConfig(migrate) {
       var db = await configDB.open();
       return openConfigTransaction(db, migrate ? "readwrite" : "readonly", function(current, save) {
-        if (!migrate || current.state === "unavailable") {
+        if (!migrate || ["unavailable", "unsupported"].includes(current.state)) {
           return current;
         }
         if (current.needsUpgrade) return save(current.cfg, "migrated");
@@ -3124,24 +3225,24 @@ var niumaClient = (() => {
       });
     }
     async function commitPatch(patch, baseRev, baseValues, recovery) {
-      var db = await configDB.open();
+      let db;
+      try {
+        db = await configDB.open();
+      } catch {
+        return blocked(configDB.state());
+      }
       return openConfigTransaction(db, "readwrite", async function(current, save, tx) {
-        if (current.state === "unsupported") {
-          return { status: "blocked", current };
+        const access = accessPolicy(current, configDB.state());
+        if (!access.business && !(access.repair && ["reset", "repair"].includes(recovery))) {
+          return { ...blocked(access.reason), current };
         }
-        var changedSource = current.state === "corrupt" || baseValues.state === "corrupt" || current.revision === 0 && baseRev === 0;
-        var conflicts = patchConflicts(current.cfg, baseValues.cfg, patch);
-        if (changedSource && current.raw !== baseValues.raw && (recovery || current.state === "corrupt" || baseValues.state === "invalid")) {
-          conflicts.push("config");
-        }
+        const conflicts = patchConflicts(current.cfg, baseValues.cfg, patch);
+        if ((current.sourceId || baseValues.sourceId) && current.sourceId !== baseValues.sourceId) conflicts.push("config");
         if (recovery && current.revision !== baseRev && !conflicts.includes("config")) {
           conflicts.push("config");
         }
         if (conflicts.length) {
           return { status: "conflict", current, fields: conflicts };
-        }
-        if (current.state === "unavailable" || current.state === "corrupt" && !recovery || current.state === "invalid" && !recovery) {
-          return { status: "blocked", current };
         }
         if (Object.prototype.hasOwnProperty.call(patch, "historyEnabled")) return { status: "blocked", current };
         const at = new Date(now());
@@ -3173,10 +3274,35 @@ var niumaClient = (() => {
       }, true);
     }
     async function withHistory(operate, mode = "readwrite") {
-      const db = await configDB.open();
-      return openConfigTransaction(db, mode, operate, true);
+      let db;
+      try {
+        db = await configDB.open();
+      } catch {
+        return blocked(configDB.state());
+      }
+      const result = await openConfigTransaction(db, mode, (current, save, tx) => {
+        const access = accessPolicy(current, configDB.state());
+        return access.business ? operate(current, save, tx, access) : blocked(access.reason);
+      }, true);
+      if (result?.status === "blocked" && result.reason) invalidate(result.reason);
+      return result;
     }
-    return { readLegacyConfig, loadConfig, commitPatch, withHistory, close: configDB.close };
+    return {
+      readLegacyConfig: () => snapshotOf(readLegacyConfig()),
+      loadConfig,
+      commitPatch,
+      withHistory,
+      exportOriginal,
+      mainIO: configDB.state,
+      subscribe(listener) {
+        listeners.add(listener);
+        return () => listeners.delete(listener);
+      },
+      close() {
+        fault = null;
+        configDB.close();
+      }
+    };
   }
 
   // src/services/index.js
@@ -3201,7 +3327,7 @@ var niumaClient = (() => {
   }
 
   // src/version.js
-  var CLIENT_VERSION = "1.12.3";
+  var CLIENT_VERSION = "1.12.4";
 
   // src/host/theme.js
   function systemPrefersDark() {
@@ -3624,17 +3750,9 @@ var niumaClient = (() => {
       var errorCodes = ["RENDER_FAILED", "LAYOUT_OBSERVER", "CONFIG_UNAVAILABLE", "CONFIG_UNSUPPORTED", "OVERTIME_WRITE", "REMINDER_LOCAL", "HISTORY_WRITE"];
       return {
         pluginVersion: version,
-        hostVersion: null,
-        platform: typeof environment.navigator === "object" && /\bElectron\//.test(environment.navigator.userAgent) ? "desktop" : "web",
-        capabilities: {
-          portal: !!ReactDOM,
-          resizeObserver: typeof environment.ResizeObserver === "function",
-          indexedDB: typeof environment.indexedDB !== "undefined",
-          broadcastChannel: typeof environment.BroadcastChannel === "function"
-        },
-        storage: ["unknown", "available", "unavailable", "unsupported"].includes(storage) ? storage : "unknown",
+        database: code === "REMINDER_LOCAL" ? "reminder" : "main",
         errorCode: errorCodes.includes(code) ? code : "UNKNOWN",
-        retryCount: Number.isSafeInteger(retries) && retries >= 0 ? retries : 0
+        retryable: storage !== "unsupported"
       };
     }
     function DiagnosticCopy(props) {
@@ -4091,7 +4209,7 @@ var niumaClient = (() => {
       var T = props.T;
       var cfg = props.cfg;
       var state = React.useState(function() {
-        return draftOf(cfg);
+        return props.draftRef.current || draftOf(cfg);
       });
       var draft = state[0];
       var setDraft = state[1];
@@ -4106,9 +4224,8 @@ var niumaClient = (() => {
         formRef.current.querySelector("input").focus();
       }, []);
       function patch(key, value) {
-        setDraft(function(previous) {
-          return Object.assign({}, previous, { [key]: value });
-        });
+        props.draftRef.current = { ...draft, [key]: value };
+        setDraft(props.draftRef.current);
         setFailed(false);
       }
       async function save(e) {
@@ -4517,7 +4634,7 @@ var niumaClient = (() => {
           h(ScheduleFields, {
             T,
             draft,
-            hideMoney: cfg.hideMoney,
+            hideMoney: props.hideMoney,
             savedSalary: cfg.salary,
             prefix: "nt-in-",
             maskResetKey: props.maskResetKey,
@@ -5286,7 +5403,13 @@ var niumaClient = (() => {
       React.useEffect(() => {
         let live = true;
         history.listMonth(month).then((data) => {
-          if (live) setMonthData(data);
+          if (!live) return;
+          if (data.status !== "saved") {
+            setMonthData(null);
+            setError("hisStorage");
+            return;
+          }
+          setMonthData(data);
         }, () => {
           if (live) setError("hisStorage");
         });
@@ -5303,6 +5426,11 @@ var niumaClient = (() => {
         setLoadingMore(false);
         history.getDay(selected).then((data) => {
           if (live && detailLoad.current === token) {
+            if (data.status !== "saved") {
+              setDetail(null);
+              setError("hisStorage");
+              return;
+            }
             token.ready = true;
             setDetail(data);
           }
@@ -5336,6 +5464,10 @@ var niumaClient = (() => {
         setLoadingMore(true);
         try {
           const result = await history.getDay(selected, detail.next);
+          if (result.status !== "saved") {
+            if (detailLoad.current === load) setError("hisStorage");
+            return;
+          }
           if (detailLoad.current === load && result.generation === detail.generation) {
             setDetail((current) => {
               if (!current || current.generation !== result.generation || current.next !== detail.next) return current;
@@ -5516,7 +5648,7 @@ var niumaClient = (() => {
   function createTimer(host, services) {
     const { React, h, readLocale, subscribeLocale, translate, systemNotify: systemNotify2 } = host;
     const { clock, store, overtime, reminders, history } = services;
-    const { loadConfig, commitPatch, readLegacyConfig } = store;
+    const { loadConfig, commitPatch, exportOriginal } = store;
     const { changeOvertime } = overtime;
     const { deliverReminder, localReminders, pendingLedgerSync, syncPendingLedger } = reminders;
     const { planClock, subscribeClock } = clock;
@@ -5535,7 +5667,13 @@ var niumaClient = (() => {
       });
       var snapshot = cfgState[0], setSnapshot = cfgState[1];
       var cfg = snapshot.cfg;
-      var trusted = snapshot.state === "valid";
+      const [mainIO, setMainIO] = React.useState("loading");
+      const [reminderIO, setReminderIO] = React.useState("loading");
+      const guideDraft = React.useRef(null);
+      const configRequest = React.useRef(0);
+      const ledgerRequest = React.useRef(0);
+      const access = accessPolicy(snapshot, mainIO, reminderIO);
+      const trusted = access.valid;
       var openState = React.useState(false);
       var open = openState[0];
       var setOpen = openState[1];
@@ -5735,7 +5873,7 @@ var niumaClient = (() => {
           setTick(clock.now());
         }
         reminderTick.current();
-      }, [cfg, ready, open]);
+      }, [cfg, ready, open, reminderIO]);
       var localeState = React.useState(readLocale);
       var locale = localeState[0];
       var setLocale = localeState[1];
@@ -5771,7 +5909,7 @@ var niumaClient = (() => {
         invalid: "tlNoSchedule"
       }[r.status];
       var stampClass = "nt-stamp" + (r.status === "break" ? " blue" : r.status === "off" ? " green" : r.status === "working" ? "" : " grey");
-      var moneyHidden = cfg.hideMoney === true;
+      var moneyHidden = !access.money;
       var nt = resolveTheme(cfg.theme, sysDark);
       var subLine = r.incomeIssue ? T(r.incomeIssue) : r.status === "rest" ? T("restLine") : r.status === "idle" ? T("idleLine", { t: tl.serviceDate ? boundary(tl.start, tl.serviceDate) : cfg.start }) : r.status === "off" ? T("offLineHid") : T("workedLine", { a: durTxt(r.worked, T), b: durTxt(r.remainingWork, T) });
       var capped = r.status === "off" || r.status === "rest";
@@ -5779,7 +5917,7 @@ var niumaClient = (() => {
       var pastEndMins = Math.floor(r.pastEnd / 60);
       var otLine = cfg.notify.overtime && r.status === "off" && r.pastEnd > 0 ? h("div", { className: "nt-ot" }, pastEndMins < 1 ? T("otJustNow") : T("otOvertime", { n: pastEndMins })) : null;
       React.useEffect(function() {
-        if (ready) {
+        if (ready && access.business) {
           refreshOvertime();
           refreshHistory();
         }
@@ -5796,11 +5934,10 @@ var niumaClient = (() => {
         const drift = Boolean(last?.id === overtime2.id && elapsed <= 12e4 && Math.abs(tick - last.tick - elapsed) >= 3e5);
         if (assessActivity(overtime2, cfg, tick, drift) === "needsConfirmation") refreshOvertime(drift);
       }, [tick, overtime2, cfg]);
-      function acceptConfig(saved, keepDraft) {
+      function acceptConfig(saved, keepDraft, revalidated) {
         var previous = snapshotRef.current;
-        if (saved.revision < previous.revision && saved.state !== "corrupt" && saved.state !== "unsupported") {
-          return;
-        }
+        if (!saved) return;
+        if (!revalidated && saved.revision < previous.revision && !keepDraft && !["corrupt", "unsupported"].includes(saved.state) && ready) return;
         var edited = !sameDraft(draftRef.current, draftOf(draftBase.current.cfg));
         if (!edited && !keepDraft) {
           draftBase.current = saved;
@@ -5814,45 +5951,62 @@ var niumaClient = (() => {
         setProblem(saved.state === "unavailable" ? "storageUnavailable" : "");
         if (saved.state !== "empty" || saved.cfg.onboard === "skipped") {
           setShowGuide(false);
+          guideDraft.current = null;
         }
       }
+      function mask(reason) {
+        configRequest.current++;
+        const clear = () => {
+          setReady(false);
+          setMainIO(reason);
+          setShowGuide(false);
+          setBanner(null);
+          setToast(null);
+          resetMask();
+        };
+        if (mounted.current && host.ReactDOM?.flushSync && snapshotRef.current.authoritative) host.ReactDOM.flushSync(clear);
+        else clear();
+      }
       async function refreshConfig() {
-        var version = mountVersion.current;
-        function live() {
-          return mounted.current && version === mountVersion.current;
-        }
+        mask("loading");
+        const id = configRequest.current;
+        const live = () => mounted.current && id === configRequest.current;
         try {
-          var saved = await loadConfig(true);
-          if (!live()) {
+          const saved = await loadConfig(true);
+          if (!live()) return;
+          if (saved.state === "unavailable") {
+            mask("unavailable");
             return;
           }
-          if (saved.state === "unavailable") {
-            setProblem("storageUnavailable");
-            setShowGuide(false);
-          } else {
-            acceptConfig(saved);
-            setShowGuide(saved.state === "empty" && saved.cfg.onboard === "none" && !openedRef.current);
-          }
-        } catch (e) {
-          if (live()) {
-            if (snapshotRef.current.revision === 0 && snapshotRef.current.raw === void 0) {
-              var legacy = readLegacyConfig();
-              if (legacy.state !== "unavailable") {
-                acceptConfig(legacy);
-              }
-            }
-            setProblem("storageUnavailable");
-            setShowGuide(false);
-          }
-        } finally {
-          if (live()) {
-            setReady(true);
-          }
+          acceptConfig(saved, false, true);
+          setMainIO("ready");
+          setReady(true);
+          setShowGuide(saved.authoritative && saved.state === "empty" && saved.cfg.onboard === "none" && !openedRef.current);
+        } catch {
+          if (live()) mask(store.mainIO() === "unsupported" ? "unsupported" : "unavailable");
+        }
+      }
+      async function checkLedger() {
+        const id = ++ledgerRequest.current;
+        setReminderIO("loading");
+        try {
+          await reminders.openReminderDB();
+        } catch {
+        }
+        if (mounted.current && ledgerRequest.current === id) {
+          setReminderIO(reminders.state());
+          ledgerHealthy[1](reminders.state() === "ready");
         }
       }
       React.useEffect(function() {
         mounted.current = true;
         mountVersion.current++;
+        const offMain = store.subscribe(({ reason }) => {
+          if (reason === "unavailable" || reason === "unsupported" && store.mainIO() !== "ready") mask(reason);
+          else refreshConfig();
+        });
+        const offLedger = reminders.subscribe(checkLedger);
+        checkLedger();
         function onHistorySignal() {
           refreshConfig();
           refreshOvertime();
@@ -5884,6 +6038,7 @@ var niumaClient = (() => {
         }
         function resetClockSample() {
           clockSample.current = null;
+          if (!document.hidden) onResume();
         }
         function onResume() {
           clockSample.current = null;
@@ -5899,6 +6054,10 @@ var niumaClient = (() => {
         refreshConfig();
         return function() {
           mounted.current = false;
+          configRequest.current++;
+          ledgerRequest.current++;
+          offMain();
+          offLedger();
           window.removeEventListener("storage", onStorage);
           window.removeEventListener("focus", onResume);
           window.removeEventListener("pageshow", onResume);
@@ -5940,7 +6099,7 @@ var niumaClient = (() => {
       });
       async function refreshHistory() {
         const plan = historySchedule.current;
-        if (!mounted.current || plan.pending) return;
+        if (!mounted.current || plan.pending || !access.business) return;
         plan.pending = true;
         plan.next = Infinity;
         const version = mountVersion.current;
@@ -5949,6 +6108,7 @@ var niumaClient = (() => {
           let result = await history.reconcile(plan.generation);
           if (result.status === "conflict" && live()) result = await history.reconcile();
           if (!live()) return;
+          if (result.status === "blocked") return;
           plan.generation = result.generation;
           setHistoryError(false);
           const next = new Date(clock.now());
@@ -5967,6 +6127,7 @@ var niumaClient = (() => {
         if (at >= historySchedule.current.next) refreshHistory();
       };
       function acceptOvertime(result) {
+        if (!result.record) return;
         overtimeState[1]((previous) => !previous || result.record.revision > previous.revision ? result.record : previous);
         if (result.status !== "saved") return;
         try {
@@ -5979,7 +6140,7 @@ var niumaClient = (() => {
         }
       }
       async function refreshOvertime(drift = false) {
-        if (!mounted.current || overtimePending.current) return;
+        if (!mounted.current || overtimePending.current || !access.business) return;
         const version = mountVersion.current;
         try {
           const result = await changeOvertime("recover", void 0, void 0, { clockDrift: drift });
@@ -6024,7 +6185,7 @@ var niumaClient = (() => {
           if (live()) setOvertimeBusy(false);
         }
       });
-      const overtimeControls = ready ? h(OvertimeControls, {
+      const overtimeControls = ready && access.business ? h(OvertimeControls, {
         T,
         activity: overtime2,
         tick,
@@ -6077,9 +6238,12 @@ var niumaClient = (() => {
       const lastLedgerSync = React.useRef(0);
       reminderTick.current = function() {
         const at = clock.now();
+        if (!ready || !access.remind) return;
+        const check = configRequest.current;
+        const ledger = ledgerRequest.current;
         const candidates = ready ? reminderCandidates(snapshotRef.current, at) : [];
         const version = mountVersion.current;
-        const live = () => mounted.current && version === mountVersion.current;
+        const live = () => mounted.current && version === mountVersion.current && check === configRequest.current && ledger === ledgerRequest.current;
         const storageStatus = (healthy) => {
           if (live()) ledgerHealthy[1](healthy);
         };
@@ -6180,8 +6344,11 @@ var niumaClient = (() => {
         retryWrite.current = null;
         busy.current = true;
         try {
+          const request = configRequest.current;
           var result = await commitPatch(patch, base.revision, base, recovery);
-          if (!mounted.current) {
+          if (!mounted.current || request !== configRequest.current) return false;
+          if (result.status === "blocked") {
+            refreshConfig();
             return false;
           }
           if (result.status === "conflict") {
@@ -6362,18 +6529,30 @@ var niumaClient = (() => {
           setShowGuide(false);
         });
       }
-      function downloadRaw() {
-        if (snapshot.raw == null || !window.confirm(T("cfgBackupConfirm"))) {
-          return;
+      async function downloadRaw() {
+        if (!snapshot.sourceId || !window.confirm(T("cfgBackupConfirm"))) return;
+        const request = configRequest.current;
+        try {
+          const result = await exportOriginal(snapshot);
+          if (request !== configRequest.current) return;
+          if (result.status !== "saved") {
+            setProblem("faultChanged");
+            return;
+          }
+          const url = URL.createObjectURL(new Blob([result.raw], { type: "application/json" }));
+          const link = document.createElement("a");
+          try {
+            link.href = url;
+            link.download = "niuma-timer-config-backup.json";
+            document.body.appendChild(link);
+            link.click();
+          } finally {
+            link.remove();
+            URL.revokeObjectURL(url);
+          }
+        } catch {
+          mask("unavailable");
         }
-        var url = URL.createObjectURL(new Blob([snapshot.raw], { type: "application/json" }));
-        var link = document.createElement("a");
-        link.href = url;
-        link.download = "niuma-timer-config-backup.json";
-        document.body.appendChild(link);
-        link.click();
-        link.remove();
-        URL.revokeObjectURL(url);
       }
       async function resetConfiguration() {
         if (!window.confirm(T("cfgReplace"))) {
@@ -6420,7 +6599,7 @@ var niumaClient = (() => {
           snapshot.issues?.length ? " " + fieldNames(snapshot.issues) : ""
         ) : null,
         snapshot.state === "unsupported" ? h("p", { className: "nt-pv-warn", role: "status" }, T("cfgUnsupported")) : null,
-        problem || snapshot.state === "unsupported" ? h(DiagnosticCopy, {
+        problem || access.repair || snapshot.state === "unsupported" ? h(DiagnosticCopy, {
           T,
           code: snapshot.state === "unsupported" ? "CONFIG_UNSUPPORTED" : "CONFIG_UNAVAILABLE",
           storage: snapshot.state === "unsupported" ? "unsupported" : "unavailable"
@@ -6438,7 +6617,7 @@ var niumaClient = (() => {
             await saveChange(intent.patch, intent.base, intent.recovery, intent.onSaved);
           } }, T("cfgRetrySave")) : null,
           snapshot.state !== "unsupported" ? h("button", { className: "nt-btn", type: "button", onClick: repairEstimate }, T("fixSettings")) : null,
-          snapshot.raw != null ? h("button", { className: "nt-btn", type: "button", onClick: downloadRaw }, T("cfgBackup")) : null,
+          snapshot.sourceId ? h("button", { className: "nt-btn", type: "button", onClick: downloadRaw }, T("cfgBackup")) : null,
           snapshot.state === "invalid" || snapshot.state === "corrupt" ? h("button", { className: "nt-btn", type: "button", onClick: resetConfiguration }, T("cfgReset")) : null
         ),
         conflict ? h(
@@ -6549,13 +6728,14 @@ var niumaClient = (() => {
             h("button", { className: "nt-btn", type: "button", onClick: close, "aria-label": T("close") }, "\xD7")
           ),
           recoveryControls,
-          !ledgerHealthy[0] ? h(
+          reminderIO !== "ready" || !ledgerHealthy[0] ? h(
             "div",
             null,
-            h("p", { className: "nt-err", role: "status" }, T("remLocalOnly")),
+            h("p", { className: "nt-err", role: "status" }, T(reminderIO === "unsupported" ? "remFuture" : reminderIO === "loading" ? "remChecking" : "remLocalOnly")),
+            h("button", { className: "nt-btn", type: "button", onClick: checkLedger }, T("retry")),
             h(DiagnosticCopy, { T, code: "REMINDER_LOCAL", storage: "unavailable" })
           ) : null,
-          isSample ? h(
+          snapshot.state === "empty" ? h(
             "details",
             { className: "nt-pv" },
             h("summary", null, T("cfgSample")),
@@ -6665,7 +6845,7 @@ var niumaClient = (() => {
             T,
             onChange: applyNotify
           }) : null,
-          showHistory ? h(HistoryPanel, {
+          showHistory && access.business ? h(HistoryPanel, {
             T,
             today: todayKey,
             hideMoney: moneyHidden,
@@ -6705,6 +6885,7 @@ var niumaClient = (() => {
         nt,
         cfg,
         now,
+        draftRef: guideDraft,
         onFinish: finishGuide,
         onSkip: skipGuide
       }) : null;
@@ -6728,7 +6909,24 @@ var niumaClient = (() => {
           }
         }
       }) : null;
-      if (cfg.hidden) {
+      if (mainIO === "loading") return h("span", { className: "nt-placeholder", "aria-hidden": true }, "\u2014");
+      if (!access.business && !access.repair) {
+        const future = access.reason === "unsupported";
+        return h(
+          "div",
+          { className: "nt-wrap nt-diagnostic", "data-nt": nt },
+          h("span", { role: "alert" }, T(future ? "mainFuture" : "mainFailed")),
+          h(
+            "div",
+            { className: "nt-actions" },
+            h("button", { className: "nt-btn", type: "button", onClick: refreshConfig }, T("retry")),
+            h(DiagnosticCopy, { T, code: future ? "CONFIG_UNSUPPORTED" : "CONFIG_UNAVAILABLE", storage: access.reason }),
+            snapshot.sourceId && mainIO === "ready" ? h("button", { className: "nt-btn", type: "button", onClick: downloadRaw }, T("cfgBackup")) : null
+          ),
+          problem === "faultChanged" ? h("span", { role: "alert" }, T(problem)) : null
+        );
+      }
+      if (cfg.hidden && !access.repair) {
         return h(
           React.Fragment,
           null,
@@ -6769,6 +6967,7 @@ var niumaClient = (() => {
     /* conversation.input.dock places the chip on its own row above the editor. */
     '.nt-wrap{display:flex;flex-direction:column;align-items:center;gap:8px;font-family:"Kaiti SC","Songti SC",system-ui,sans-serif;box-sizing:border-box;flex:0 1 auto;min-width:0;max-width:100%;align-self:center}',
     ".nt-diagnostic{flex-direction:row;flex-wrap:wrap;padding:4px;color:var(--nt-ink)}",
+    ".nt-diagnostic>[role=alert]{width:100%;overflow-wrap:anywhere}.nt-diagnostic .nt-actions,.nt-panel .nt-actions{flex-wrap:wrap}.nt-diagnostic .nt-btn,.nt-panel .nt-btn,.nt-modal .nt-btn{white-space:normal;overflow-wrap:anywhere;max-width:100%}",
     ".nt-diagnostic textarea,.nt-config-status textarea{max-width:100%;box-sizing:border-box}",
     ".nt-wrap *,.nt-wrap *::before,.nt-wrap *::after{box-sizing:border-box}",
     /* collapsed chip */

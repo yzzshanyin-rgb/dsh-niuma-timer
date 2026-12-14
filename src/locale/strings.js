@@ -1,5 +1,14 @@
 export var STR = {
   zh: {
+    unsupported: "请更新插件",
+    unavailable: "暂时无法读取设置",
+    mainFuture: "本机数据版本较新，请更新插件",
+    mainFailed: "暂时读不到本机设置，金额已隐藏",
+    retry: "重试",
+    reminderPaused: "提醒已暂停",
+    remFuture: "提醒数据版本较新，提醒已暂停",
+    remChecking: "正在检查提醒数据",
+    faultChanged: "原件已更改，请重试并核对",
     hisTitle: "历史记录",
     hisPrivacy: "记录仅保存在本机，包含计划工时、收入预估和主动确认的加班。不会采集实际出勤，也不会补录过去未记录的日期。",
     hisCollect: "采集历史记录",
@@ -323,6 +332,15 @@ export var STR = {
     remAtEnd: '到计划下班时间了（{t}）'
   },
   en: {
+    unsupported: "Update the plugin",
+    unavailable: "Settings unavailable",
+    mainFuture: "Newer local data. Update the plugin.",
+    mainFailed: "Settings unavailable. Amounts are hidden.",
+    retry: "Retry",
+    reminderPaused: "Reminders paused",
+    remFuture: "Newer reminder data. Reminders paused.",
+    remChecking: "Checking reminder data",
+    faultChanged: "Original changed. Retry and review.",
     hisTitle: "History",
     hisPrivacy: "History is stored locally and includes planned hours, earnings estimates and overtime you confirm. It does not track attendance or fill in dates that were never recorded.",
     hisCollect: "Record history",

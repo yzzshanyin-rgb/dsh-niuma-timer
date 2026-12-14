@@ -79,7 +79,7 @@ export function createSettings({ React, h, notificationPermission, systemNotify 
         flag: props.dirty ? T('unsaved') : T('needsSave'),
         note: T('sectBasicNote')
       },
-        h(ScheduleFields, { T: T, draft: draft, hideMoney: cfg.hideMoney, savedSalary: cfg.salary, prefix: 'nt-in-',
+        h(ScheduleFields, { T: T, draft: draft, hideMoney: props.hideMoney, savedSalary: cfg.salary, prefix: 'nt-in-',
           maskResetKey: props.maskResetKey,
           onChange: patch, lockSchedule: Boolean(draft.schedule && !draft.schedule.simple) }),
         h(RosterEditor, { T, draft, now:props.calendarDay, onChange:props.onSchedule }),
