@@ -3426,6 +3426,30 @@ var niumaClient = (() => {
     };
   }
 
+  // src/ui/hooks/schedule-draft.js
+  function useScheduleDraft(React, snapshot) {
+    const cfg = snapshot.cfg;
+    const draftBase = React.useRef(snapshot);
+    var draftState = React.useState(function() {
+      return draftOf(cfg);
+    });
+    var draft = draftState[0];
+    const [maskResetKey, resetMask] = React.useReducer((key) => key + 1, 0);
+    var draftRef = React.useRef(draft);
+    const setDraft = React.useCallback(function(update) {
+      var next = typeof update === "function" ? update(draftRef.current) : update;
+      draftRef.current = next;
+      draftState[1](next);
+    }, [draftState[1]]);
+    var errState = React.useState("");
+    var errMsg = errState[0];
+    var setErr = errState[1];
+    var savedState = React.useState(false);
+    var savedFlag = savedState[0];
+    var setSavedFlag = savedState[1];
+    return { draftBase, draft, setDraft, draftRef, maskResetKey, resetMask, errMsg, setErr, savedFlag, setSavedFlag };
+  }
+
   // src/ui/format.js
   function estimateLabelKey(timeline) {
     if (!timeline?.serviceDate) return "chipLabel";
@@ -6178,23 +6202,7 @@ var niumaClient = (() => {
       const activity = activityView(overtime, cfg, tick);
       var overtimePending = React.useRef(false);
       var overtimeError = React.useState("");
-      var draftState = React.useState(function() {
-        return draftOf(cfg);
-      });
-      var draft = draftState[0];
-      const [maskResetKey, resetMask] = React.useReducer((key) => key + 1, 0);
-      var draftRef = React.useRef(draft);
-      const setDraft = React.useCallback(function(update) {
-        var next = typeof update === "function" ? update(draftRef.current) : update;
-        draftRef.current = next;
-        draftState[1](next);
-      }, [draftState[1]]);
-      var errState = React.useState("");
-      var errMsg = errState[0];
-      var setErr = errState[1];
-      var savedState = React.useState(false);
-      var savedFlag = savedState[0];
-      var setSavedFlag = savedState[1];
+      const { draftBase, draft, setDraft, draftRef, maskResetKey, resetMask, errMsg, setErr, savedFlag, setSavedFlag } = useScheduleDraft(React, snapshot);
       var leaveState = React.useState(false);
       var askLeave = leaveState[0];
       var setAskLeave = leaveState[1];
@@ -6292,7 +6300,6 @@ var niumaClient = (() => {
       var mountVersion = React.useRef(0);
       var channel = React.useRef(null);
       var snapshotRef = React.useRef(snapshot);
-      var draftBase = React.useRef(snapshot);
       var readyState = React.useState(false);
       var ready = readyState[0], setReady = readyState[1];
       var problemState = React.useState("");
