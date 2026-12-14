@@ -1,5 +1,8 @@
+import { useReminders } from './hooks/reminders.js'
+import { useOvertime } from './hooks/overtime.js'
+import { useConfigSync } from './hooks/config-sync.js'
 import { accessPolicy } from '../core/access.js'
-import { dueReminders, formatBoundary, monthPlan, rosterDay, timelineAt } from '../core/roster.js'
+import { formatBoundary, monthPlan, rosterDay, timelineAt } from '../core/roster.js'
 import { normalizeRoster } from '../core/roster-config.js'
 import { CLIENT_VERSION } from '../version.js'
 import { getDayType, monthWorkdays, workdaysBeforeToday } from '../core/calendar.js'
@@ -7,13 +10,11 @@ import { blankConfig, CHIP_FIELDS, cloneDefaults, draftErrorField, draftOf, ERR_
 import { dateKey, parseLocalDate } from '../core/date.js'
 import { compute } from '../core/income.js'
 import { assessActivity, eligibleOvertime } from '../core/overtime-history.js'
-import { nextClockTime, reminderKind, sameReminder } from '../core/reminder.js'
+import { nextClockTime } from '../core/reminder.js'
 import { timelineOf } from '../core/schedule.js'
 import { resolveTheme, systemPrefersDark } from '../host/theme.js'
 import { HISTORY_SIGNAL } from '../services/history-db.js'
-import { OVERTIME_SIGNAL } from '../services/overtime-service.js'
-import { DATA_SIGNAL } from '../services/storage.js'
-import { clockTxt, countdownTxt, currency, describeConflict, durTxt, estimateLabelKey, money } from './format.js'
+import { clockTxt, currency, describeConflict, durTxt, estimateLabelKey, money } from './format.js'
 import { overlayBottom, watchAnchor } from './layout.js'
 import { createLatestCallback } from './hooks/latest-callback.js'
 import { chipFields, createChip } from './components/chip.js'
@@ -26,10 +27,9 @@ import { createOvertimeControls } from './components/overtime.js'
 
 export function createTimer(host, services) {
   const { React, h, readLocale, subscribeLocale, translate, systemNotify } = host
-  const { clock, store, overtime, reminders, history } = services
-  const { loadConfig, commitPatch, exportOriginal } = store
-  const { changeOvertime } = overtime
-  const { deliverReminder, localReminders, pendingLedgerSync, syncPendingLedger } = reminders
+  const { clock, store, reminders, history } = services
+  const { commitPatch, exportOriginal } = store
+  const { localReminders } = reminders
   const { planClock, subscribeClock } = clock
   const { DiagnosticCopy, layoutDiagnostics, PluginBoundary, DiagnosticContext } = createDiagnostics(host, CLIENT_VERSION)
   const { Chip } = createChip(host, layoutDiagnostics)
@@ -37,7 +37,7 @@ export function createTimer(host, services) {
   const { Settings, ScheduleFields, DisplaySettings, NotifySettings, Day } = createSettings(host, Chip, Preview)
   const { FloatingPanel, LeaveConfirm, Onboard, Reminder, Toast } = createOverlays(host, layoutDiagnostics, Preview, ScheduleFields)
   const useLatestCallback = createLatestCallback(React)
-  const HistoryPanel = createHistoryPanel(host,history,overtime)
+  const HistoryPanel = createHistoryPanel(host,history,services.overtime)
   const OvertimeControls = createOvertimeControls(host)
 
   function NiumaTimer() {
@@ -72,8 +72,6 @@ export function createTimer(host, services) {
     const historySchedule = React.useRef({ next:Infinity })
     const historyTick = React.useRef(() => {})
     const clockSample = React.useRef(null)
-    const overtimeIntent = React.useRef(null)
-    const [overtimeBusy,setOvertimeBusy] = React.useState(false)
     var bannerState = React.useState(null)
     var banner = bannerState[0]
     var setBanner = bannerState[1]
@@ -317,108 +315,12 @@ export function createTimer(host, services) {
       if (saved.state !== 'empty' || saved.cfg.onboard === 'skipped') { setShowGuide(false); guideDraft.current = null }
     }
 
-    function mask(reason) {
-      configRequest.current++
-      const clear = () => {
-        setReady(false)
-        setMainIO(reason)
-        setShowGuide(false)
-        setBanner(null)
-        setToast(null)
-        resetMask()
-      }
-      if (mounted.current && host.ReactDOM?.flushSync && snapshotRef.current.authoritative) host.ReactDOM.flushSync(clear)
-      else clear()
-    }
-    async function refreshConfig() {
-      mask('loading')
-      const id = configRequest.current
-      const live = () => mounted.current && id === configRequest.current
-      try {
-        const saved = await loadConfig(true)
-        if (!live()) return
-        if (saved.state === 'unavailable') { mask('unavailable'); return }
-        acceptConfig(saved,false,true)
-        setMainIO('ready')
-        setReady(true)
-        setShowGuide(saved.authoritative && saved.state === 'empty' && saved.cfg.onboard === 'none' && !openedRef.current)
-      } catch {
-        if (live()) mask(store.mainIO() === 'unsupported' ? 'unsupported' : 'unavailable')
-      }
-    }
-
-    async function checkLedger() {
-      const id = ++ledgerRequest.current
-      setReminderIO('loading')
-      try { await reminders.openReminderDB() } catch { /* IO state distinguishes newer data. */ }
-      if (mounted.current && ledgerRequest.current === id) {
-        setReminderIO(reminders.state())
-        ledgerHealthy[1](reminders.state()==='ready')
-      }
-    }
-    React.useEffect(function () {
-      mounted.current = true
-      mountVersion.current++
-      const offMain = store.subscribe(({ reason }) => {
-        if (reason === 'unavailable' || reason === 'unsupported' && store.mainIO() !== 'ready') mask(reason)
-        else refreshConfig()
-      })
-      const offLedger = reminders.subscribe(checkLedger)
-      checkLedger()
-      function onHistorySignal() {
-        refreshConfig()
-        refreshOvertime()
-        setHistoryRevision(value=>value+1)
-      }
-      try {
-        if (typeof BroadcastChannel === 'function') {
-          channel.current = new BroadcastChannel(DATA_SIGNAL)
-          channel.current.onmessage = function (event) {
-            if (event.data === OVERTIME_SIGNAL) { refreshOvertime() }
-            else if (event.data === HISTORY_SIGNAL) { onHistorySignal() }
-            else { refreshConfig() }
-          }
-        }
-      } catch (e) { /* Focus and storage events also refresh the authoritative record. */ }
-      function onStorage(event) {
-        if (event.key === HISTORY_SIGNAL || event.key === null) { onHistorySignal() }
-        else if (event.key === OVERTIME_SIGNAL) { refreshOvertime() }
-        else if (event.key === DATA_SIGNAL) { refreshConfig() }
-      }
-      function resetClockSample() { clockSample.current = null; if (!document.hidden) onResume() }
-      function onResume() {
-        clockSample.current = null
-        setHistoryRevision(value=>value+1)
-        refreshConfig()
-        refreshOvertime()
-        refreshHistory()
-      }
-      window.addEventListener('storage', onStorage)
-      window.addEventListener('focus', onResume)
-      window.addEventListener('pageshow', onResume)
-      document.addEventListener('visibilitychange', resetClockSample)
-      refreshConfig()
-      return function () {
-        mounted.current = false
-        configRequest.current++
-        ledgerRequest.current++
-        offMain()
-        offLedger()
-        window.removeEventListener('storage', onStorage)
-        window.removeEventListener('focus', onResume)
-        window.removeEventListener('pageshow', onResume)
-        document.removeEventListener('visibilitychange', resetClockSample)
-        if (channel.current) { channel.current.close(); channel.current = null }
-      }
-    }, [])
-
-    function announceRevision(revision) {
-      if (channel.current) {
-        try { channel.current.postMessage(revision) } catch (e) { /* storage event fallback */ }
-      }
-      try { localStorage.setItem(DATA_SIGNAL, JSON.stringify([revision, clock.now()])) }
-      catch (e) { /* Focus and pageshow still reload the record. */ }
-    }
+    const { refreshOvertime, mutateOvertime, overtimeBusy } = useOvertime({ React, services, useLatestCallback, overtimeState, overtimePending, overtimeError,
+    mounted, mountVersion, access, channel, overtime, overtimeRecord, setTick, showToast, T, announceHistory })
+    var ledgerHealthy = React.useState(true)
+    const { mask, refreshConfig, checkLedger, announceRevision } = useConfigSync({ React, host, store, reminders, clock, configRequest, ledgerRequest, mounted, mountVersion,
+    channel, snapshotRef, clockSample, openedRef, setReady, setMainIO, setShowGuide, setBanner,
+    setToast, resetMask, acceptConfig, setReminderIO, ledgerHealthy, refreshOvertime, refreshHistory, setHistoryRevision })
 
     function announceHistory() {
       setHistoryRevision(value=>value+1)
@@ -462,61 +364,6 @@ export function createTimer(host, services) {
     }
     historyTick.current = at => { if (at >= historySchedule.current.next) refreshHistory() }
 
-    function acceptOvertime(result) {
-      if (!result.record) return
-      overtimeState[1](previous => !previous || result.record.revision > previous.revision ? result.record : previous)
-      if (result.status !== 'saved') return
-      try { channel.current?.postMessage(OVERTIME_SIGNAL) } catch {}
-      try { localStorage.setItem(OVERTIME_SIGNAL, String(result.record.revision)) } catch {}
-    }
-
-    async function refreshOvertime(drift = false) {
-      if (!mounted.current || overtimePending.current || !access.business) return
-      const version = mountVersion.current
-      try {
-        const result = await changeOvertime('recover',undefined,undefined,{ clockDrift:drift })
-        if (mounted.current && version===mountVersion.current) acceptOvertime(result)
-      } catch {
-        if (mounted.current && version===mountVersion.current) overtimeError[1]('otSaveFailed')
-      }
-    }
-
-    const mutateOvertime = useLatestCallback(async function (action, options) {
-      if (overtimePending.current) return false
-      const version = mountVersion.current
-      const live=()=>mounted.current && version===mountVersion.current
-      const id = overtime?.id
-      const prior = overtimeIntent.current
-      const operationId = prior && prior.action===action && prior.id===id ? prior.operationId : services.overtime.operationId()
-      if (!operationId) { overtimeError[1]('otSaveFailed'); return false }
-      overtimeIntent.current={ action,id,operationId }
-      overtimePending.current=true
-      setOvertimeBusy(true)
-      try {
-        const known = overtimeRecord?.revision ? overtimeRecord : (await changeOvertime('recover')).record
-        const result = await changeOvertime(action,known.revision,undefined,{ ...options,id,operationId })
-        if (!live()) return false
-        acceptOvertime(result)
-        setTick(clock.now())
-        const done = result.status==='saved' && (action==='start' ? Boolean(result.record.entry) : !result.record.entry) ||
-          result.status==='unchanged'
-        overtimeError[1](done ? '' : result.status==='conflict' ? 'otConflict' :
-          result.status==='invalid' ? 'hisInvalidTimes' : 'otSaveFailed')
-        if (done) {
-          overtimeIntent.current=null
-          if (result.status==='saved') showToast(T(action==='start' ? 'otStarted' : 'otStopped'))
-          if (action!=='start') announceHistory()
-        }
-        return done
-      } catch {
-        if (live()) overtimeError[1]('otSaveFailed')
-        return false
-      } finally {
-        overtimePending.current=false
-        if (live()) setOvertimeBusy(false)
-      }
-    })
-
     const overtimeControls = ready && access.business ? h(OvertimeControls,{ T,activity:overtime,tick,now:clock.now,
       canStart:canStart && !problem,busy:overtimeBusy,error:overtimeError[0],mutate:mutateOvertime }) : null
 
@@ -525,76 +372,8 @@ export function createTimer(host, services) {
       return label.nextDay ? T('scheduleNextTime', { time: label.time }) : label.time
     }
 
-    var ledgerHealthy = React.useState(true)
-    function reminderCandidates(saved, at) {
-      if (!mounted.current || saved.state !== 'valid' || !saved.authoritative ||
-          !saved.cfg.notify.preEnd && !saved.cfg.notify.atEnd) return []
-      const date = new Date(at)
-      if (saved.cfg.schedule) {
-        return dueReminders(saved.cfg.schedule, saved.cfg.notify, date).map(due => ({
-          day: due.day, kind: due.kind, revision: saved.revision, cfg: saved.cfg,
-          endAtMs: due.plan.end, lead: saved.cfg.notify.lead,
-          untilEnd: due.left, end: boundary(due.plan.end, due.day),
-        }))
-      }
-      if (getDayType(saved.cfg.overrides, date) === 'rest') return []
-      const timeline = timelineOf(saved.cfg, date)
-      if (timeline.scheduleIssue) return []
-      const untilEnd = Math.max(0, timeline.endSec - timeline.nowSec)
-      const kind = reminderKind(saved.cfg.notify, { untilEnd, pastEnd: timeline.nowSec - timeline.endSec })
-      if (!kind) return []
-      const day = dateKey(date)
-      const endAtMs = date.setHours(0, 0, timeline.endSec, 0)
-      return [{ day, kind, revision: saved.revision, cfg: saved.cfg, endAtMs, lead: saved.cfg.notify.lead,
-        untilEnd, end: saved.cfg.end }]
-    }
-
-    const lastReminderCheck = React.useRef(new Map())
-    const lastLedgerSync = React.useRef(0)
-    reminderTick.current = function () {
-      const at = clock.now()
-      if (!ready || !access.remind) return
-      const check = configRequest.current
-      const ledger = ledgerRequest.current
-      const candidates = ready ? reminderCandidates(snapshotRef.current, at) : []
-      const version = mountVersion.current
-      const live = () => mounted.current && version === mountVersion.current &&
-        check === configRequest.current && ledger === ledgerRequest.current
-      const storageStatus = healthy => { if (live()) ledgerHealthy[1](healthy) }
-      const valid = candidates.filter(candidate => !localReminders.has(candidate.day + ':' + candidate.kind))
-      const recent = lastReminderCheck.current
-      for (const [key, previous] of recent) {
-        if (at < previous.at || at - previous.at >= 15000) recent.delete(key)
-      }
-      if (!valid.length && pendingLedgerSync.size && at - lastLedgerSync.current >= 15000) {
-        lastLedgerSync.current = at
-        syncPendingLedger(dateKey(new Date(at)), storageStatus)
-      }
-      for (const candidate of valid) {
-        const key = candidate.day + ':' + candidate.kind
-        if (sameReminder(recent.get(key)?.candidate, candidate)) continue
-        recent.set(key, { at, candidate })
-        deliverReminder(candidate, async function () {
-          if (!live()) return null
-          const latest = await loadConfig(false)
-          return live() ? reminderCandidates(latest, clock.now()).find(item => sameReminder(item, candidate)) : null
-        }, function (latest) {
-          if (!live()) return false
-          const current = snapshotRef.current
-          const checked = current.revision > latest.revision ? current
-            : { state:'valid', authoritative:true, cfg:latest.cfg, revision:latest.revision }
-          const actual = reminderCandidates(checked, clock.now()).find(item => sameReminder(item, latest))
-          if (!actual) return false
-          const text = actual.kind === 'preEnd' ? T('remPreEnd', { t: countdownTxt(actual.untilEnd, T) })
-            : T('remAtEnd', { t: actual.end })
-          setBanner({ kind: actual.kind, text })
-          systemNotify(T('notifyTitle'), text, actual.kind)
-          return true
-        }, storageStatus).then(function () {
-          if (live() && localReminders.has(key)) planClock(clock.now())
-        })
-      }
-    }
+    useReminders({ React, services, mounted, mountVersion, configRequest, ledgerRequest, ready, access,
+    ledgerHealthy, snapshotRef, setBanner, systemNotify, T, reminderTick, boundary })
 
     // Rebuild the calendar cells only when the panel is visible and the day or overrides change.
     var dots = React.useMemo(function () {
