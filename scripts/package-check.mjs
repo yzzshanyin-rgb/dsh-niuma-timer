@@ -20,9 +20,9 @@ test('packed client, docs, patch and assets match the declared package allowlist
   assert(allowed.includes(pkg.dsh.bundle.patch.slice(2)))
 })
 
-test('the package opts in to DSH 0.3.0-rc.1 explicitly and retains its 0.2 compatibility range', () => {
+test('the package opts in to DSH 0.3.0-rc.1 and rc.2 explicitly and retains its 0.2 compatibility range', () => {
   const pkg = JSON.parse(readFileSync(new URL('../package.json', import.meta.url)))
   const lock = JSON.parse(readFileSync(new URL('../package-lock.json', import.meta.url)))
-  assert.equal(pkg.engines.dsh, '>=0.2.2-rc.5 <0.3.0-0 || 0.3.0-rc.1')
+  assert.equal(pkg.engines.dsh, '>=0.2.2-rc.5 <0.3.0-0 || 0.3.0-rc.1 || 0.3.0-rc.2')
   assert.equal(lock.packages[''].engines.dsh, pkg.engines.dsh)
 })
