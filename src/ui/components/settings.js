@@ -3,6 +3,7 @@ import { CHIP_FIELDS, DENSITIES, FIELD_HINTS, FIELD_LABELS, LEADS, MODES, MONEY_
 import { dateKey, parseLocalDate } from '../../core/date.js'
 import { monthPlan, checkedDay } from '../../core/roster.js'
 import { normalizeIntervals } from '../../core/roster-config.js'
+import { describeOverride } from './impact.js'
 import { durTxt } from '../format.js'
 import { createRosterEditor } from './roster-editor.js'
 
@@ -16,6 +17,18 @@ export function createSettings({ React, h, notificationPermission, systemNotify 
 
   const ScheduleFields = memo(function ScheduleFields(props) {
     var T = props.T
+    const salary=React.useRef(null)
+    const privateInput=props.hideMoney && !props.checking
+    const visibleValue=privateInput ? null : props.draft.salary
+    // A password field may restore an unsaved edit, never the persisted salary.
+    React.useLayoutEffect(()=>{
+      const input=salary.current
+      if (!input) return
+      const value=String(props.draft.salary??'')
+      const saved=String(props.savedSalary??'')
+      const next=privateInput && value===saved ? '' : value
+      if (input.value!==next) input.value=next
+    },[visibleValue,privateInput,props.savedSalary,props.maskResetKey])
     function field(key, label, type, step, min) {
       var id = props.prefix + key
       var invalid = key === props.errorField
@@ -28,8 +41,9 @@ export function createSettings({ React, h, notificationPermission, systemNotify 
           type: masked ? 'password' : type,
           inputMode: masked ? 'decimal' : undefined,
           autoComplete: key === 'salary' ? 'off' : undefined,
-          value: masked ? undefined : props.draft[key],
-          key: masked ? 'masked-' + props.maskResetKey : 'visible',
+          ref: key==='salary' ? salary : undefined,
+          value: key==='salary' ? undefined : props.draft[key],
+          key: masked && !props.checking ? 'masked-' + props.maskResetKey : 'visible',
           placeholder: masked ? T('diagMaskedPay') : undefined,
           step: step,
           min: min,
@@ -37,7 +51,7 @@ export function createSettings({ React, h, notificationPermission, systemNotify 
           'aria-describedby': invalid ? id + '-error' : undefined,
           onChange: function (e) {
             var value = e.target.value
-            props.onChange(key, masked && !value ? String(props.savedSalary ?? '') : value)
+            props.onChange(key, masked && !props.checking && !value ? String(props.savedSalary ?? '') : value)
           }
         }),
         invalid ? h('span', { id: id + '-error', className: 'nt-err' }, props.errorText) : null)
@@ -80,7 +94,7 @@ export function createSettings({ React, h, notificationPermission, systemNotify 
         flag: props.dirty ? T('unsaved') : T('needsSave'),
         note: T('sectBasicNote')
       },
-        h(ScheduleFields, { T: T, draft: draft, hideMoney: props.hideMoney, savedSalary: cfg.salary, prefix: 'nt-in-',
+        h(ScheduleFields, { T: T, draft: draft, hideMoney: props.hideMoney, savedSalary: base.salary, checking:props.checking, prefix: 'nt-in-',
           maskResetKey: props.maskResetKey,
           onChange: patch, lockSchedule: Boolean(draft.schedule && !draft.schedule.simple) }),
         h(RosterEditor, { T, draft, now:props.calendarDay, onChange:props.onSchedule }),
@@ -495,10 +509,10 @@ export function createSettings({ React, h, notificationPermission, systemNotify 
       summary?.missingHolidayYear ? h('p', { className:'nt-note' }, T('scheduleMissingYear', { year:y })) : null,
       h('div', { className: 'nt-cal' }, cells),
       detail ? h('div', { className:'nt-pv',ref:dayEditor },
-        h('p',null,detail.intervals.map(i=>i.start+'–'+(i.endDayOffset?T('scheduleNextTime',{time:i.end}):i.end)).join(' / ')),
+        h('p',null,describeOverride({kind:'custom',intervals:detail.intervals},T)),
         h('p', { className:'nt-note' }, detail.serviceDate, ' · ', T('schedule_' + detail.source),
           detail.holidayName ? ' · ' + detail.holidayName : '',
-          ' · ', detail.scheduleIssue ? T(detail.scheduleIssue) : durTxt(detail.planned, T)),
+          ' · ', detail.scheduleIssue ? T(detail.scheduleIssue) : detail.kind==='rest' ? T('calRest') : durTxt(detail.planned, T)),
         h('button', { type:'button', className:'nt-cal-btn', 'aria-expanded':Boolean(customIntervals),
           onClick:() => setEditing(customIntervals?'':detail.serviceDate) }, T('scheduleCustomDay')),
         customIntervals ? h(React.Fragment, null,

@@ -57,8 +57,9 @@ export function useReminders({ React, services, mounted, mountVersion, configReq
         if (!live()) return null
         const saved = await loadConfig(false)
         return live() ? actual(saved) : null
-      }, () => {
-        setBanner({ kind:current.kind, text:message(current) })
+      }, latest => {
+        const target=current || latest
+        setBanner({ kind:target.kind, text:message(target) })
         return true
       },storageStatus,{
         live,visible:()=>!document.hidden,granted:()=>channels().granted,

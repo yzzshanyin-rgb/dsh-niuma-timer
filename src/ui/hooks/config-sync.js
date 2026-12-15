@@ -2,13 +2,15 @@ import { DATA_SIGNAL } from '../../services/storage.js'
 import { OVERTIME_SIGNAL } from '../../services/overtime-service.js'
 import { HISTORY_SIGNAL } from '../../services/history-db.js'
 
-export function useConfigSync({ React, host, store, reminders, clock, configRequest, ledgerRequest, mounted, mountVersion,
+export function useConfigSync({ React, host, store, reminders, clock, configRequest, writeEpoch, setChecking, ledgerRequest, mounted, mountVersion,
     channel, snapshotRef, clockSample, openedRef, setReady, setMainIO, setShowGuide, setBanner,
-    setToast, resetMask, acceptConfig, setReminderIO, ledgerHealthy, refreshOvertime, refreshHistory, setHistoryRevision }) {
+    setToast, resetMask, acceptConfig, setReminderIO, ledgerHealthy, refreshOvertime, setHistoryRevision }) {
   const { loadConfig } = store
   function mask(reason) {
     configRequest.current++
+    writeEpoch.current++
     const clear = () => {
+      setChecking(false)
       setReady(false)
       setMainIO(reason)
       setShowGuide(false)
@@ -20,15 +22,22 @@ export function useConfigSync({ React, host, store, reminders, clock, configRequ
     else clear()
   }
   async function refreshConfig() {
-    mask('loading')
-    const id = configRequest.current
+    // Revalidate without unmounting editors or cancelling an in-flight save.
+    const id = ++configRequest.current
+    const initial=snapshotRef.current
+    if (initial.authoritative) setChecking(true)
     const live = () => mounted.current && id === configRequest.current
     try {
       const saved = await loadConfig(true)
       if (!live()) return
       if (saved.state === 'unavailable') { mask('unavailable'); return }
+      if (initial!==snapshotRef.current && saved.authoritative && ['valid','empty'].includes(saved.state) &&
+          saved.revision<snapshotRef.current.revision) return refreshConfig()
+      if (!saved.authoritative || !['valid','empty'].includes(saved.state) &&
+          (saved.state!==initial.state || saved.sourceId!==initial.sourceId)) writeEpoch.current++
       if (saved.state!=='valid' || saved.revision!==snapshotRef.current.revision) setBanner(null)
       acceptConfig(saved,false,true)
+      setChecking(false)
       setMainIO('ready')
       setReady(true)
       setShowGuide(saved.authoritative && saved.state === 'empty' && saved.cfg.onboard === 'none' && !openedRef.current)
@@ -50,15 +59,17 @@ export function useConfigSync({ React, host, store, reminders, clock, configRequ
     mounted.current = true
     mountVersion.current++
     const offMain = store.subscribe(({ reason }) => {
+      if (reason==='loading') { mask('loading'); refreshConfig(); return }
       if (reason === 'unavailable' || reason === 'unsupported' && store.mainIO() !== 'ready') mask(reason)
       else refreshConfig()
     })
     const offLedger = reminders.subscribe(checkLedger)
     checkLedger()
-    function onHistorySignal() {
-      refreshConfig()
-      refreshOvertime()
-      setHistoryRevision(value=>value+1)
+    async function onHistorySignal() {
+      const read=refreshConfig()
+      const id=configRequest.current
+      await read
+      if (mounted.current && id===configRequest.current) setHistoryRevision(value=>value+1)
     }
     try {
       if (typeof BroadcastChannel === 'function') {
@@ -78,10 +89,7 @@ export function useConfigSync({ React, host, store, reminders, clock, configRequ
     function resetClockSample() { clockSample.current = null; if (!document.hidden) onResume() }
     function onResume() {
       clockSample.current = null
-      setHistoryRevision(value=>value+1)
-      refreshConfig()
-      refreshOvertime()
-      refreshHistory()
+      onHistorySignal()
     }
     window.addEventListener('storage', onStorage)
     window.addEventListener('focus', onResume)
@@ -91,6 +99,7 @@ export function useConfigSync({ React, host, store, reminders, clock, configRequ
     return function () {
       mounted.current = false
       configRequest.current++
+      writeEpoch.current++
       ledgerRequest.current++
       offMain()
       offLedger()

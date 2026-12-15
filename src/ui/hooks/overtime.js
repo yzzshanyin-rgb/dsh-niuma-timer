@@ -1,7 +1,7 @@
 import { OVERTIME_SIGNAL } from '../../services/overtime-service.js'
 
 export function useOvertime({ React, services, useLatestCallback, overtimeState, overtimePending, overtimeError,
-    mounted, mountVersion, access, channel, overtime, overtimeRecord, setTick, showToast, T, announceHistory }) {
+    mounted, mountVersion, access, channel, overtime, overtimeRecord, setTick, showToast, T, announceHistory, refreshConfig }) {
   const { clock, overtime:{ changeOvertime } } = services
   const overtimeIntent = React.useRef(null)
   const [overtimeBusy,setOvertimeBusy] = React.useState(false)
@@ -12,7 +12,7 @@ export function useOvertime({ React, services, useLatestCallback, overtimeState,
     if (result.expectedOutcome) setReceipt({ generation:result.generation,expectedOutcome:result.expectedOutcome,
       revision:result.record.revision,id:result.record.entry?.id })
     overtimeState[1](previous => !previous || result.record.revision > previous.revision ? result.record : previous)
-    if (result.status !== 'saved') return
+    if (result.status !== 'saved' && !result.activityChanged) return
     try { channel.current?.postMessage(OVERTIME_SIGNAL) } catch {}
     try { localStorage.setItem(OVERTIME_SIGNAL, String(result.record.revision)) } catch {}
   }
@@ -42,9 +42,19 @@ export function useOvertime({ React, services, useLatestCallback, overtimeState,
     overtimePending.current=true
     setOvertimeBusy(true)
     try {
-      const known = overtimeRecord?.revision ? overtimeRecord : (await changeOvertime('recover')).record
+      let known = overtimeRecord
+      if (!known?.revision) {
+        const recovered=await changeOvertime('recover')
+        if (!live()) return false
+        if (recovered.status==='blocked' || !recovered.record) {
+          refreshConfig()
+          return false
+        }
+        known=recovered.record
+      }
       const result = await changeOvertime(action,options?.revision ?? known.revision,undefined,{ ...options,id,operationId })
       if (!live()) return false
+      if (result.status==='blocked' && result.reason) { refreshConfig(); return false }
       acceptOvertime(result)
       setTick(clock.now())
       const done = result.status==='saved' && (action==='start' ? Boolean(result.record.entry) : !result.record.entry) ||

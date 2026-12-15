@@ -27,8 +27,8 @@ export function useScheduleDraft(React,snapshot,today) {
   React.useEffect(()=>()=>{ request.current++ },[])
   const model = React.useMemo(()=>{
     const base=draftBase.current
-    const diff=scheduleDraft(base,draft)
-    const projected=diff.error ? {issue:diff.error.issue,error:diff.error} : mergeConfigPatch(base.cfg,diff.patch,today)
+    const diff=scheduleDraft(base,draft,today)
+    const projected=diff.error && diff.error.issue!=='errSalary' ? {issue:diff.error.issue,error:diff.error} : mergeConfigPatch(base.cfg,diff.patch,today)
     return { ...diff,projected,base:base.cfg }
   },[draft,snapshot,today])
   return { model,review,setReview,request,draftBase, draft, setDraft, draftRef, maskResetKey, resetMask, errMsg, setErr, savedFlag, setSavedFlag }

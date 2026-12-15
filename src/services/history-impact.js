@@ -11,13 +11,22 @@ export async function historyImpact(tx,current,cfg,now,zoneId) {
     for (const row of pending) {
       if (row.state!=='draft' || row.generation!==state.generation || state.suppressed.includes(row.date)) continue
       if (row.pendingAtMs<=now) return {expired:true}
+      // Compare both configurations in the same zone. Travel alone is not a plan edit.
       const next = planDraft(cfg,current.revision+1,state,row.date,row.createdAtMs,zoneId)
-      if (!next) return {issue:'scheduleUnavailable'}
-      if (sameDraft(row,next)) continue
-      const impactKind = row.zoneId!==zoneId ? 'zoneChanged' : next.pendingAtMs<row.createdAtMs ? 'late' :
+      if (row.zoneId!==zoneId && current.cfg.schedule) {
+        const before=planDraft(current.cfg,current.revision,state,row.date,row.createdAtMs,zoneId)
+        if (before && next && sameDraft(before,next)) continue
+        if (!before && !next && current.cfg.salary===cfg.salary) {
+          const monthRules=({dateOverrides,...rules})=>({...rules,dateOverrides:Object.entries(dateOverrides)
+            .filter(([key])=>key.slice(0,7)===row.date.slice(0,7)).sort()})
+          if (JSON.stringify(monthRules(current.cfg.schedule))===JSON.stringify(monthRules(cfg.schedule))) continue
+        }
+      }
+      if (next && sameDraft(row,next)) continue
+      const impactKind = !next ? 'unavailable' : row.zoneId!==zoneId ? 'zoneChanged' : next.pendingAtMs<row.createdAtMs ? 'late' :
         next.pendingAtMs<=now ? 'ended' : 'future'
       const item = { date:row.date,rowRevision:row.revision,createdAtMs:row.createdAtMs,
-        oldSeconds:row.plannedSeconds,newSeconds:next.plannedSeconds,oldEnd:row.pendingAtMs,newEnd:next.pendingAtMs,
+        oldSeconds:row.plannedSeconds,newSeconds:next?.plannedSeconds??null,oldEnd:row.pendingAtMs,newEnd:next?.pendingAtMs??null,
         impactKind,allowedChoices:impactKind==='future'?[]:impactKind==='ended'?['replanned','manualKeep']:['manualKeep'] }
       impact.items.push(item)
       changes.push({row,next,item})

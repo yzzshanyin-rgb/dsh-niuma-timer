@@ -11,7 +11,7 @@ export function createReminderService(nowAt, environment = globalThis) {
   const db = database('dsh-niuma-timer.reminders', connection=>connection.createObjectStore('fired'),environment)
   const localReminders = new Set(), pendingLedgerSync = new Set(), competing = new Set()
   const receipts = new Map(), ongoing = new Set()
-  let lastDay, syncing = false
+  let lastDay, lastSync, syncing = false
   function pruneReminderMemory(day) {
     if (day===lastDay) return
     lastDay=day
@@ -74,7 +74,7 @@ export function createReminderService(nowAt, environment = globalThis) {
       if (oldEvent(day,bannerKind) || legacy(banner) || presented(value)) return 'presented'
       if (operation==='claim') {
         if (system && presented(banner)) return 'presented'
-        if (held(value,now) || system && held(banner,now) && !banner.channelVersion) return false
+        if (held(value,now) || system && held(banner,now)) return false
         store.put({channelVersion:2,state:'claimed',token,claimedAt:now,leaseUntil:now+15000},key)
         return true
       }
@@ -93,8 +93,11 @@ export function createReminderService(nowAt, environment = globalThis) {
     })
   }
 
-  async function syncPendingLedger(day,status) {
+  async function syncPendingLedger(day,status,ownToken) {
     if (syncing || !pendingLedgerSync.size || db.state()==='unsupported') return
+    const at=nowAt()
+    if (at>=lastSync && at-lastSync<15000) return
+    lastSync=at
     syncing=true
     try {
       const done=await write(day,async store=>{
@@ -103,7 +106,7 @@ export function createReminderService(nowAt, environment = globalThis) {
           // Preserve the colon inside system:kind.
           const pair=[key.slice(0,10),key.slice(11)]
           const current=await readRequest(store.get(pair))
-          if (held(current,nowAt())) continue
+          if (held(current,nowAt()) && (!ownToken || current.token!==ownToken)) continue
           if (!presented(current) && receipts.has(key) && pair[0]>=reminderCutoff(day)) store.put(receipts.get(key),pair)
           done.push(key)
         }
@@ -130,7 +133,8 @@ export function createReminderService(nowAt, environment = globalThis) {
     const token=environment.crypto?.randomUUID?.() || Math.random().toString(36)
     const keys=system?[key]:[key,memoryKey(day,'system:'+kind)]
     const defer=()=>{ for (const k of keys) if (receipts.has(k)) pendingLedgerSync.add(k) }
-    let claim
+    const validate=latest=>!options.validate || options.validate(latest)
+    let claim, delivered=false
     try {
       try {
         claim=await updateLedger(day,channel,token,'claim')
@@ -139,9 +143,10 @@ export function createReminderService(nowAt, environment = globalThis) {
         status(false)
         if (db.state()==='unsupported' || system || !live() || oldEvent(day,kind)) return
         const latest=await readCandidate()
-        if (live() && sameReminder(candidate,latest) && present(latest)) {
+        if (live() && sameReminder(candidate,latest) && validate(latest) && present(latest)) {
           remember(day,kind,'queued')
-          remember(day,'system:'+kind,'notRequested')
+          // No shared claim: only queue a local banner, never replay a system notification.
+          if (!localReminders.has(keys[1])) remember(day,'system:'+kind,'notRequested')
           defer()
         }
         return
@@ -155,15 +160,20 @@ export function createReminderService(nowAt, environment = globalThis) {
         return
       }
       const accepted=await updateLedger(day,channel,token,'present',()=>{
-        if (options.validate && !options.validate(latest)) return false
-        return system || present(latest)
+        if (!validate(latest)) return false
+        delivered=system || Boolean(present(latest))
+        return delivered
       },{live,granted:options.granted,notify:()=>options.notify(latest)})
       if (accepted===true) settled(keys.filter(k=>!pendingLedgerSync.has(k)))
       if (accepted==='presented') localReminders.add(key)
     } catch {
       defer()
-      if (claim===true && epoch===db.generation()) await updateLedger(day,channel,token,'release').catch(()=>{})
+      // An aborted write cannot undo a banner or OS call. Only replace our own live lease.
       status(false)
+      if (claim===true && epoch===db.generation()) {
+        if (delivered) await syncPendingLedger(day,status,token)
+        else await updateLedger(day,channel,token,'release').catch(()=>{})
+      }
     } finally { ongoing.delete(key) }
   }
 

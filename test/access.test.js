@@ -53,3 +53,17 @@ test('NT-01 DB lifecycle rejects blocked late opens and never invalidates a repl
     assert.equal(test.state(),name==='VersionError'?'unsupported':'unavailable')
   }
 })
+
+test('blocked overtime recovery refreshes access without a write or generic error', async()=>{
+  const {useOvertime}=await import('../src/ui/hooks/overtime.js')
+  const calls=[]
+  const noop=()=>{}
+  const React={useState:value=>[value,noop],useRef:current=>({current})}
+  const {mutateOvertime}=useOvertime({React,useLatestCallback:fn=>fn,mounted:{current:true},mountVersion:{current:1},
+    services:{overtime:{operationId:()=> 'fixture',changeOvertime:async action=>{
+      calls.push(action)
+      return {status:'blocked',reason:'unsupported'}
+    }}},overtimePending:{current:false},overtimeError:['',value=>calls.push(value)],refreshConfig:()=>calls.push('refresh')})
+  assert.equal(await mutateOvertime('start',{}),false)
+  assert.deepEqual(calls,['recover','refresh'])
+})

@@ -80,11 +80,11 @@ export function createHistoryPanel({React,h}, history, overtime) {
       h('p',null,summary.archived ? T('monthPlanned',{value:durTxt(summary.plannedSeconds,T)}) : T('monthNone'),
         summary.estimatedIncomeMinor===undefined ? null : ' · '+T('monthEstimate',{value:currency(summary.estimatedIncomeMinor/100)})),
       summary.manual ? h('p',null,T('monthManual',{n:summary.manual})) : null,
-      h('p',null,T('monthOT',{n:summary.overtimeCount,value:durTxt(summary.overtimeSeconds,T)})),
+      h('p',null,summary.overtimeCount ? T('monthOT',{n:summary.overtimeCount,value:durTxt(summary.overtimeSeconds,T)}) : T('monthNoOT')),
       h('p',{className:'nt-note'},T('monthScope')))
   }
 
-  const HistoryPanel = memo(function HistoryPanel({T,today,hideMoney,refresh,notify,view,configRevision}) {
+  const HistoryPanel = memo(function HistoryPanel({T,today,hideMoney,checking,refresh,notify,onStale,view,configRevision}) {
     const drafts=view.current.drafts??=new Map()
     const [month,setMonth] = React.useState(view.current.month || today.slice(0,7))
     const [monthData,setMonthData] = React.useState(null)
@@ -99,12 +99,9 @@ export function createHistoryPanel({React,h}, history, overtime) {
     const [loadingMore,setLoadingMore] = React.useState(false)
     const pageRequest = React.useRef(null)
     const detailLoad = React.useRef(null)
-    const safeMoney = (value,state) => !state ? '—' : hideMoney ? T('hisHidden') :
+    const safeMoney = (value,state) => !state ? '—' : hideMoney || checking ? T('hisHidden') :
       Number.isSafeInteger(value) ? currency(value/100) : '—'
-    const update = React.useCallback(() => {
-      setReload(n=>n+1)
-      notify()
-    },[notify])
+    const update = notify
 
     React.useLayoutEffect(()=>{
       const id=++request.current
@@ -117,6 +114,7 @@ export function createHistoryPanel({React,h}, history, overtime) {
       const delay=setTimeout(()=>{if(live()) setLoading(true)},120)
       history.listMonth(month,cancel.signal).then(data=>{
         if (!live()) return
+        if (data.status==='saved' && data.configRevision>configRevision) { onStale(); return }
         if (data.status!=='saved' || data.month!==month || data.configRevision!==configRevision ||
             data.moneyAllowed===hideMoney) { setFailed(true);return }
         setMonthData(data)
@@ -135,6 +133,7 @@ export function createHistoryPanel({React,h}, history, overtime) {
       setLoadingMore(false)
       history.getDay(selected).then(data => {
         if (live && detailLoad.current === token) {
+          if (data.status==='saved' && data.configRevision>configRevision) { onStale(); return }
           if (data.status !== 'saved' || data.generation!==monthData.generation || data.configRevision!==configRevision || data.moneyAllowed===hideMoney) { setDetail(null); setError('hisStorage'); return }
           token.ready=true
           setDetail(data)
@@ -171,6 +170,7 @@ export function createHistoryPanel({React,h}, history, overtime) {
       setLoadingMore(true)
       try {
         const result=await history.getDay(selected,detail.next)
+        if (result.status==='saved' && result.configRevision>configRevision && detailLoad.current===load) { onStale(); return }
         if (result.status !== 'saved' || result.configRevision!==configRevision || result.moneyAllowed===hideMoney) { if (detailLoad.current===load) setError('hisStorage'); return }
         if (detailLoad.current === load && result.generation === detail.generation) {
           setDetail(current => {
@@ -199,10 +199,10 @@ export function createHistoryPanel({React,h}, history, overtime) {
         const result=action==='clear' ? await history.clear(monthData.generation) : action==='day'
           ? await history.deleteDay(selected,detail.daily.revision,detail.generation)
           : await history.setEnabled(!monthData.enabled,monthData.configRevision,monthData.generation)
-        if (result.status==='saved') { if (action==='clear') drafts.clear(); update() }
+        if (result.status==='saved') { if (action==='clear') drafts.clear(); await update() }
         else {
           setError(result.status==='conflict' ? 'hisConflict' : 'hisStorage')
-          if (result.status==='conflict') setReload(n=>n+1)
+          if (result.status==='conflict') await update()
         }
       } catch { setError('hisStorage') }
       finally { setPending(false) }
@@ -225,7 +225,7 @@ export function createHistoryPanel({React,h}, history, overtime) {
       failed ? h('div',{role:'alert'},T('monthFailed'),' ',
         h('button',{type:'button',className:'nt-btn',onClick:()=>setReload(n=>n+1)},T('retry'))) :
         loading && !monthData ? h('p',{role:'status'},T('monthLoading')) : null,
-      monthData ? h(MonthSummary,{ T,data:monthData,hideMoney }) : null,
+      monthData ? h(MonthSummary,{ T,data:monthData,hideMoney:hideMoney || checking }) : null,
       monthData && !monthData.rows.some(row=>row.state||row.overtimeCount) ? h('p',{className:'nt-note'},T('hisEmpty')) : null,
       monthData ? h('table',{className:'nt-his-table'},
         h('thead',null,h('tr',null,...['hisDate','hisPlanned','hisEstimate','hisConfirmed'].map(key=>h('th',{scope:'col',key},T(key))))),

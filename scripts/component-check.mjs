@@ -275,6 +275,9 @@ test('NT-03 real workbench requires deliberate archiving and cancellation leaves
     assert.equal(await page.locator('#nt-in-end').inputValue(),'16:00')
     await button('保存全部').click()
     await page.getByLabel('立即封存原计划').check()
+    await page.evaluate(()=>window.dispatchEvent(new Event('pageshow')))
+    await page.waitForTimeout(120)
+    assert(await page.getByLabel('立即封存原计划').isChecked())
     await button('保存全部').dblclick()
     await page.waitForFunction(async()=> (await timer.loadConfig(false)).revision===3)
     assert.equal(await page.evaluate(async()=> (await timer.history.getDay('2026-12-11')).daily.finalizationReason),'manualKeep')
@@ -480,5 +483,211 @@ test('NT-03 two impacted dates, a changed zone and an intervening deletion never
     })
     assert.deepEqual(checks,{theme:true,partial:'needsDecision',stable:true,stale:'impactChanged',
       rules:[['replanned','manualKeep'],['manualKeep']],unchanged:true,deleted:true})
+  })
+}))
+
+test('audit: real fallback banner validates the due event and backs off while storage is down',()=>harness(async(browser,url)=>{
+  await scenario(browser,url,async page=>{
+    await page.evaluate(()=>{
+      const open=IDBFactory.prototype.open
+      window.attempts=0
+      IDBFactory.prototype.open=function(name,...args){
+        if (name.endsWith('.reminders')) { attempts++; throw new DOMException('fixture','SecurityError') }
+        return open.call(this,name,...args)
+      }
+      at+=8*3600000
+      mountTimer()
+    })
+    await page.locator('.nt-reminder').waitFor()
+    await page.locator('.nt-chip').click()
+    await page.waitForTimeout(100)
+    const start=await page.evaluate(()=>attempts)
+    for(let i=0;i<3;i++){
+      await page.evaluate(()=>{at+=1000; window.dispatchEvent(new Event('focus'))})
+      await page.waitForTimeout(60)
+    }
+    assert.equal(await page.evaluate(()=>attempts),start)
+    assert.equal(await page.locator('.nt-reminder').count(),1)
+    await page.evaluate(()=>{at+=15000; window.dispatchEvent(new Event('focus'))})
+    await page.waitForFunction(n=>attempts>n,start)
+  },{notify:{atEnd:true}})
+}))
+
+test('audit: an abort after presentation keeps the lease against foreground and background peers',()=>harness(async(browser,url)=>{
+  await scenario(browser,url,async(page,ctx)=>{
+    const other=await ctx.newPage()
+    await other.goto(url)
+    const fire=(tab,visible,abort)=>tab.evaluate(async ([visible,abort])=>{
+      const put=IDBObjectStore.prototype.put
+      if(abort) IDBObjectStore.prototype.put=function(value,...args){
+        const result=put.call(this,value,...args)
+        if(value.channel==='system') this.transaction.abort()
+        return result
+      }
+      const due={day:'2026-12-11',kind:'atEnd'}
+      const shown=[]
+      try{
+        await timer.deliverReminder(due,()=>due,()=>{shown.push('banner');return true},()=>{},
+          {visible:()=>visible,granted:()=>true,notify:()=>shown.push('system')})
+        return shown
+      }finally{ IDBObjectStore.prototype.put=put }
+    },[visible,abort])
+    await other.evaluate(()=>{timer.clock.now=()=>Date.parse('2026-12-11T10:00:01+08:00')})
+    assert.deepEqual(await fire(page,true,true),['banner','system'])
+    assert.deepEqual(await fire(other,false,false),[])
+    assert.deepEqual(await fire(other,true,false),[])
+    await page.evaluate(async()=>{ at+=16000; await timer.syncPendingLedger('2026-12-11',()=>{}) })
+    assert.deepEqual(await fire(other,true,false),[])
+  })
+}))
+
+test('audit: resume preserves the masked editor, month, focus and the salary being saved',()=>harness(async(browser,url)=>{
+  await scenario(browser,url,async page=>{
+    await page.evaluate(()=>mountTimer())
+    await page.locator('.nt-chip').click()
+    await page.getByText('基础设置',{exact:true}).click()
+    await page.locator('.nt-cal-bar button').nth(1).click()
+    const salary=page.locator('#nt-in-salary')
+    await salary.fill('185')
+    const month=await page.locator('.nt-cal-bar strong').innerText()
+    await page.evaluate(()=>{window.editor=document.activeElement; window.dispatchEvent(new Event('focus'))})
+    await page.waitForTimeout(160)
+    assert.equal(await salary.inputValue(),'185')
+    assert(await page.evaluate(()=>editor===document.activeElement))
+    assert.equal(await page.locator('.nt-cal-bar strong').innerText(),month)
+    await salary.fill('18500')
+    await page.evaluate(()=>{
+      const transaction=IDBDatabase.prototype.transaction
+      IDBDatabase.prototype.transaction=function(...args){
+        const tx=transaction.apply(this,args)
+        if(args[1]==='readonly' && tx.objectStoreNames.contains('dailyRecords')){
+          IDBDatabase.prototype.transaction=transaction
+          queueMicrotask(()=>window.dispatchEvent(new Event('focus')))
+        }
+        return tx
+      }
+    })
+    await page.getByText('保存全部',{exact:true}).click()
+    await page.waitForFunction(async()=> (await timer.loadConfig(false)).cfg.salary===18500)
+    await page.waitForFunction(()=>document.getElementById('nt-in-save')?.disabled)
+    assert.equal(await salary.inputValue(),'')
+  },{hideMoney:true})
+}))
+
+test('audit: zero-work month requires manual keep, unrelated month preserves a travelling draft',()=>harness(async(browser,url)=>{
+  await scenario(browser,url,async page=>{
+    const result=await page.evaluate(async()=>{
+      const base=await timer.loadConfig(true)
+      const {current}=await timer.history.setEnabled(true,base.revision,0)
+      const day='2026-12-11'
+      const row=(await timer.history.getDay(day)).daily
+      const patch={schedule:{...current.cfg.schedule,weekA:[]}}
+      const preview=await timer.previewConfigChange(patch,current.revision,current)
+      const refused=await timer.commitPatch(patch,current.revision,current,null,{impact:preview.impact,choices:{[day]:'replanned'}})
+      await transact(s=>{s('dailyRecords').put({...row,zoneId:'Europe/London'})})
+      const remote=await timer.previewConfigChange({overrides:{'2027-01-05':'rest'}},current.revision,current)
+      const next=await timer.previewConfigChange(patch,current.revision,current)
+      const saved=await timer.commitPatch(patch,current.revision,current,null,{impact:next.impact,choices:{[day]:'manualKeep'}})
+      const record=(await timer.history.getDay(day)).daily
+      return [preview.status,preview.impact?.items[0]?.allowedChoices,refused.status,remote.impact?.items.length,
+        saved.status,record.finalizationReason,record.plannedSeconds]
+    })
+    assert.deepEqual(result,['needsDecision',['manualKeep'],'needsDecision',0,'saved','manualKeep',28800])
+  })
+}))
+
+test('audit: stopping across 24 hours persists the review revision before retry',()=>harness(async(browser,url)=>{
+  await scenario(browser,url,async page=>{
+    const result=await page.evaluate(async()=>{
+      await timer.loadConfig(true)
+      at+=9*3600000
+      const first=await timer.changeOvertime('recover')
+      const start=await timer.changeOvertime('start',first.record.revision,at,{operationId:'start'})
+      at+=86400000
+      const stop={operationId:'stop',id:start.record.entry.id,expectedOutcome:start.expectedOutcome,generation:start.generation,endAtMs:at}
+      const conflict=await timer.changeOvertime('stop',start.record.revision,at,stop)
+      const next=await timer.changeOvertime('recover')
+      const saved=await timer.changeOvertime('stop',conflict.record.revision,at,stop)
+      return [conflict.status,conflict.record.entry?.state,conflict.record.revision-start.record.revision,next.status,saved.outcome]
+    })
+    assert.deepEqual(result,['conflict','needsConfirmation',1,'unchanged','stoppedOnly'])
+  })
+}))
+
+test('audit: salary validation preserves month totals and repair mode restricts unrelated actions',()=>harness(async(browser,url)=>{
+  await scenario(browser,url,async page=>{
+    await page.evaluate(()=>mountTimer())
+    await page.locator('.nt-chip').click()
+    await page.getByText('基础设置',{exact:true}).click()
+    const pay=page.locator('#nt-in-salary')
+    await pay.fill('')
+    await page.getByText(/本月工作日 .*已修改/).waitFor()
+    await pay.fill('18000')
+    await page.evaluate(()=>window.dispatchEvent(new Event('focus')))
+    await page.waitForTimeout(150)
+    assert(await page.evaluate(()=>document.activeElement.id==='nt-in-salary'))
+    assert.equal(await pay.inputValue(),'18000')
+  })
+  await scenario(browser,url,async page=>{
+    await page.evaluate(()=>{localStorage.setItem('dsh-niuma-timer.v1','{bad');mountTimer()})
+    await page.locator('.nt-chip').click()
+    const buttons=page.locator('.nt-foot-actions button')
+    assert.equal(await buttons.count(),4)
+    assert(await buttons.first().isEnabled())
+    for(let i=1;i<4;i++) assert(await buttons.nth(i).isDisabled())
+  },null)
+}))
+
+test('audit: history toggles wait for the authoritative revision without a false error',()=>harness(async(browser,url)=>{
+  await scenario(browser,url,async page=>{
+    await page.evaluate(()=>mountTimer())
+    await page.locator('.nt-chip').click()
+    await page.getByRole('button',{name:'历史记录',exact:true}).click()
+    await page.locator('.nt-month-summary').waitFor()
+    await page.evaluate(()=>{
+      window.failures=[]
+      new MutationObserver(()=>{
+        for(const node of document.querySelectorAll('.nt-his [role=alert]')) failures.push(node.innerText)
+      }).observe(document.body,{childList:true,subtree:true})
+      const get=IDBObjectStore.prototype.get
+      IDBObjectStore.prototype.get=function(...args) {
+        const req=get.apply(this,args)
+        const tx=this.transaction
+        if(this.name==='config' && tx.objectStoreNames.length===2) {
+          req.addEventListener('success',()=>{ const done=tx.oncomplete; tx.oncomplete=()=>setTimeout(done,180) })
+        }
+        return req
+      }
+    })
+    const toggle=page.getByRole('switch',{name:'采集历史记录'})
+    for(const enabled of [true,false]){
+      await toggle.click()
+      await page.waitForFunction(enabled=>document.querySelector('.nt-his [role=switch]:enabled')?.getAttribute('aria-checked')===String(enabled),enabled)
+    }
+    assert.deepEqual(await page.evaluate(()=>failures),[])
+    assert.match(await page.locator('.nt-month-summary').innerText(),/暂无已确认加班/)
+  })
+}))
+
+test('audit: second overnight interval shows both offsets and overlap stays a local draft error',()=>harness(async(browser,url)=>{
+  await scenario(browser,url,async page=>{
+    const button=name=>page.getByRole('button',{name,exact:true})
+    await page.evaluate(async()=>{
+      const base=await timer.loadConfig(true)
+      const day={kind:'custom',intervals:[{start:'22:00',end:'23:00'},
+        {start:'01:00',end:'05:00',startDayOffset:1,endDayOffset:1}]}
+      await timer.commitPatch({overrides:{'2026-12-17':day}},base.revision,base)
+      mountTimer()
+    })
+    await page.locator('.nt-chip').click()
+    await button('基础设置').click()
+    await page.locator('[aria-label^="2026-12-17"]').click()
+    await page.getByText(/次日 01:00–次日 05:00/).first().waitFor()
+    await button('编辑当日专属班次').click()
+    await page.locator('.nt-cal + .nt-pv .nt-roster-segment').nth(1).locator('input[type=time]').last().fill('10:00')
+    await button('保存全部').click()
+    await page.locator('.nt-form .nt-err').filter({hasText:'相邻计划日的班次重叠'}).waitFor()
+    assert.equal(await page.locator('.nt-config-status').count(),0)
+    assert.equal(await page.evaluate(async()=> (await timer.loadConfig(false)).revision),2)
   })
 }))

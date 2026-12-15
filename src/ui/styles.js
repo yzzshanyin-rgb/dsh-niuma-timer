@@ -20,6 +20,8 @@ export var CSS = [
   '.nt-wrap *,.nt-wrap *::before,.nt-wrap *::after{box-sizing:border-box}',
 
   /* collapsed chip */
+  '.nt-placeholder{display:inline-flex;align-items:center;min-height:32px;padding-inline:13px}',
+  '.nt-month-summary{overflow-wrap:anywhere;font-variant-numeric:tabular-nums}',
   '.nt-chip{position:relative;display:grid;grid-template-columns:minmax(0,max-content);align-items:center;gap:9px;max-width:100%;min-width:0;overflow:hidden;padding:4px 13px 5px;background:var(--nt-paper-2);background-image:repeating-linear-gradient(to bottom,transparent 0 14px,rgba(var(--nt-rule-rgb),.16) 14px 15px);border:1.5px solid var(--nt-line);border-radius:13px 17px 12px 18px/16px 12px 18px 13px;box-shadow:2px 2px 0 rgba(var(--nt-shadow-rgb),.14);cursor:pointer;color:var(--nt-ink);font-size:12.5px;line-height:1.6;letter-spacing:.4px;transition:transform .12s ease,box-shadow .12s ease}',
   '.nt-chip:hover{transform:translate(-1px,-1px);box-shadow:3px 3px 0 rgba(var(--nt-shadow-rgb),.16)}',
   '.nt-chip:focus-visible{outline:2px solid var(--nt-focus);outline-offset:2px}',

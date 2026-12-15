@@ -13,7 +13,7 @@ export function createImpactReview({React,h}) {
       h('strong',null,T('impactReview')),
       items.map(item=>h('fieldset',{key:item.date},
         h('legend',null,item.date,' · ',durTxt(item.oldSeconds,T),' → ',durTxt(item.newSeconds,T)),
-        h('p',null,T(item.impactKind==='late'?'impactLate':item.impactKind==='zoneChanged'?'impactZone':'impactEnded',
+        h('p',null,item.impactKind==='unavailable' ? T('impactUnavailable') : T(item.impactKind==='late'?'impactLate':item.impactKind==='zoneChanged'?'impactZone':'impactEnded',
           {first:time(item.createdAtMs),end:time(item.newEnd)})),
         h('p',null,T('impactKeep',{end:time(item.oldEnd),duration:durTxt(item.oldSeconds,T)})),
         ...['replanned','manualKeep'].map(key=>h('label',{key,style:{display:'block'}},

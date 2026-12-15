@@ -76,3 +76,17 @@ test('NT-05 normalized net patches keep unrelated rules and dates out of a save'
   assert.equal(invalid.error.date,'2026-12-17')
   assert.equal(invalid.error.row,2)
 })
+
+test('simple schedule errors identify the field and bad pay preserves calendar edits',async()=>{
+  const {scheduleDraft}=await import('../src/core/schedule-draft.js')
+  const {draftOf,cloneDefaults}=await import('../src/core/config.js')
+  const {rosterFromLegacy}=await import('../src/core/roster-config.js')
+  const cfg=cloneDefaults()
+  cfg.schedule=rosterFromLegacy(cfg)
+  const project=values=>scheduleDraft({cfg},{...draftOf(cfg),...values})
+  assert.equal(project({end:'08:00'}).error.issue,'errOrder')
+  assert.equal(project({breakMin:''}).error.issue,'errBreakMin')
+  const model=project({salary:'',end:'17:00'})
+  assert.equal(model.error.issue,'errSalary')
+  assert.equal(model.patch.schedule.simple.end,'17:00')
+})

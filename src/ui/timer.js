@@ -53,6 +53,8 @@ export function createTimer(host, services) {
     const [mainIO,setMainIO] = React.useState('loading')
     const [reminderIO,setReminderIO] = React.useState('loading')
     const guideDraft = React.useRef(null)
+    const writeEpoch = React.useRef(0)
+    const [checking,setChecking]=React.useState(false)
     const configRequest = React.useRef(0)
     const ledgerRequest = React.useRef(0)
     const access = accessPolicy(snapshot,mainIO,reminderIO)
@@ -256,9 +258,9 @@ export function createTimer(host, services) {
       working: 'stWorking', break: 'onBreak', off: 'stOff', idle: 'stIdle',
       rest: 'stRest', invalid: 'tlNoSchedule'
     }[r.status])
-    var stampClass = 'nt-stamp' + (r.status === 'break' ? ' blue' : r.status === 'off' ? ' green'
-      : r.status === 'working' ? '' : ' grey')
-    var moneyHidden = !access.money
+    const stampColor = { otActive:' blue',otReview:'',unavailable:'',onBreak:' blue',stOff:' green',stWorking:'' }
+    const stampClass = 'nt-stamp' + (stampColor[statusKey] ?? ' grey')
+    var moneyHidden = checking || !access.money
     var nt = resolveTheme(cfg.theme, sysDark)
     var subLine = r.incomeIssue ? T(r.incomeIssue)
       : r.status === 'rest' ? T('restLine')
@@ -278,7 +280,7 @@ export function createTimer(host, services) {
         refreshOvertime()
         refreshHistory()
       }
-    }, [todayKey, snapshot.revision, ready, timeZone])
+    }, [todayKey, snapshot, ready, timeZone])
 
     React.useEffect(function () {
       if (!overtime || overtime.state !== 'active' || document.visibilityState !== 'visible') {
@@ -313,11 +315,11 @@ export function createTimer(host, services) {
     }
 
     const { refreshOvertime, mutateOvertime, overtimeBusy, receipt } = useOvertime({ React, services, useLatestCallback, overtimeState, overtimePending, overtimeError,
-    mounted, mountVersion, access, channel, overtime, overtimeRecord, setTick, showToast, T, announceHistory })
+    mounted, mountVersion, access, channel, overtime, overtimeRecord, setTick, showToast, T, announceHistory, refreshConfig:()=>refreshConfig() })
     var ledgerHealthy = React.useState(true)
-    const { mask, refreshConfig, checkLedger, announceRevision } = useConfigSync({ React, host, store, reminders, clock, configRequest, ledgerRequest, mounted, mountVersion,
+    const { mask, refreshConfig, checkLedger, announceRevision } = useConfigSync({ React, host, store, reminders, clock, configRequest, writeEpoch, setChecking, ledgerRequest, mounted, mountVersion,
     channel, snapshotRef, clockSample, openedRef, setReady, setMainIO, setShowGuide, setBanner,
-    setToast, resetMask, acceptConfig, setReminderIO, ledgerHealthy, refreshOvertime, refreshHistory, setHistoryRevision })
+    setToast, resetMask, acceptConfig, setReminderIO, ledgerHealthy, refreshOvertime, setHistoryRevision })
 
     function announceHistory() {
       setHistoryRevision(value=>value+1)
@@ -325,11 +327,9 @@ export function createTimer(host, services) {
       try { localStorage.setItem(HISTORY_SIGNAL, String(clock.now())) } catch {}
     }
 
-    const historyChanged = useLatestCallback(function () {
-      announceHistory()
-      refreshConfig()
-      refreshOvertime()
-      refreshHistory()
+    const historyChanged = useLatestCallback(async function () {
+      await refreshConfig()
+      if (mounted.current) announceHistory()
     })
 
     async function refreshHistory() {
@@ -369,7 +369,7 @@ export function createTimer(host, services) {
       return label.nextDay ? T('scheduleNextTime', { time: label.time }) : label.time
     }
 
-    useReminders({ React, services, mounted, mountVersion, configRequest, ledgerRequest, ready, access,
+    useReminders({ React, services, mounted, mountVersion, configRequest, ledgerRequest, ready:ready && !checking, access,
     ledgerHealthy, snapshotRef, setBanner, systemNotify, T, reminderTick, boundary, channels })
 
     // Rebuild the calendar cells only when the panel is visible and the day or overrides change.
@@ -440,7 +440,7 @@ export function createTimer(host, services) {
       retryWrite.current = null
       busy.current = true
       try {
-        const request = configRequest.current
+        const request = writeEpoch.current
         const editId = draftRequest.current
         const planEdit = !recovery || recovery==='repair' ? ['salary','start','end','schedule','overrides','breakStart','breakMin'].some(k=>Object.hasOwn(patch,k)) : false
         let result
@@ -450,12 +450,12 @@ export function createTimer(host, services) {
             await history.reconcile()
             result=await store.previewConfigChange(patch,base.revision,base,recovery)
           }
-          if (!mounted.current || request!==configRequest.current || editId!==draftRequest.current) return false
+          if (!mounted.current || request!==writeEpoch.current || editId!==draftRequest.current) return false
           if (result.status==='ready') { decision={impact:result.impact}; result=null }
           if (result?.status==='unchanged') result={status:'saved',current:result.current}
         }
         if (!result) result=await commitPatch(patch, base.revision, base, recovery,decision)
-        if (!mounted.current || request !== configRequest.current) return false
+        if (!mounted.current || request !== writeEpoch.current) return false
         if (result.status === 'blocked') { refreshConfig(); return false }
         if (result.status==='needsDecision') {
           if (editId!==draftRequest.current) return false
@@ -486,7 +486,7 @@ export function createTimer(host, services) {
             const where = describeConflict(result.conflict, T) || result.field
             setErr(T(result.issue) + (where ? ' · ' + where : ''))
           }
-          setProblem(result.status === 'invalid' ? 'cfgInvalid' : 'errSave')
+          if (result.status!=='invalid' || !result.issue) setProblem('errSave')
           return false
         }
         acceptConfig(result.current)
@@ -517,6 +517,11 @@ export function createTimer(host, services) {
       if (code || error) {
         setErr(T(code?ERR_KEY[code]:error.issue))
         focusField(code ? draftErrorField(code,timelineOf(draft,now)) : 'schedule')
+        return false
+      }
+      if (model.projected.issue) {
+        const where=describeConflict(model.projected.conflict,T) || model.projected.field
+        setErr(T(model.projected.issue)+(where?' · '+where:''))
         return false
       }
       if (!dirty) return true
@@ -714,8 +719,8 @@ export function createTimer(host, services) {
     const estimateKey = estimateLabelKey(tl)
     const estimateTitle = estimateKey === 'chipShiftLabel' ? estimateKey : 'title'
     var chipModel = React.useMemo(function () {
-      return chipFields(cfg, r, statusKey, isSample, T, h, estimateKey)
-    }, [cfg, T, statusKey, isSample, estimateKey, r.status, r.netSec, r.incomeIssue,
+      return chipFields(moneyHidden ? {...cfg,hideMoney:true} : cfg, r, statusKey, isSample, T, h, estimateKey)
+    }, [cfg, moneyHidden, T, statusKey, isSample, estimateKey, r.status, r.netSec, r.incomeIssue,
       progressText(r), Math.floor(r.untilEnd / 60),
       money(r.todayEarn), money(r.monthEarn), r.secPay])
     const carried = tl.serviceDate && tl.start <= tick && tick < tl.end &&
@@ -732,6 +737,7 @@ export function createTimer(host, services) {
       return h('button', {
         className: 'nt-btn' + (on ? ' primary' : ''),
         type: 'button',
+        disabled: !access.business && name!=='form',
         'aria-pressed': on === true,
         onClick: function () { goto(on ? 'none' : name) }
       }, label)
@@ -826,7 +832,7 @@ export function createTimer(host, services) {
           saved: savedFlag,
           dirty: dirty,
           hideMoney: moneyHidden,
-          maskResetKey: maskResetKey,
+          maskResetKey: maskResetKey, checking:checking && access.money,
           isSample: isSample,
           onEdit: onEdit,
           onSubmit: saveDraft,
@@ -836,20 +842,20 @@ export function createTimer(host, services) {
           focusRequest: focusRequest
         }) : null,
 
-        (showDisplay && !showForm) ? h(DisplaySettings, {
+        (access.business && showDisplay && !showForm) ? h(DisplaySettings, {
           cfg: cfg,
           T: T,
           chipModel: chipModel,
           onChange: applyDisplay
         }) : null,
 
-        (showNotify && !showForm) ? h(NotifySettings, {
+        (access.business && showNotify && !showForm) ? h(NotifySettings, {
           cfg: cfg,
           T: T,
           onChange: applyNotify
         }) : null,
-        showHistory && access.business ? h(HistoryPanel,{ T,today:todayKey,hideMoney:moneyHidden,view:historyView,configRevision:snapshot.revision,
-          refresh:historyRevision + ':' + snapshot.revision,notify:historyChanged }) : null,
+        showHistory && access.business ? h(HistoryPanel,{ T,today:todayKey,hideMoney:!access.money,checking,view:historyView,configRevision:snapshot.revision,
+          refresh:historyRevision + ':' + snapshot.revision,notify:historyChanged,onStale:refreshConfig }) : null,
         historyError ? h('div',null,h('p',{ className:'nt-err',role:'status' },T('hisStorage')),
           h(DiagnosticCopy,{ T,code:'HISTORY_WRITE',storage:'unavailable' })) : null,
         overtimeError[0]==='otSaveFailed' ? h(DiagnosticCopy,{ T,code:'OVERTIME_WRITE',storage:'unavailable' }) : null

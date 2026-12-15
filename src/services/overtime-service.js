@@ -91,8 +91,11 @@ export function createOvertimeService(store, nowAt, environment = globalThis) {
               ['recorded','stoppedOnly'].includes(current.lastOutcome)) return { ...unchanged(),outcome:current.lastOutcome }
           return { ...conflict(),reason:'review' }
         }
+        if (effective!==entry.state) {
+          return { ...save({...entry,state:effective}),status:'conflict',activityChanged:true }
+        }
         if (expected!==current.revision || options.generation!==info.generation ||
-            options.expectedOutcome!==info.expectedOutcome || effective!==entry.state) return conflict()
+            options.expectedOutcome!==info.expectedOutcome) return conflict()
         if (!Number.isSafeInteger(options.endAtMs)) return invalid()
       }
       if (requested && (current.lastOperationId === requested || entry?.operationId === requested)) return unchanged()
