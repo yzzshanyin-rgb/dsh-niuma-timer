@@ -463,13 +463,6 @@ export function createTimer(host, services) {
       applySection(section)
     }
 
-    function focusField(id) {
-      try {
-        var el = document.getElementById('nt-in-' + id)
-        if (el && el.focus) { el.focus() }
-      } catch (e) { /* 聚焦只是锦上添花 */ }
-    }
-
     async function saveChange(patch, base, recovery, onSaved, decision) {
       if (!ready || busy.current) { return false }
       retryWrite.current = null
@@ -553,7 +546,7 @@ export function createTimer(host, services) {
       const code=!validSalary(draft.salary)?'salary':!draft.schedule || draft.schedule.simple ? validateDraft(draft,now) : ''
       if (code || error) {
         setErr(T(code?ERR_KEY[code]:error.issue))
-        focusField(code ? draftErrorField(code,timelineOf(draft,now)) : 'schedule')
+        setFocusRequest({ field:code ? draftErrorField(code,timelineOf(draft,now)) : 'schedule' })
         return false
       }
       if (model.projected.issue) {

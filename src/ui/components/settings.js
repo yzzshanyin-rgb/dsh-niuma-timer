@@ -85,7 +85,19 @@ export function createSettings({ React, h, notificationPermission, systemNotify 
     React.useLayoutEffect(function () {
       if (!props.focusRequest || props.focusRequest.date) { return }
       var el = document.getElementById('nt-in-' + props.focusRequest.field)
-      if (el) { el.focus() }
+      if (!el) return
+      // The error in the fixed footer can wrap and shrink the body. Measure
+      // after commit even when the input was already partially visible.
+      el.focus({ preventScroll:true })
+      const body=el.closest('.nt-body')
+      if (!body) return
+      const bounds=body.getBoundingClientRect()
+      const rect=el.getBoundingClientRect()
+      if (rect.top<bounds.top+4 || rect.height>bounds.height-8) {
+        body.scrollTop+=rect.top-bounds.top-4
+      } else if (rect.bottom>bounds.bottom-4) {
+        body.scrollTop+=rect.bottom-bounds.bottom+4
+      }
     }, [props.focusRequest])
 
     return h('div', { className: 'nt-form', tabIndex:-1, 'aria-label':T('edit') },

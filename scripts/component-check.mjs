@@ -1381,3 +1381,20 @@ test('UI audit: timeline needle stays intact at both rounded ends',()=>harness(a
     assert(margin>=4.5 && margin<=6,'needle margin '+margin)
   },{theme:'dark'})
 }))
+
+test('UX-02 remeasure the invalid field after a multiline save error shrinks the body',()=>harness(async(browser,url)=>{
+  await scenario(browser,url,async page=>{
+    await page.setViewportSize({width:310,height:390})
+    await page.addStyleTag({content:'.nt-form .nt-sect-note{max-width:185px}.nt-save-bar .nt-err{line-height:1.65}'})
+    await page.evaluate(()=>{document.documentElement.lang='en';mountTimer()})
+    await page.locator('.nt-chip').click()
+    await page.locator('[data-section=form]').click()
+    const salary=page.locator('#nt-in-salary')
+    await salary.fill('0')
+    await page.locator('#nt-in-save').click()
+    await fullyVisible(page.locator('.nt-save-bar .nt-err'),'.nt-panel')
+    await fullyVisible(salary)
+    assert(await salary.evaluate(el=>el===document.activeElement))
+    assert.equal(await page.evaluate(()=>scrollY),0)
+  },{theme:'dark'})
+}))

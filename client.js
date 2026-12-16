@@ -5611,8 +5611,16 @@ var niumaClient = (() => {
           return;
         }
         var el = document.getElementById("nt-in-" + props.focusRequest.field);
-        if (el) {
-          el.focus();
+        if (!el) return;
+        el.focus({ preventScroll: true });
+        const body = el.closest(".nt-body");
+        if (!body) return;
+        const bounds = body.getBoundingClientRect();
+        const rect = el.getBoundingClientRect();
+        if (rect.top < bounds.top + 4 || rect.height > bounds.height - 8) {
+          body.scrollTop += rect.top - bounds.top - 4;
+        } else if (rect.bottom > bounds.bottom - 4) {
+          body.scrollTop += rect.bottom - bounds.bottom + 4;
         }
       }, [props.focusRequest]);
       return h(
@@ -7345,15 +7353,6 @@ var niumaClient = (() => {
         }
         applySection(section2);
       }
-      function focusField(id) {
-        try {
-          var el = document.getElementById("nt-in-" + id);
-          if (el && el.focus) {
-            el.focus();
-          }
-        } catch (e) {
-        }
-      }
       async function saveChange(patch, base, recovery, onSaved, decision) {
         if (!ready || busy.current) {
           return false;
@@ -7453,7 +7452,7 @@ var niumaClient = (() => {
         const code = !validSalary(draft.salary) ? "salary" : !draft.schedule || draft.schedule.simple ? validateDraft(draft, now) : "";
         if (code || error) {
           setErr(T(code ? ERR_KEY[code] : error.issue));
-          focusField(code ? draftErrorField(code, timelineOf(draft, now)) : "schedule");
+          setFocusRequest({ field: code ? draftErrorField(code, timelineOf(draft, now)) : "schedule" });
           return false;
         }
         if (model.projected.issue) {
