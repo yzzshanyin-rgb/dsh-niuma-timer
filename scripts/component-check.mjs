@@ -1207,3 +1207,42 @@ test('UI-T04–06 isolated palette, chip measurement, restore target and reduced
     }
   },{hidden:true})
 }))
+
+test('UI-T07–12 dashboard geometry, time labels, scoped portal, masking and host stability',()=>harness(async(browser,url)=>{
+  for (const lang of ['zh','en']) for (const theme of ['light','dark']) await scenario(browser,url,async page=>{
+    await page.emulateMedia({reducedMotion:'reduce'})
+    await page.evaluate(lang=>{document.documentElement.lang=lang;mountTimer()},lang)
+    await page.locator('.nt-chip').waitFor()
+    const host=()=>page.evaluate(()=>[scrollY,document.querySelector('#dock').offsetHeight])
+    const before=await host()
+    await page.locator('.nt-chip').press('Enter')
+    await page.locator('body > .nt-layer .nt-hero').waitFor()
+    assert.deepEqual(await host(),before)
+    assert.equal(await page.locator('.nt-dots .nt-day').count(),31)
+    assert.equal(await page.locator('.nt-hero .nt-bar').count(),1)
+    assert.equal(await page.locator('.nt-tl-prog').count(),1)
+    assert(!/%/.test(await page.locator('.nt-tl-prog').textContent()))
+    assert.equal(await page.locator('.nt-estimate-note').isVisible(),true)
+    await page.locator('.nt-basis summary').click()
+    assert.equal(await page.locator('.nt-estimate-note').isVisible(),false)
+    await page.locator('.nt-basis summary').click()
+    for(const [width,height] of [[320,410],[360,780],[399,700],[400,700],[420,720],[421,720],[520,760],[620,800],[621,800],[1366,768],[1440,900],[1920,1080]]){
+      await page.setViewportSize({width,height})
+      await page.evaluate(()=>new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(()=>done()))))
+      const metrics=await page.evaluate(()=>{
+        const panel=document.querySelector('.nt-panel')
+        const nav=document.querySelector('.nt-foot-actions')
+        return [getComputedStyle(nav).gridTemplateColumns.split(' ').length,
+          getComputedStyle(panel.querySelector('.nt-amount .val')).fontSize,
+          panel.getBoundingClientRect().left>=11 && panel.getBoundingClientRect().right<=innerWidth-11,
+          ...[panel,panel.querySelector('.nt-body'),nav].map(el=>el.scrollWidth<=el.clientWidth+1)]
+      })
+      assert.deepEqual(metrics,[width<=399?2:4,width<=520?'26px':'32px',true,true,true,true],lang+' '+theme+' '+width)
+    }
+    await page.locator('.nt-privacy').click()
+    await page.locator('.nt-amount-hid').waitFor()
+    await page.locator('.nt-basis summary').click()
+    assert.equal(await page.locator('.nt-rate,.nt-meta,.nt-foot').count(),0)
+    assert(!/¥|12000/.test(await page.locator('.nt-panel,.nt-wrap').evaluateAll(nodes=>nodes.map(n=>n.outerHTML).join(''))))
+  },{theme})
+}))

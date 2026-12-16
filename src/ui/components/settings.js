@@ -12,7 +12,7 @@ export function createSettings({ React, h, notificationPermission, systemNotify 
   const memo = typeof React.memo === 'function' ? React.memo : component => component
 
   function Day(props) {
-    return h('span', { className: 'nt-day ' + props.kind })
+    return h('span', { className:'nt-day '+props.kind, role:'img', 'aria-label':props.label, title:props.label })
   }
 
   const ScheduleFields = memo(function ScheduleFields(props) {

@@ -17,7 +17,7 @@ import { nextClockTime } from '../core/reminder.js'
 import { timelineOf } from '../core/schedule.js'
 import { resolveTheme, systemPrefersDark } from '../host/theme.js'
 import { HISTORY_SIGNAL } from '../services/history-db.js'
-import { progressText, clockTxt, currency, describeConflict, durTxt, estimateLabelKey, money } from './format.js'
+import { progressText, describeConflict, durTxt, estimateLabelKey, money } from './format.js'
 import { overlayBottom, watchAnchor } from './layout.js'
 import { createLatestCallback } from './hooks/latest-callback.js'
 import { chipFields, createChip } from './components/chip.js'
@@ -36,7 +36,7 @@ export function createTimer(host, services) {
   const { planClock, subscribeClock } = clock
   const { DiagnosticCopy, layoutDiagnostics, PluginBoundary, DiagnosticContext } = createDiagnostics(host, CLIENT_VERSION)
   const { Chip } = createChip(host, layoutDiagnostics)
-  const { Timeline, Preview, EstimateBasis } = createEstimate(host)
+  const { Dashboard, Preview } = createEstimate(host)
   const { Settings, ScheduleFields, DisplaySettings, NotifySettings, Day } = createSettings(host, Chip, Preview)
   const { FloatingPanel, LeaveConfirm, Onboard, Reminder, Toast } = createOverlays(host, layoutDiagnostics, Preview, ScheduleFields)
   const useLatestCallback = createLatestCallback(React)
@@ -261,7 +261,7 @@ export function createTimer(host, services) {
       working: 'stWorking', break: 'onBreak', off: 'stOff', idle: 'stIdle',
       rest: 'stRest', invalid: 'tlNoSchedule'
     }[r.status])
-    const stampColor = { otActive:' blue',otReview:'',unavailable:'',onBreak:' blue',stOff:' green',stWorking:'' }
+    const stampColor = { otActive:' blue',otReview:'',unavailable:'',onBreak:' blue',stOff:' green',stWorking:' green' }
     const stampClass = 'nt-stamp' + (stampColor[statusKey] ?? ' grey')
     const [privacy,setPrivacy] = React.useState('idle')
     const privacyWrite = React.useRef(false)
@@ -274,8 +274,6 @@ export function createTimer(host, services) {
         : r.status === 'idle' ? T('idleLine', { t: tl.serviceDate ? boundary(tl.start, tl.serviceDate) : cfg.start })
           : r.status === 'off' ? T('offLineHid')
             : T('workedLine', { a: durTxt(r.worked, T), b: durTxt(r.remainingWork, T) })
-    var capped = r.status === 'off' || r.status === 'rest'
-    var monthRatio = r.incomeIssue ? null : r.monthEarn / r.salary
     var pastEndMins = Math.floor(r.pastEnd / 60)
     var otLine = cfg.notify.overtime && r.status === 'off' && r.pastEnd > 0
       ? h('div', { className: 'nt-ot' }, pastEndMins < 1
@@ -400,10 +398,10 @@ export function createTimer(host, services) {
         var dayType = cfg.schedule ? rosterDay(cfg.schedule, dateKey(date)).kind : getDayType(ovMap, date)
         var kind = dayType === 'rest' ? 'rest'
           : (d < day.getDate() ? 'done' : (d === day.getDate() ? 'today' : 'pending'))
-        dots.push(h(Day, { key: d, kind: kind }))
+        dots.push(h(Day, { key:d, kind, label:dateKey(date)+' · '+T('dot_'+kind) }))
       }
       return dots
-    }, [open, serviceDate, cfg.overrides, cfg.schedule])
+    }, [open, serviceDate, cfg.overrides, cfg.schedule, T])
 
     // ---------- 分区切换与未保存保护 ----------
     var focusState = React.useState(null)
@@ -821,7 +819,6 @@ export function createTimer(host, services) {
     }
 
     var body = !open ? null : h(FloatingPanel, { anchor: chipRef.current, onClose: close, label: T(estimateTitle), nt: nt, modalOpen: askLeave, place: cfg.place },
-      h('div', { className: 'nt-tape' }),
       h('div', { className: 'nt-head' },
         section ? h('button',{className:'nt-btn nt-back',type:'button',onClick:()=>goto('none')},T('panelBack'))
           : h('span', { className: 'nt-title' }, T(estimateTitle)),
@@ -854,52 +851,8 @@ export function createTimer(host, services) {
             h('p', { className: 'nt-note' }, T('cfgSession')),
             h(Preview, { T: T, cfg: cloneDefaults(), draft: draftOf(cloneDefaults()), now: now, hideMoney: moneyHidden, isSample: true }))
             : null,
-          // 金额区：隐藏时只留统一占位符，不给任何真实数字，也不在提示里复述。
-          moneyHidden
-            ? h('div', { className: 'nt-amount nt-amount-hid' }, h('span', { className: 'val' }, '•••'))
-            : h('div', { className: 'nt-amount' },
-              Number.isFinite(r.todayEarn) ? h('span', { className: 'cur' }, '¥') : null,
-              h('span', { className: 'val' }, money(r.todayEarn))),
-
-          (!moneyHidden && !r.incomeIssue)
-            ? h('div', { className: 'nt-rate' }, capped ? T('capped') : T('perSec', { v: money(r.secPay, 4) }))
-            : null,
-          h('div', { className: 'nt-sub' }, subLine),
-          carried ? h('p', { className:'nt-note' }, T('scheduleServiceDate', { date:tl.serviceDate })) : null,
-          tl.previous ? h('p', { className:'nt-note' }, T('schedulePrevious', { date:tl.previous.serviceDate })) : null,
-          r.missingHolidayYear ? h('p', { className:'nt-note' }, T('scheduleMissingYear', { year:serviceDate.slice(0,4) })) : null,
-          h(EstimateBasis, { T: T, result: r, estimateTitle, salary: trusted ? cfg.salary : '', hideMoney: moneyHidden, onRepair: repairEstimate }),
-          h('p', { className: 'nt-note nt-estimate-note' }, T('estimateNote'), ' ', T('recalcNote')),
-
-          progressText(r) !== null ? h('div', { className: 'nt-bar' },
-            h('div', { className: 'nt-fill', style: { width: progressText(r) + '%' } })) : null,
-          progressText(r) !== null ? h('div', { className: 'nt-barnote' },
-            h('span', null, T('progress', { p: progressText(r,1) })),
-            h('span', null, r.status === 'rest' ? T('stRest') : r.status === 'off' ? T('finished') : T('remain', { t: clockTxt(Math.ceil(r.untilEnd)) }))
-          ) : null,
-
-          h(Timeline, { T: T, cfg: cfg, tl: tl, rest: r.status === 'rest', status: r.status }),
-          otLine,
-
-          moneyHidden
-            ? h('p', { className: 'nt-hint', style: { margin: '2px 0 0' } }, T('moneyHiddenNote'))
-            : h('div', { className: 'nt-meta' },
-              h('div', { className: 'cell' },
-                h('span', { className: 'k' }, T('dayPay')),
-                h('span', { className: 'v' }, currency(r.dayPay))),
-              h('div', { className: 'cell' },
-                h('span', { className: 'k' }, T('hourPay')),
-                h('span', { className: 'v' }, currency(r.hourPay, 1))),
-              h('div', { className: 'cell' },
-                h('span', { className: 'k' }, T('secPay')),
-                h('span', { className: 'v' }, currency(r.secPay, 4)))
-            ),
-
-          h('span', { className: 'nt-dot-title' }, T('dots')),
-          h('div', { className: 'nt-dots' }, dots),
-
-          !moneyHidden ? h('div', { className: 'nt-foot' }, T('monthTotal'), ' ', currency(r.monthEarn),
-              monthRatio === null ? '' : ' · ' + T('monthRatio', { p: (monthRatio * 100).toFixed(1) })) : null
+          h(Dashboard, { T, cfg, tl, r, estimateTitle, salary:trusted && !moneyHidden ? cfg.salary : '',
+            moneyHidden, onRepair:repairEstimate, subLine, carried, serviceDate, otLine, dots })
         ) : null,
 
         showForm ? h(Settings, {

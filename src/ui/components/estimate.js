@@ -94,8 +94,7 @@ export function createEstimate({ React, h }) {
 
     var prog = !props.rest && (tl.planned && tl.planned > 0)
       ? h('div', { className: 'nt-tl-prog' },
-        h('span', null, T('tlProgress', { a: durTxt(tl.worked, T), b: durTxt(tl.planned, T) })),
-        h('span', { className: 'nt-tl-pct' }, progressText({status:props.status,progress:tl.ratio,netSec:tl.planned}) + '%'))
+        h('span', null, T('tlProgress', { a: durTxt(tl.worked, T), b: durTxt(tl.planned, T) })))
       : null
 
     var ariaParts = [T('tlStart') + ' ' + cfg.start]
@@ -203,5 +202,57 @@ export function createEstimate({ React, h }) {
           T(r.incomeIssue === 'pvZeroDays' ? 'fixWorkdays' : 'fixSettings'))) : null)
   }
 
-  return { Timeline, Preview, EstimateBasis }
+  function Dashboard({ T, cfg, tl, r, estimateTitle, salary, moneyHidden, onRepair, subLine, carried, serviceDate, otLine, dots }) {
+    const capped = r.status === 'off' || r.status === 'rest'
+    const progress = progressText(r, 1)
+    const kinds = ['done', 'today', 'pending', 'rest']
+    function metric(key, value) {
+      return h('div', { className:'cell' },
+        h('span', { className:'k' }, T(key)),
+        h('span', { className:'v' }, value))
+    }
+
+    return h(React.Fragment, null,
+      h('div', { className:'nt-card nt-hero' },
+        h('div', { className:'nt-hero-top' },
+          moneyHidden
+            ? h('div', { className:'nt-amount nt-amount-hid', 'aria-hidden':true }, h('span', { className:'val' }, '•••'))
+            : h('div', { className:'nt-amount' },
+              Number.isFinite(r.todayEarn) ? h('span', { className:'cur' }, '¥') : null,
+              h('span', { className:'val' }, money(r.todayEarn))),
+          !moneyHidden && !r.incomeIssue
+            ? h('div', { className:'nt-rate' }, capped ? T('capped') : T('perSec', { v:money(r.secPay,4) }))
+            : null),
+        h('div', { className:'nt-sub' }, subLine),
+        carried ? h('p', { className:'nt-note' }, T('scheduleServiceDate', { date:tl.serviceDate })) : null,
+        tl.previous ? h('p', { className:'nt-note' }, T('schedulePrevious', { date:tl.previous.serviceDate })) : null,
+        r.missingHolidayYear ? h('p', { className:'nt-note' }, T('scheduleMissingYear', { year:serviceDate.slice(0,4) })) : null,
+        progress !== null ? h(React.Fragment, null,
+          h('div', { className:'nt-bar', 'aria-hidden':true },
+            h('div', { className:'nt-fill', style:{ width:progress+'%' } })),
+          h('div', { className:'nt-barnote' },
+            h('span', null, T('progress', { p:progress })),
+            h('span', null, r.status === 'off' ? T('finished') : T('remain', { t:clockTxt(Math.ceil(r.untilEnd)) })))) : null,
+        h(EstimateBasis, { T, result:r, estimateTitle, salary, hideMoney:moneyHidden, onRepair }),
+        h('p', { className:'nt-note nt-estimate-note' }, T('estimateNote'), ' ', T('recalcNote'))),
+      h(Timeline, { T, cfg, tl, rest:r.status === 'rest', status:r.status }),
+      otLine,
+      moneyHidden
+        ? h('p', { className:'nt-card nt-hint' }, T('moneyHiddenNote'))
+        : h('div', { className:'nt-meta' },
+          metric('dayPay', currency(r.dayPay)),
+          metric('hourPay', currency(r.hourPay,1)),
+          metric('secPay', currency(r.secPay,4))),
+      h('div', { className:'nt-card nt-month' },
+        h('div', { className:'nt-month-head' },
+          h('span', { className:'nt-dot-title' }, T('dots')),
+          h('div', { className:'nt-day-key' }, kinds.map(kind =>
+            h('span', { key:kind }, h('i', { className:'nt-day '+kind, 'aria-hidden':true }), T('dot_'+kind))))),
+        h('div', { className:'nt-dots' }, dots),
+        !moneyHidden ? h('div', { className:'nt-foot' },
+          h('span', null, T('monthTotal'), ' ', h('strong', null, currency(r.monthEarn))),
+          r.incomeIssue ? null : T('monthRatio', { p:(r.monthEarn / r.salary * 100).toFixed(1) })) : null))
+  }
+
+  return { Dashboard, Preview }
 }
