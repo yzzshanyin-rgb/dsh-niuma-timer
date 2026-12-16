@@ -1188,7 +1188,9 @@ test('UI-T04–06 isolated palette, chip measurement, restore target and reduced
     await page.emulateMedia({reducedMotion:'reduce'})
     await page.evaluate(()=>{document.body.dataset.nt='dark'; mountTimer()})
     const chip=page.locator('.nt-chip')
+    await page.setViewportSize({width:1366,height:768})
     await chip.waitFor()
+    assert.equal(await chip.evaluate(el=>getComputedStyle(el).fontSize),'12px')
     assert.deepEqual(await chip.evaluate(el=>{
       const css=getComputedStyle(el)
       return [getComputedStyle(document.body).getPropertyValue('--nt-paper'),css.borderRadius,css.transitionDuration,
@@ -1198,7 +1200,7 @@ test('UI-T04–06 isolated palette, chip measurement, restore target and reduced
     assert.equal(await page.locator('.nt-panel').evaluate(el=>getComputedStyle(el).animationName),'none')
     await page.locator('[data-section=form]').click()
     assert.equal(await page.locator('#nt-in-save').evaluate(el=>getComputedStyle(el).color),'rgb(31, 29, 26)')
-  },{theme})
+  },{theme,mode:'mini'})
   await scenario(browser,url,async page=>{
     for(const [selector,size] of [['.nt-dot-restore',44],['.nt-dot-icon',28]]){
       if(size===44) await page.evaluate(()=>mountTimer())

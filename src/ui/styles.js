@@ -16,7 +16,7 @@ export var CSS = [
   '.nt-wrap *,.nt-wrap *::before,.nt-wrap *::after{box-sizing:border-box}',
 
   /* collapsed chip */
-  '.nt-chip--mini{font-size:12px}.nt-chip-item{font-variant-numeric:tabular-nums}',
+  '.nt-chip.nt-chip--mini{font-size:12px}.nt-chip-item{font-variant-numeric:tabular-nums}',
   '.nt-placeholder{display:inline-flex;align-items:center;min-height:32px;padding-inline:13px}',
   '.nt-month-summary{overflow-wrap:anywhere;font-variant-numeric:tabular-nums}',
   '.nt-chip{position:relative;display:grid;grid-template-columns:minmax(0,max-content);align-items:center;gap:8px;max-width:100%;min-width:0;overflow:hidden;padding:4px 12px;min-height:32px;background:var(--nt-paper-2);border:1px solid rgba(var(--nt-line-rgb),.32);border-radius:var(--nt-r-pill);box-shadow:var(--nt-shadow-chip);cursor:pointer;color:var(--nt-ink);font-size:12.5px;line-height:1.45;transition:background-color .12s ease}',

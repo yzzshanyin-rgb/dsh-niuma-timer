@@ -58,5 +58,6 @@ await harness(async(browser,url)=>{
     results.push({route,rounds,median:median(rounds),wakeups})
   }
   console.log(browser.version(),JSON.stringify(results))
+  assert(results[1].median<=20, 'Median of panel opening P95 must stay within 20 ms')
   assert(results[1].median<=Math.max(results[0].median*1.2,results[0].median+10))
 })
