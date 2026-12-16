@@ -2,6 +2,7 @@ import { useScheduleDraft } from './hooks/schedule-draft.js'
 import { useReminders } from './hooks/reminders.js'
 import { useOvertime } from './hooks/overtime.js'
 import { useConfigSync } from './hooks/config-sync.js'
+import { sameConfig } from '../services/roster-config-store.js'
 import { accessPolicy } from '../core/access.js'
 import { formatBoundary, monthPlan, rosterDay, timelineAt } from '../core/roster.js'
 import { scheduleDraft } from '../core/schedule-draft.js'
@@ -260,7 +261,11 @@ export function createTimer(host, services) {
     }[r.status])
     const stampColor = { otActive:' blue',otReview:'',unavailable:'',onBreak:' blue',stOff:' green',stWorking:'' }
     const stampClass = 'nt-stamp' + (stampColor[statusKey] ?? ' grey')
-    var moneyHidden = checking || !access.money
+    const [privacy,setPrivacy] = React.useState('idle')
+    const privacyWrite = React.useRef(false)
+    const privacyPending = privacy==='hiding' || privacy==='restoring'
+    const localMask = privacy!=='idle'
+    const moneyHidden = checking || !access.money || localMask
     var nt = resolveTheme(cfg.theme, sysDark)
     var subLine = r.incomeIssue ? T(r.incomeIssue)
       : r.status === 'rest' ? T('restLine')
@@ -296,7 +301,7 @@ export function createTimer(host, services) {
       if (assessActivity(overtime,cfg,tick,drift)==='needsConfirmation') refreshOvertime(drift)
     }, [tick,overtime,cfg])
 
-    function acceptConfig(saved, keepDraft, revalidated) {
+    function acceptConfig(saved, keepDraft, revalidated, preserveProblem) {
       var previous = snapshotRef.current
       if (!saved) return
       if (!revalidated && saved.revision < previous.revision && !keepDraft && !['corrupt','unsupported'].includes(saved.state) && ready) return
@@ -310,7 +315,7 @@ export function createTimer(host, services) {
       }
       snapshotRef.current = saved
       setSnapshot(saved)
-      setProblem(saved.state === 'unavailable' ? 'storageUnavailable' : '')
+      if (!preserveProblem) setProblem(saved.state === 'unavailable' ? 'storageUnavailable' : '')
       if (saved.state !== 'empty' || saved.cfg.onboard === 'skipped') { setShowGuide(false); guideDraft.current = null }
     }
 
@@ -406,6 +411,28 @@ export function createTimer(host, services) {
 
     var dirty = model.dirty
     var isSample = !trusted
+
+    const section=showForm ? 'form' : showDisplay ? 'display' : showNotify ? 'notify' : showHistory ? 'history' : ''
+    const panelScroll=React.useRef(null)
+    const previousSection=React.useRef('')
+    React.useLayoutEffect(()=>{
+      const body=panelScroll.current
+      const previous=previousSection.current
+      previousSection.current=section
+      if (!body || !open || focusRequest || section===previous) return
+      body.scrollTop=0
+      if (!section) {
+        body.querySelector('[data-section="'+previous+'"]')?.focus({preventScroll:true})
+        return
+      }
+      const view=body.querySelector('.nt-form,.nt-display,.nt-his')
+      if (!view) return
+      view.focus({preventScroll:true})
+      const first=view.querySelector('input,button')
+      if (first && first.getBoundingClientRect().bottom>body.getBoundingClientRect().bottom) {
+        body.scrollTop+=view.getBoundingClientRect().top-body.getBoundingClientRect().top
+      }
+    },[open,section,focusRequest])
 
     function applySection(section) {
       setAskLeave(false)
@@ -584,15 +611,52 @@ export function createTimer(host, services) {
       return saved
     }
 
+    // Hide synchronously, even when another save owns the writer. Only a
+    // confirmed preference change may clear a failed window-local mask.
+    async function changePrivacy(hide) {
+      if (privacyWrite.current || !access.business || checking) return
+      const failure=hide ? 'hideFailed' : 'showFailed'
+      if (busy.current) { setPrivacy(failure); return }
+      const base=snapshotRef.current
+      const epoch=writeEpoch.current
+      privacyWrite.current=busy.current=true
+      setPrivacy(hide ? 'hiding' : 'restoring')
+      try {
+        const result=await commitPatch({hideMoney:hide},base.revision,base)
+        if (!mounted.current) return
+        const saved=result.current
+        if (epoch!==writeEpoch.current || result.status!=='saved' || saved.state!==base.state ||
+            !saved.authoritative || saved.cfg.hideMoney!==hide || saved.revision<snapshotRef.current.revision) {
+          setPrivacy(failure)
+          refreshConfig()
+          return
+        }
+        // Carry an existing review forward only across our own privacy write.
+        // The commit still rechecks every row and generation in the transaction.
+        if (saved.revision===base.revision+1 && sameConfig(saved.cfg,{...base.cfg,hideMoney:hide})) {
+          if (draftBase.current.revision===base.revision) draftBase.current=saved
+          setReview(prev=>prev?.impact.configRevision===base.revision
+            ? {...prev,base:saved,impact:{...prev.impact,configRevision:saved.revision}} : prev)
+        }
+        acceptConfig(saved,false,false,true)
+        announceRevision(saved.revision)
+        setPrivacy('idle')
+        showToast(T(hide ? 'fbMoneyHidden' : 'fbMoneyShown'))
+      } catch {
+        if (mounted.current) setPrivacy(failure)
+      } finally {
+        privacyWrite.current=busy.current=false
+      }
+    }
+
     function applyDisplay(patch) {
+      if ('hideMoney' in patch) return changePrivacy(patch.hideMoney)
       if (patch.hidden === true) { return changeChipVisibility(true) }
       return saveChange(patch, snapshot, null, function () {
         if ('theme' in patch) {
           showToast(T(patch.theme === 'dark' ? 'fbThemeDark' : patch.theme === 'light' ? 'fbThemeLight' : 'fbThemeAuto'))
         } else if ('mode' in patch) {
           showToast(T(patch.mode === 'mini' ? 'fbModeMini' : patch.mode === 'fun' ? 'fbModeFun' : 'fbModeFull'))
-        } else if ('hideMoney' in patch) {
-          showToast(T(patch.hideMoney ? 'fbMoneyHidden' : 'fbMoneyShown'))
         }
       })
     }
@@ -737,6 +801,7 @@ export function createTimer(host, services) {
       return h('button', {
         className: 'nt-btn' + (on ? ' primary' : ''),
         type: 'button',
+        'data-section':name,
         disabled: !access.business && name!=='form',
         'aria-pressed': on === true,
         onClick: function () { goto(on ? 'none' : name) }
@@ -745,81 +810,88 @@ export function createTimer(host, services) {
 
     var body = !open ? null : h(FloatingPanel, { anchor: chipRef.current, onClose: close, label: T(estimateTitle), nt: nt, modalOpen: askLeave, place: cfg.place },
       h('div', { className: 'nt-tape' }),
-      h('div', { className: 'nt-body' },
-        h('div', { className: 'nt-head' },
-          h('span', { className: 'nt-title' }, T(estimateTitle)),
-          isSample ? h('span', { className: 'nt-sample' }, T('cfgSetup')) : null,
-          h('span', { className: stampClass }, T(statusKey)),
-          h('button', { className: 'nt-btn', type: 'button', onClick: close, 'aria-label': T('close') }, '×')
-        ),
+      h('div', { className: 'nt-head' },
+        section ? h('button',{className:'nt-btn nt-back',type:'button',onClick:()=>goto('none')},T('panelBack'))
+          : h('span', { className: 'nt-title' }, T(estimateTitle)),
+        !section && isSample ? h('span', { className: 'nt-sample' }, T('cfgSetup')) : null,
+        h('span', { className: stampClass }, T(statusKey)),
+        h('button', { className: 'nt-btn nt-close', type: 'button', onClick: close, 'aria-label': T('close') }, '×'),
+        access.valid ? h('button',{className:'nt-btn nt-privacy'+(section && moneyHidden ? ' nt-amount-hid' : ''),type:'button','aria-pressed':moneyHidden,
+          disabled:privacyPending || checking,onClick:e=>{ if (!moneyHidden || e.detail<2) changePrivacy(!moneyHidden) }},
+          T(moneyHidden ? 'showMoneyLabel' : 'hideMoneyLabel')) : null
+      ),
+      privacy==='hideFailed' || privacy==='showFailed' ? h('div',{className:'nt-privacy-error nt-err',role:'alert'},
+        T(privacy),' ',h('button',{className:'nt-cal-btn',type:'button',disabled:checking || !access.business,
+          onClick:()=>changePrivacy(privacy==='hideFailed')},T('retry'))) : null,
 
+      h('div', { className: 'nt-body', ref: panelScroll },
+        h('div', { className: 'nt-foot-actions' },
+          secBtn(T('edit'), 'form', showForm),
+          secBtn(T('displayTitle'), 'display', showDisplay),
+          secBtn(T('notifyTitle'), 'notify', showNotify),
+          secBtn(T('hisTitle'), 'history', showHistory)),
         recoveryControls,
         reminderIO !== 'ready' || !ledgerHealthy[0] ? h('div', null,
           h('p', { className: 'nt-err', role: 'status' }, T(reminderIO==='unsupported'?'remFuture':reminderIO==='loading'?'remChecking':'remLocalOnly')),
           h('button',{className:'nt-btn',type:'button',onClick:checkLedger},T('retry')),
           h(DiagnosticCopy, { T: T, code: 'REMINDER_LOCAL', storage: 'unavailable' })) : null,
-        snapshot.state==='empty' ? h('details', { className: 'nt-pv' },
-          h('summary', null, T('cfgSample')),
-          h('p', { className: 'nt-note' }, T('cfgSession')),
-          h(Preview, { T: T, cfg: cloneDefaults(), draft: draftOf(cloneDefaults()), now: now, hideMoney: moneyHidden, isSample: true }))
-          : null,
-        // 金额区：隐藏时只留统一占位符，不给任何真实数字，也不在提示里复述。
-        moneyHidden
-          ? h('div', { className: 'nt-amount nt-amount-hid' }, h('span', { className: 'val' }, '•••'))
-          : h('div', { className: 'nt-amount' },
-            Number.isFinite(r.todayEarn) ? h('span', { className: 'cur' }, '¥') : null,
-            h('span', { className: 'val' }, money(r.todayEarn))),
+        overtimeControls,
+        !section ? h(React.Fragment, null,
+          snapshot.state==='empty' ? h('details', { className: 'nt-pv' },
+            h('summary', null, T('cfgSample')),
+            h('p', { className: 'nt-note' }, T('cfgSession')),
+            h(Preview, { T: T, cfg: cloneDefaults(), draft: draftOf(cloneDefaults()), now: now, hideMoney: moneyHidden, isSample: true }))
+            : null,
+          // 金额区：隐藏时只留统一占位符，不给任何真实数字，也不在提示里复述。
+          moneyHidden
+            ? h('div', { className: 'nt-amount nt-amount-hid' }, h('span', { className: 'val' }, '•••'))
+            : h('div', { className: 'nt-amount' },
+              Number.isFinite(r.todayEarn) ? h('span', { className: 'cur' }, '¥') : null,
+              h('span', { className: 'val' }, money(r.todayEarn))),
 
-        (!moneyHidden && !r.incomeIssue)
-          ? h('div', { className: 'nt-rate' }, capped ? T('capped') : T('perSec', { v: money(r.secPay, 4) }))
-          : null,
-        h('div', { className: 'nt-sub' }, subLine),
-        carried ? h('p', { className:'nt-note' }, T('scheduleServiceDate', { date:tl.serviceDate })) : null,
-        tl.previous ? h('p', { className:'nt-note' }, T('schedulePrevious', { date:tl.previous.serviceDate })) : null,
-        r.missingHolidayYear ? h('p', { className:'nt-note' }, T('scheduleMissingYear', { year:serviceDate.slice(0,4) })) : null,
-        h(EstimateBasis, { T: T, result: r, estimateTitle, salary: trusted ? cfg.salary : '', hideMoney: moneyHidden, onRepair: repairEstimate }),
-        h('p', { className: 'nt-note nt-estimate-note' }, T('estimateNote'), ' ', T('recalcNote')),
+          (!moneyHidden && !r.incomeIssue)
+            ? h('div', { className: 'nt-rate' }, capped ? T('capped') : T('perSec', { v: money(r.secPay, 4) }))
+            : null,
+          h('div', { className: 'nt-sub' }, subLine),
+          carried ? h('p', { className:'nt-note' }, T('scheduleServiceDate', { date:tl.serviceDate })) : null,
+          tl.previous ? h('p', { className:'nt-note' }, T('schedulePrevious', { date:tl.previous.serviceDate })) : null,
+          r.missingHolidayYear ? h('p', { className:'nt-note' }, T('scheduleMissingYear', { year:serviceDate.slice(0,4) })) : null,
+          h(EstimateBasis, { T: T, result: r, estimateTitle, salary: trusted ? cfg.salary : '', hideMoney: moneyHidden, onRepair: repairEstimate }),
+          h('p', { className: 'nt-note nt-estimate-note' }, T('estimateNote'), ' ', T('recalcNote')),
 
-        progressText(r) !== null ? h('div', { className: 'nt-bar' },
-          h('div', { className: 'nt-fill', style: { width: progressText(r) + '%' } })) : null,
-        progressText(r) !== null ? h('div', { className: 'nt-barnote' },
-          h('span', null, T('progress', { p: progressText(r,1) })),
-          h('span', null, r.status === 'rest' ? T('stRest') : r.status === 'off' ? T('finished') : T('remain', { t: clockTxt(Math.ceil(r.untilEnd)) }))
+          progressText(r) !== null ? h('div', { className: 'nt-bar' },
+            h('div', { className: 'nt-fill', style: { width: progressText(r) + '%' } })) : null,
+          progressText(r) !== null ? h('div', { className: 'nt-barnote' },
+            h('span', null, T('progress', { p: progressText(r,1) })),
+            h('span', null, r.status === 'rest' ? T('stRest') : r.status === 'off' ? T('finished') : T('remain', { t: clockTxt(Math.ceil(r.untilEnd)) }))
+          ) : null,
+
+          h(Timeline, { T: T, cfg: cfg, tl: tl, rest: r.status === 'rest', status: r.status }),
+          otLine,
+
+          moneyHidden
+            ? h('p', { className: 'nt-hint', style: { margin: '2px 0 0' } }, T('moneyHiddenNote'))
+            : h('div', { className: 'nt-meta' },
+              h('div', { className: 'cell' },
+                h('span', { className: 'k' }, T('dayPay')),
+                h('span', { className: 'v' }, currency(r.dayPay))),
+              h('div', { className: 'cell' },
+                h('span', { className: 'k' }, T('hourPay')),
+                h('span', { className: 'v' }, currency(r.hourPay, 1))),
+              h('div', { className: 'cell' },
+                h('span', { className: 'k' }, T('secPay')),
+                h('span', { className: 'v' }, currency(r.secPay, 4)))
+            ),
+
+          h('span', { className: 'nt-dot-title' }, T('dots')),
+          h('div', { className: 'nt-dots' }, dots),
+
+          !moneyHidden ? h('div', { className: 'nt-foot' }, T('monthTotal'), ' ', currency(r.monthEarn),
+              monthRatio === null ? '' : ' · ' + T('monthRatio', { p: (monthRatio * 100).toFixed(1) })) : null
         ) : null,
 
-        h(Timeline, { T: T, cfg: cfg, tl: tl, rest: r.status === 'rest', status: r.status }),
-        otLine,
-        overtimeControls,
-
-        moneyHidden
-          ? h('p', { className: 'nt-hint', style: { margin: '2px 0 0' } }, T('moneyHiddenNote'))
-          : h('div', { className: 'nt-meta' },
-            h('div', { className: 'cell' },
-              h('span', { className: 'k' }, T('dayPay')),
-              h('span', { className: 'v' }, currency(r.dayPay))),
-            h('div', { className: 'cell' },
-              h('span', { className: 'k' }, T('hourPay')),
-              h('span', { className: 'v' }, currency(r.hourPay, 1))),
-            h('div', { className: 'cell' },
-              h('span', { className: 'k' }, T('secPay')),
-              h('span', { className: 'v' }, currency(r.secPay, 4)))
-          ),
-
-        h('span', { className: 'nt-dot-title' }, T('dots')),
-        h('div', { className: 'nt-dots' }, dots),
-
-        h('div', { className: 'nt-foot' },
-          !moneyHidden ? h('span', null, T('monthTotal'), ' ', currency(r.monthEarn),
-            monthRatio === null ? '' : ' · ' + T('monthRatio', { p: (monthRatio * 100).toFixed(1) })) : null,
-          h('span', { className: 'nt-foot-actions' },
-            secBtn(T('edit'), 'form', showForm),
-            secBtn(T('displayTitle'), 'display', showDisplay),
-            secBtn(T('notifyTitle'), 'notify', showNotify),
-            secBtn(T('hisTitle'), 'history', showHistory))
-        ),
-
         showForm ? h(Settings, {
-          model,review:review && h(ImpactReview,{T,impact:review.impact,
+          model,review:review && h(ImpactReview,{T,impact:review.impact,pending:privacyPending,
             onCancel:()=>{setReview(null);setFocusRequest({field:'save'})},
             onSave:decision=>saveChange(review.patch,review.base,review.recovery,review.onSaved,decision)}),
           cfg: cfg,
@@ -828,22 +900,20 @@ export function createTimer(host, services) {
           calendarDay: calendarDay,
           draft: draft,
           setDraft: setDraft,
-          errMsg: errMsg,
-          saved: savedFlag,
           dirty: dirty,
           hideMoney: moneyHidden,
-          maskResetKey: maskResetKey, checking:checking && access.money,
+          maskResetKey: maskResetKey, checking:checking && access.money && !localMask,
           isSample: isSample,
           onEdit: onEdit,
           onSubmit: saveDraft,
           onSetDays: setDayTypes,
           onSchedule: changeSchedule,
-          onCancel: discardDraft,
           focusRequest: focusRequest
         }) : null,
 
         (access.business && showDisplay && !showForm) ? h(DisplaySettings, {
-          cfg: cfg,
+          cfg: (localMask || checking) ? {...cfg,hideMoney:true} : cfg,
+          privacyDisabled: privacyPending || checking,
           T: T,
           chipModel: chipModel,
           onChange: applyDisplay
@@ -854,12 +924,19 @@ export function createTimer(host, services) {
           T: T,
           onChange: applyNotify
         }) : null,
-        showHistory && access.business ? h(HistoryPanel,{ T,today:todayKey,hideMoney:!access.money,checking,view:historyView,configRevision:snapshot.revision,
+        showHistory && access.business ? h(HistoryPanel,{ T,today:todayKey,hideMoney:!access.money,checking:checking || localMask,view:historyView,configRevision:snapshot.revision,
           refresh:historyRevision + ':' + snapshot.revision,notify:historyChanged,onStale:refreshConfig }) : null,
         historyError ? h('div',null,h('p',{ className:'nt-err',role:'status' },T('hisStorage')),
           h(DiagnosticCopy,{ T,code:'HISTORY_WRITE',storage:'unavailable' })) : null,
         overtimeError[0]==='otSaveFailed' ? h(DiagnosticCopy,{ T,code:'OVERTIME_WRITE',storage:'unavailable' }) : null
-      )
+      ),
+      showForm && !review ? h('div',{className:'nt-save-bar'},
+        errMsg ? h('div',{className:'nt-err',role:'alert'},errMsg) : null,
+        h('div',{className:'nt-actions'},
+          savedFlag ? h('span',{className:'nt-hint',role:'status'},T('saved')) : null,
+          dirty ? h('button',{className:'nt-btn',type:'button',onClick:discardDraft},T('scheduleCancelDraft')) : null,
+          h('button',{id:'nt-in-save',className:'nt-btn primary',type:'button',
+            disabled:!dirty || privacyPending,onClick:saveDraft},T('saveAll')))) : null
     )
 
     // 提醒条：独立浮层，胶囊隐藏时也照常出现（否则「下班保护」会被胶囊一起关掉）。
@@ -904,7 +981,7 @@ export function createTimer(host, services) {
         nt: nt,
         onStay: function () { setAskLeave(false); setPending('none') },
         onDiscard: function () { discardDraft(); applySection(pending) },
-        onSave: async function () {
+        onSave: review ? null : async function () {
           if (await saveDraft()) { applySection(pending) }
           else { setAskLeave(false); setPending('none') }
         }

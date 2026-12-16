@@ -2,10 +2,10 @@ import { durTxt } from '../format.js'
 import { zonedInput } from '../history-time.js'
 
 export function createImpactReview({React,h}) {
-  return function ImpactReview({T,impact,onSave,onCancel}) {
+  return function ImpactReview({T,impact,pending,onSave,onCancel}) {
     const [choices,setChoices]=React.useState({})
     const ref=React.useRef(null)
-    React.useLayoutEffect(()=>{ ref.current?.focus() },[impact])
+    React.useLayoutEffect(()=>{ ref.current?.focus() },[impact.items])
     const time=ms=>zonedInput(ms,impact.zoneId).slice(5,16).replace('T',' ')
     const items=impact.items.filter(item=>item.allowedChoices.length)
     const ready=items.every(item=>item.allowedChoices.includes(choices[item.date]))
@@ -21,7 +21,7 @@ export function createImpactReview({React,h}) {
             disabled:!item.allowedChoices.includes(key),onChange:()=>setChoices({...choices,[item.date]:key})}),T(key))))),
       h('div',{className:'nt-actions'},
         h('button',{type:'button',className:'nt-btn',onClick:onCancel},T('calendarAbort')),
-        h('button',{type:'button',className:'nt-btn primary',disabled:!ready,onClick:()=>onSave({impact,choices})},T('saveAll'))))
+        h('button',{type:'button',className:'nt-btn primary',disabled:pending || !ready,onClick:()=>onSave({impact,choices})},T('saveAll'))))
   }
 }
 

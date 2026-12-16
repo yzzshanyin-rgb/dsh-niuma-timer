@@ -94,7 +94,7 @@ export function createOverlays({ React, h, ReactDOM }, layoutDiagnostics, Previe
         h('div', { className: 'nt-modal-foot' },
           h('button', { className: 'nt-btn', type: 'button', ref: stayRef, onClick: props.onStay }, T('leaveStay')),
           h('button', { className: 'nt-btn', type: 'button', onClick: props.onDiscard }, T('leaveDiscard')),
-          h('button', { className: 'nt-btn primary', type: 'button', onClick: props.onSave }, T('leaveSave'))
+          props.onSave ? h('button', { className: 'nt-btn primary', type: 'button', onClick: props.onSave }, T('leaveSave')) : null
         )
       )
     )

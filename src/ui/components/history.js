@@ -99,6 +99,32 @@ export function createHistoryPanel({React,h}, history, overtime) {
     const [loadingMore,setLoadingMore] = React.useState(false)
     const pageRequest = React.useRef(null)
     const detailLoad = React.useRef(null)
+    const detailId = React.useId()
+    const activeDate = React.useRef(null)
+    const returnScroll = React.useRef(null)
+    const reveal = React.useRef(null)
+    // Only a user selection may move this scroller. A late read, refresh or
+    // month switch must never scroll the host or take focus from a new target.
+    React.useLayoutEffect(()=>{
+      const target=reveal.current
+      if (!target || target.date!==selected) return
+      if (!target.button.isConnected) { reveal.current=null; return }
+      const button=target.button
+      const body=button.closest('.nt-body')
+      if (!body) return
+      if (!selected) {
+        if (target.scroll!==null) body.scrollTop=target.scroll
+        button.focus({preventScroll:true})
+      }
+      const box=body.getBoundingClientRect()
+      const rect=button.getBoundingClientRect()
+      if (!selected || (document.activeElement===button &&
+          (target.position===undefined || Math.abs(body.scrollTop-target.position)<1))) {
+        if (selected || rect.top<box.top || rect.bottom>box.bottom) body.scrollTop+=rect.top-box.top-4
+        target.position=body.scrollTop
+      }
+      if (!selected || detail || error) reveal.current=null
+    },[selected,detail,error])
     const safeMoney = (value,state) => !state ? '—' : hideMoney || checking ? T('hisHidden') :
       Number.isSafeInteger(value) ? currency(value/100) : '—'
     const update = notify
@@ -149,6 +175,7 @@ export function createHistoryPanel({React,h}, history, overtime) {
       const value=shiftMonth(month,delta)
       if (!validDateKey(value+'-01')) return
       request.current++
+      reveal.current=null
       view.current={month:value,drafts}
       setMonth(value)
       setSelected('')
@@ -156,8 +183,16 @@ export function createHistoryPanel({React,h}, history, overtime) {
       setDetail(null)
       setMonthData(null)
     }
-    function select(date) {
-      if (date === selected) return
+    function select(date,button) {
+      if (date===selected) {
+        date=''
+        button=activeDate.current
+      } else {
+        button.focus({preventScroll:true})
+        returnScroll.current=button.closest('.nt-body').scrollTop
+      }
+      reveal.current={date,button,scroll:returnScroll.current}
+      setError('')
       detailLoad.current=null
       view.current={month,selected:date,drafts}
       setSelected(date)
@@ -211,7 +246,20 @@ export function createHistoryPanel({React,h}, history, overtime) {
     const status = row => row.state==='draft' ? 'rowDraft' : row.state==='finalized' ?
       row.finalizationReason==='manualKeep'?'rowManual':'rowArchived' : row.date>today?'rowFuture':'hisMissing'
     const daily=detail?.daily
-    return h('section',{className:'nt-his','aria-label':T('hisTitle')},
+    const day = detail ? h('div',{id:detailId,className:'nt-pv nt-his-day'},
+        h('button',{className:'nt-cal-btn nt-day-collapse',type:'button',onClick:()=>select(selected)},T('dayCollapse')),
+        h('h3',null,selected),
+        h('p',null,daily ? T(daily.state==='draft' ? 'hisDraft' : 'hisFinalized') : T(detail.overtime.length ? 'hisConfirmed' : 'hisMissing')),
+        daily?.finalizationReason==='manualKeep' ? h('strong',null,T('rowManual')) : null,
+        daily ? h('p',null,visual(daily.dayType,daily.plannedSeconds,daily.state),' · ',safeMoney(daily.estimatedIncomeMinor,daily.state),
+          ' · ',historyZone(daily.zoneId)) : null,
+        daily?.intervals?.length ? h('ul',null,daily.intervals.map(interval=>h('li',{key:interval.startAtMs},
+          zonedInput(interval.startAtMs,daily.zoneId).replace('T',' ')+' – '+zonedInput(interval.endAtMs,daily.zoneId).replace('T',' ')))) : null,
+        daily ? h('button',{className:'nt-btn',type:'button',disabled:pending,onClick:()=>write('day')},T('hisDeleteDay')) : null,
+        h('ul',null,detail.overtime.map(row=>h(Record,{T,row,drafts,generation:detail.generation,onChange:update,key:row.id}))),
+        detail.next ? h('button',{className:'nt-btn',type:'button',disabled:loadingMore,onClick:more},T('hisMore')) : null) :
+      h('div',{id:detailId,role:'status'},T(error || 'monthLoading'))
+    return h('section',{className:'nt-his',tabIndex:-1,'aria-label':T('hisTitle')},
       h('p',{className:'nt-note'},T('hisPrivacy')),
       h('button',{className:'nt-btn',type:'button',disabled:!monthData||pending,role:'switch',
         'aria-checked':monthData?.enabled===true,onClick:()=>write('toggle')},T('hisCollect')),
@@ -229,23 +277,16 @@ export function createHistoryPanel({React,h}, history, overtime) {
       monthData && !monthData.rows.some(row=>row.state||row.overtimeCount) ? h('p',{className:'nt-note'},T('hisEmpty')) : null,
       monthData ? h('table',{className:'nt-his-table'},
         h('thead',null,h('tr',null,...['hisDate','hisPlanned','hisEstimate','hisConfirmed'].map(key=>h('th',{scope:'col',key},T(key))))),
-        h('tbody',null,monthData.rows.map(row=>h('tr',{key:row.date},
-          h('td',null,h('button',{className:'nt-cal-btn',type:'button','aria-pressed':row.date===selected,
-            'aria-label':row.date,onClick:()=>select(row.date)},row.date.slice(5)),h('div',null,T(status(row)))),
+        h('tbody',null,monthData.rows.map(row=>h(React.Fragment,{key:row.date},
+          h('tr',null,
+          h('td',null,h('button',{className:'nt-cal-btn',type:'button','aria-expanded':row.date===selected,
+            ref:row.date===selected ? activeDate : null,
+            'aria-controls':row.date===selected ? detailId : undefined,
+            'aria-label':row.date,onClick:e=>select(row.date,e.currentTarget)},row.date.slice(5)),h('div',null,T(status(row)))),
           h('td',null,visual(row.dayType,row.plannedSeconds,row.state)),
           h('td',null,safeMoney(row.estimatedIncomeMinor,row.state)),
-          h('td',null,row.overtimeCount ? durTxt(row.overtimeSeconds,T) : '—'))))) : null,
-      selected && detail ? h('div',{className:'nt-pv nt-his-day'},
-        h('h3',null,selected),
-        h('p',null,daily ? T(daily.state==='draft' ? 'hisDraft' : 'hisFinalized') : T('hisMissing')),
-        daily?.finalizationReason==='manualKeep' ? h('strong',null,T('rowManual')) : null,
-        daily ? h('p',null,visual(daily.dayType,daily.plannedSeconds,daily.state),' · ',safeMoney(daily.estimatedIncomeMinor,daily.state),
-          ' · ',historyZone(daily.zoneId)) : null,
-        daily?.intervals?.length ? h('ul',null,daily.intervals.map(interval=>h('li',{key:interval.startAtMs},
-          zonedInput(interval.startAtMs,daily.zoneId).replace('T',' ')+' – '+zonedInput(interval.endAtMs,daily.zoneId).replace('T',' ')))) : null,
-        daily ? h('button',{className:'nt-btn',type:'button',disabled:pending,onClick:()=>write('day')},T('hisDeleteDay')) : null,
-        h('ul',null,detail.overtime.map(row=>h(Record,{T,row,drafts,generation:detail.generation,onChange:update,key:row.id}))),
-        detail.next ? h('button',{className:'nt-btn',type:'button',disabled:loadingMore,onClick:more},T('hisMore')) : null) : null,
+          h('td',null,row.overtimeCount ? durTxt(row.overtimeSeconds,T) : '—')),
+          row.date===selected ? h('tr',null,h('td',{colSpan:4},day)) : null)))) : null,
       h('button',{className:'nt-btn',type:'button',disabled:!monthData||pending,onClick:()=>write('clear')},T('hisClear')))
   })
   return HistoryPanel

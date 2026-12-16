@@ -298,6 +298,11 @@ export var STR = {
     fieldRemain: '距计划下班',
     fieldRate: '每秒预估',
     hideMoneyLabel: '隐藏金额',
+    showMoneyLabel: '恢复金额',
+    hideFailed: '本窗口已隐藏，偏好未保存',
+    showFailed: '恢复失败，金额仍隐藏',
+    panelBack: '返回',
+    dayCollapse: '收起详情',
     hideChipLabel: '隐藏胶囊',
     hideChipHint: '隐藏后右下角会出现一个小圆点，点它回来',
     showChip: '恢复牛马费胶囊',
@@ -346,7 +351,7 @@ export var STR = {
     obLater: '稍后设置',
     obCalHint: '当月默认按周一至周五识别工作日；节假日和调休可以在「基础设置」里逐日调整。',
     obSampleBadge: '示例数据',
-    moneyHiddenNote: '金额已隐藏（可在「显示偏好」里恢复）',
+    moneyHiddenNote: '金额已隐藏',
     offLineHid: "今日计划工时已完成",
 
     // ---- 今日时间轴（只读） ----
@@ -676,6 +681,11 @@ export var STR = {
     fieldRemain: 'Time until planned end',
     fieldRate: 'Estimate per second',
     hideMoneyLabel: 'Hide amounts',
+    showMoneyLabel: 'Show amounts',
+    hideFailed: 'Hidden in this window. Preference not saved.',
+    showFailed: 'Could not restore amounts. Still hidden.',
+    panelBack: 'Back',
+    dayCollapse: 'Collapse details',
     hideChipLabel: 'Hide the chip',
     hideChipHint: 'A small dot stays in the bottom-right corner — click it to bring the chip back',
     showChip: 'Restore work-yield chip',
@@ -724,7 +734,7 @@ export var STR = {
     obLater: 'Later',
     obCalHint: 'Mon–Fri count as workdays this month; adjust holidays and make-up days day by day under Basic.',
     obSampleBadge: 'Sample data',
-    moneyHiddenNote: 'Amounts hidden (restore them under Display)',
+    moneyHiddenNote: 'Amounts hidden',
     offLineHid: "Today’s planned hours are complete",
 
     // ---- today's timeline (read-only) ----

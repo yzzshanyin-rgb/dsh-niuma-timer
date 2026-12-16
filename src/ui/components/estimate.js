@@ -138,7 +138,7 @@ export function createEstimate({ React, h }) {
     const serviceDay = tl?.serviceDate
     const summary = React.useMemo(() => advanced ? monthPlan(advanced, serviceDay) : null, [advanced, serviceDay])
     function warning() {
-      return h('p', { className:'nt-pv-warn', role:'status' }, T(draftResult.issue,draftResult.error),
+      return h('p', { className:'nt-pv-warn nt-err', role:'status' }, T(draftResult.issue,draftResult.error),
         draftResult.conflict ? ' · ' + describeConflict(draftResult.conflict, T) : '')
     }
     const pr = draftResult.cfg && compute({ ...draftResult.cfg, salary:draft.salary }, now, tl, summary)

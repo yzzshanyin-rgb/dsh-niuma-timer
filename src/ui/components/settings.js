@@ -88,7 +88,7 @@ export function createSettings({ React, h, notificationPermission, systemNotify 
       if (el) { el.focus() }
     }, [props.focusRequest])
 
-    return h('div', { className: 'nt-form' },
+    return h('div', { className: 'nt-form', tabIndex:-1, 'aria-label':T('edit') },
       h(Sect, {
         title: T('sectBasic'),
         flag: props.dirty ? T('unsaved') : T('needsSave'),
@@ -127,12 +127,7 @@ export function createSettings({ React, h, notificationPermission, systemNotify 
           now: props.now
         }),
 
-        h('div', { className: 'nt-err',role:'status' }, props.errMsg),
-        props.review,
-        h('div', { className: 'nt-actions' },
-          props.saved ? h('span', { className: 'nt-hint', style: { alignSelf: 'center', marginRight: 'auto' } }, T('saved')) : null,
-          props.dirty ? h('button', { className:'nt-btn', type:'button', onClick:props.onCancel }, T('scheduleCancelDraft')) : null,
-          !props.review ? h('button', { id:'nt-in-save',className:'nt-btn primary', type:'button',disabled:!props.dirty,onClick: props.onSubmit }, T('saveAll')) : null)
+        props.review
       )
     )
   }
@@ -172,7 +167,7 @@ export function createSettings({ React, h, notificationPermission, systemNotify 
     }
 
 
-    return h('div', { className: 'nt-display' },
+    return h('div', { className: 'nt-display', tabIndex:-1, 'aria-label':T('displayTitle') },
       h(Sect, {
         title: T('sectDisplay'),
         flag: T('instantSave'),
@@ -250,7 +245,8 @@ export function createSettings({ React, h, notificationPermission, systemNotify 
         h('input', {
           type: 'checkbox',
           checked: cfg.hideMoney === true,
-          onChange: function () { onChange({ hideMoney: !cfg.hideMoney }) }
+          disabled: props.privacyDisabled,
+          onChange: e=>{ if (!cfg.hideMoney || !(e.nativeEvent.detail>1)) onChange({ hideMoney: !cfg.hideMoney }) }
         }),
         h('span', null, T('hideMoneyLabel'))
       ),
@@ -296,7 +292,7 @@ export function createSettings({ React, h, notificationPermission, systemNotify 
       patch(p)
     }
 
-    return h('div', { className: 'nt-display' },
+    return h('div', { className: 'nt-display', tabIndex:-1, 'aria-label':T('notifyTitle') },
       h(Sect, {
         title: T('sectNotify'),
         flag: T('instantSave'),

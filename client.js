@@ -327,6 +327,11 @@ var niumaClient = (() => {
       fieldRemain: "\u8DDD\u8BA1\u5212\u4E0B\u73ED",
       fieldRate: "\u6BCF\u79D2\u9884\u4F30",
       hideMoneyLabel: "\u9690\u85CF\u91D1\u989D",
+      showMoneyLabel: "\u6062\u590D\u91D1\u989D",
+      hideFailed: "\u672C\u7A97\u53E3\u5DF2\u9690\u85CF\uFF0C\u504F\u597D\u672A\u4FDD\u5B58",
+      showFailed: "\u6062\u590D\u5931\u8D25\uFF0C\u91D1\u989D\u4ECD\u9690\u85CF",
+      panelBack: "\u8FD4\u56DE",
+      dayCollapse: "\u6536\u8D77\u8BE6\u60C5",
       hideChipLabel: "\u9690\u85CF\u80F6\u56CA",
       hideChipHint: "\u9690\u85CF\u540E\u53F3\u4E0B\u89D2\u4F1A\u51FA\u73B0\u4E00\u4E2A\u5C0F\u5706\u70B9\uFF0C\u70B9\u5B83\u56DE\u6765",
       showChip: "\u6062\u590D\u725B\u9A6C\u8D39\u80F6\u56CA",
@@ -371,7 +376,7 @@ var niumaClient = (() => {
       obLater: "\u7A0D\u540E\u8BBE\u7F6E",
       obCalHint: "\u5F53\u6708\u9ED8\u8BA4\u6309\u5468\u4E00\u81F3\u5468\u4E94\u8BC6\u522B\u5DE5\u4F5C\u65E5\uFF1B\u8282\u5047\u65E5\u548C\u8C03\u4F11\u53EF\u4EE5\u5728\u300C\u57FA\u7840\u8BBE\u7F6E\u300D\u91CC\u9010\u65E5\u8C03\u6574\u3002",
       obSampleBadge: "\u793A\u4F8B\u6570\u636E",
-      moneyHiddenNote: "\u91D1\u989D\u5DF2\u9690\u85CF\uFF08\u53EF\u5728\u300C\u663E\u793A\u504F\u597D\u300D\u91CC\u6062\u590D\uFF09",
+      moneyHiddenNote: "\u91D1\u989D\u5DF2\u9690\u85CF",
       offLineHid: "\u4ECA\u65E5\u8BA1\u5212\u5DE5\u65F6\u5DF2\u5B8C\u6210",
       // ---- 今日时间轴（只读） ----
       tlTitle: "\u4ECA\u65E5\u65F6\u95F4\u8F74",
@@ -698,6 +703,11 @@ var niumaClient = (() => {
       fieldRemain: "Time until planned end",
       fieldRate: "Estimate per second",
       hideMoneyLabel: "Hide amounts",
+      showMoneyLabel: "Show amounts",
+      hideFailed: "Hidden in this window. Preference not saved.",
+      showFailed: "Could not restore amounts. Still hidden.",
+      panelBack: "Back",
+      dayCollapse: "Collapse details",
       hideChipLabel: "Hide the chip",
       hideChipHint: "A small dot stays in the bottom-right corner \u2014 click it to bring the chip back",
       showChip: "Restore work-yield chip",
@@ -742,7 +752,7 @@ var niumaClient = (() => {
       obLater: "Later",
       obCalHint: "Mon\u2013Fri count as workdays this month; adjust holidays and make-up days day by day under Basic.",
       obSampleBadge: "Sample data",
-      moneyHiddenNote: "Amounts hidden (restore them under Display)",
+      moneyHiddenNote: "Amounts hidden",
       offLineHid: "Today\u2019s planned hours are complete",
       // ---- today's timeline (read-only) ----
       tlTitle: "Today's hours",
@@ -4188,12 +4198,12 @@ var niumaClient = (() => {
 
   // src/ui/components/impact.js
   function createImpactReview({ React, h }) {
-    return function ImpactReview({ T, impact, onSave, onCancel }) {
+    return function ImpactReview({ T, impact, pending, onSave, onCancel }) {
       const [choices, setChoices] = React.useState({});
       const ref = React.useRef(null);
       React.useLayoutEffect(() => {
         ref.current?.focus();
-      }, [impact]);
+      }, [impact.items]);
       const time = (ms) => zonedInput(ms, impact.zoneId).slice(5, 16).replace("T", " ");
       const items = impact.items.filter((item) => item.allowedChoices.length);
       const ready = items.every((item) => item.allowedChoices.includes(choices[item.date]));
@@ -4227,7 +4237,7 @@ var niumaClient = (() => {
           "div",
           { className: "nt-actions" },
           h("button", { type: "button", className: "nt-btn", onClick: onCancel }, T("calendarAbort")),
-          h("button", { type: "button", className: "nt-btn primary", disabled: !ready, onClick: () => onSave({ impact, choices }) }, T("saveAll"))
+          h("button", { type: "button", className: "nt-btn primary", disabled: pending || !ready, onClick: () => onSave({ impact, choices }) }, T("saveAll"))
         )
       );
     };
@@ -4240,7 +4250,7 @@ var niumaClient = (() => {
   }
 
   // src/version.js
-  var CLIENT_VERSION = "1.12.5";
+  var CLIENT_VERSION = "1.12.6";
 
   // src/host/theme.js
   function systemPrefersDark() {
@@ -4855,7 +4865,7 @@ var niumaClient = (() => {
       function warning() {
         return h(
           "p",
-          { className: "nt-pv-warn", role: "status" },
+          { className: "nt-pv-warn nt-err", role: "status" },
           T(draftResult.issue, draftResult.error),
           draftResult.conflict ? " \xB7 " + describeConflict(draftResult.conflict, T) : ""
         );
@@ -5072,7 +5082,7 @@ var niumaClient = (() => {
             { className: "nt-modal-foot" },
             h("button", { className: "nt-btn", type: "button", ref: stayRef, onClick: props.onStay }, T("leaveStay")),
             h("button", { className: "nt-btn", type: "button", onClick: props.onDiscard }, T("leaveDiscard")),
-            h("button", { className: "nt-btn primary", type: "button", onClick: props.onSave }, T("leaveSave"))
+            props.onSave ? h("button", { className: "nt-btn primary", type: "button", onClick: props.onSave }, T("leaveSave")) : null
           )
         )
       );
@@ -5509,7 +5519,7 @@ var niumaClient = (() => {
       }, [props.focusRequest]);
       return h(
         "div",
-        { className: "nt-form" },
+        { className: "nt-form", tabIndex: -1, "aria-label": T("edit") },
         h(
           Sect,
           {
@@ -5563,15 +5573,7 @@ var niumaClient = (() => {
             isSample: props.isSample,
             now: props.now
           }),
-          h("div", { className: "nt-err", role: "status" }, props.errMsg),
-          props.review,
-          h(
-            "div",
-            { className: "nt-actions" },
-            props.saved ? h("span", { className: "nt-hint", style: { alignSelf: "center", marginRight: "auto" } }, T("saved")) : null,
-            props.dirty ? h("button", { className: "nt-btn", type: "button", onClick: props.onCancel }, T("scheduleCancelDraft")) : null,
-            !props.review ? h("button", { id: "nt-in-save", className: "nt-btn primary", type: "button", disabled: !props.dirty, onClick: props.onSubmit }, T("saveAll")) : null
-          )
+          props.review
         )
       );
     }
@@ -5610,7 +5612,7 @@ var niumaClient = (() => {
       }
       return h(
         "div",
-        { className: "nt-display" },
+        { className: "nt-display", tabIndex: -1, "aria-label": T("displayTitle") },
         h(Sect, {
           title: T("sectDisplay"),
           flag: T("instantSave"),
@@ -5714,8 +5716,9 @@ var niumaClient = (() => {
           h("input", {
             type: "checkbox",
             checked: cfg.hideMoney === true,
-            onChange: function() {
-              onChange({ hideMoney: !cfg.hideMoney });
+            disabled: props.privacyDisabled,
+            onChange: (e) => {
+              if (!cfg.hideMoney || !(e.nativeEvent.detail > 1)) onChange({ hideMoney: !cfg.hideMoney });
             }
           }),
           h("span", null, T("hideMoneyLabel"))
@@ -5769,7 +5772,7 @@ var niumaClient = (() => {
       }
       return h(
         "div",
-        { className: "nt-display" },
+        { className: "nt-display", tabIndex: -1, "aria-label": T("notifyTitle") },
         h(Sect, {
           title: T("sectNotify"),
           flag: T("instantSave"),
@@ -6306,6 +6309,32 @@ var niumaClient = (() => {
       const [loadingMore, setLoadingMore] = React.useState(false);
       const pageRequest = React.useRef(null);
       const detailLoad = React.useRef(null);
+      const detailId = React.useId();
+      const activeDate = React.useRef(null);
+      const returnScroll = React.useRef(null);
+      const reveal = React.useRef(null);
+      React.useLayoutEffect(() => {
+        const target = reveal.current;
+        if (!target || target.date !== selected) return;
+        if (!target.button.isConnected) {
+          reveal.current = null;
+          return;
+        }
+        const button = target.button;
+        const body = button.closest(".nt-body");
+        if (!body) return;
+        if (!selected) {
+          if (target.scroll !== null) body.scrollTop = target.scroll;
+          button.focus({ preventScroll: true });
+        }
+        const box = body.getBoundingClientRect();
+        const rect = button.getBoundingClientRect();
+        if (!selected || document.activeElement === button && (target.position === void 0 || Math.abs(body.scrollTop - target.position) < 1)) {
+          if (selected || rect.top < box.top || rect.bottom > box.bottom) body.scrollTop += rect.top - box.top - 4;
+          target.position = body.scrollTop;
+        }
+        if (!selected || detail || error) reveal.current = null;
+      }, [selected, detail, error]);
       const safeMoney = (value, state) => !state ? "\u2014" : hideMoney || checking ? T("hisHidden") : Number.isSafeInteger(value) ? currency(value / 100) : "\u2014";
       const update = notify;
       React.useLayoutEffect(() => {
@@ -6374,6 +6403,7 @@ var niumaClient = (() => {
         const value = shiftMonth(month, delta);
         if (!validDateKey(value + "-01")) return;
         request.current++;
+        reveal.current = null;
         view.current = { month: value, drafts };
         setMonth(value);
         setSelected("");
@@ -6381,8 +6411,16 @@ var niumaClient = (() => {
         setDetail(null);
         setMonthData(null);
       }
-      function select(date) {
-        if (date === selected) return;
+      function select(date, button) {
+        if (date === selected) {
+          date = "";
+          button = activeDate.current;
+        } else {
+          button.focus({ preventScroll: true });
+          returnScroll.current = button.closest(".nt-body").scrollTop;
+        }
+        reveal.current = { date, button, scroll: returnScroll.current };
+        setError("");
         detailLoad.current = null;
         view.current = { month, selected: date, drafts };
         setSelected(date);
@@ -6444,9 +6482,34 @@ var niumaClient = (() => {
       const visual = (kind, value, state) => !state ? "\u2014" : kind === "rest" ? T("calRest") : h("span", null, T("calWork"), " ", durTxt(value, T));
       const status = (row) => row.state === "draft" ? "rowDraft" : row.state === "finalized" ? row.finalizationReason === "manualKeep" ? "rowManual" : "rowArchived" : row.date > today ? "rowFuture" : "hisMissing";
       const daily = detail?.daily;
+      const day = detail ? h(
+        "div",
+        { id: detailId, className: "nt-pv nt-his-day" },
+        h("button", { className: "nt-cal-btn nt-day-collapse", type: "button", onClick: () => select(selected) }, T("dayCollapse")),
+        h("h3", null, selected),
+        h("p", null, daily ? T(daily.state === "draft" ? "hisDraft" : "hisFinalized") : T(detail.overtime.length ? "hisConfirmed" : "hisMissing")),
+        daily?.finalizationReason === "manualKeep" ? h("strong", null, T("rowManual")) : null,
+        daily ? h(
+          "p",
+          null,
+          visual(daily.dayType, daily.plannedSeconds, daily.state),
+          " \xB7 ",
+          safeMoney(daily.estimatedIncomeMinor, daily.state),
+          " \xB7 ",
+          historyZone(daily.zoneId)
+        ) : null,
+        daily?.intervals?.length ? h("ul", null, daily.intervals.map((interval) => h(
+          "li",
+          { key: interval.startAtMs },
+          zonedInput(interval.startAtMs, daily.zoneId).replace("T", " ") + " \u2013 " + zonedInput(interval.endAtMs, daily.zoneId).replace("T", " ")
+        ))) : null,
+        daily ? h("button", { className: "nt-btn", type: "button", disabled: pending, onClick: () => write("day") }, T("hisDeleteDay")) : null,
+        h("ul", null, detail.overtime.map((row) => h(Record, { T, row, drafts, generation: detail.generation, onChange: update, key: row.id }))),
+        detail.next ? h("button", { className: "nt-btn", type: "button", disabled: loadingMore, onClick: more }, T("hisMore")) : null
+      ) : h("div", { id: detailId, role: "status" }, T(error || "monthLoading"));
       return h(
         "section",
-        { className: "nt-his", "aria-label": T("hisTitle") },
+        { className: "nt-his", tabIndex: -1, "aria-label": T("hisTitle") },
         h("p", { className: "nt-note" }, T("hisPrivacy")),
         h("button", {
           className: "nt-btn",
@@ -6487,43 +6550,26 @@ var niumaClient = (() => {
           { className: "nt-his-table" },
           h("thead", null, h("tr", null, ...["hisDate", "hisPlanned", "hisEstimate", "hisConfirmed"].map((key) => h("th", { scope: "col", key }, T(key))))),
           h("tbody", null, monthData.rows.map((row) => h(
-            "tr",
+            React.Fragment,
             { key: row.date },
-            h("td", null, h("button", {
-              className: "nt-cal-btn",
-              type: "button",
-              "aria-pressed": row.date === selected,
-              "aria-label": row.date,
-              onClick: () => select(row.date)
-            }, row.date.slice(5)), h("div", null, T(status(row)))),
-            h("td", null, visual(row.dayType, row.plannedSeconds, row.state)),
-            h("td", null, safeMoney(row.estimatedIncomeMinor, row.state)),
-            h("td", null, row.overtimeCount ? durTxt(row.overtimeSeconds, T) : "\u2014")
+            h(
+              "tr",
+              null,
+              h("td", null, h("button", {
+                className: "nt-cal-btn",
+                type: "button",
+                "aria-expanded": row.date === selected,
+                ref: row.date === selected ? activeDate : null,
+                "aria-controls": row.date === selected ? detailId : void 0,
+                "aria-label": row.date,
+                onClick: (e) => select(row.date, e.currentTarget)
+              }, row.date.slice(5)), h("div", null, T(status(row)))),
+              h("td", null, visual(row.dayType, row.plannedSeconds, row.state)),
+              h("td", null, safeMoney(row.estimatedIncomeMinor, row.state)),
+              h("td", null, row.overtimeCount ? durTxt(row.overtimeSeconds, T) : "\u2014")
+            ),
+            row.date === selected ? h("tr", null, h("td", { colSpan: 4 }, day)) : null
           )))
-        ) : null,
-        selected && detail ? h(
-          "div",
-          { className: "nt-pv nt-his-day" },
-          h("h3", null, selected),
-          h("p", null, daily ? T(daily.state === "draft" ? "hisDraft" : "hisFinalized") : T("hisMissing")),
-          daily?.finalizationReason === "manualKeep" ? h("strong", null, T("rowManual")) : null,
-          daily ? h(
-            "p",
-            null,
-            visual(daily.dayType, daily.plannedSeconds, daily.state),
-            " \xB7 ",
-            safeMoney(daily.estimatedIncomeMinor, daily.state),
-            " \xB7 ",
-            historyZone(daily.zoneId)
-          ) : null,
-          daily?.intervals?.length ? h("ul", null, daily.intervals.map((interval) => h(
-            "li",
-            { key: interval.startAtMs },
-            zonedInput(interval.startAtMs, daily.zoneId).replace("T", " ") + " \u2013 " + zonedInput(interval.endAtMs, daily.zoneId).replace("T", " ")
-          ))) : null,
-          daily ? h("button", { className: "nt-btn", type: "button", disabled: pending, onClick: () => write("day") }, T("hisDeleteDay")) : null,
-          h("ul", null, detail.overtime.map((row) => h(Record, { T, row, drafts, generation: detail.generation, onChange: update, key: row.id }))),
-          detail.next ? h("button", { className: "nt-btn", type: "button", disabled: loadingMore, onClick: more }, T("hisMore")) : null
         ) : null,
         h("button", { className: "nt-btn", type: "button", disabled: !monthData || pending, onClick: () => write("clear") }, T("hisClear"))
       );
@@ -6870,7 +6916,11 @@ var niumaClient = (() => {
       }[r.status]);
       const stampColor = { otActive: " blue", otReview: "", unavailable: "", onBreak: " blue", stOff: " green", stWorking: "" };
       const stampClass = "nt-stamp" + (stampColor[statusKey] ?? " grey");
-      var moneyHidden = checking || !access.money;
+      const [privacy, setPrivacy] = React.useState("idle");
+      const privacyWrite = React.useRef(false);
+      const privacyPending = privacy === "hiding" || privacy === "restoring";
+      const localMask = privacy !== "idle";
+      const moneyHidden = checking || !access.money || localMask;
       var nt = resolveTheme(cfg.theme, sysDark);
       var subLine = r.incomeIssue ? T(r.incomeIssue) : r.status === "rest" ? T("restLine") : r.status === "idle" ? T("idleLine", { t: tl.serviceDate ? boundary(tl.start, tl.serviceDate) : cfg.start }) : r.status === "off" ? T("offLineHid") : T("workedLine", { a: durTxt(r.worked, T), b: durTxt(r.remainingWork, T) });
       var capped = r.status === "off" || r.status === "rest";
@@ -6895,7 +6945,7 @@ var niumaClient = (() => {
         const drift = Boolean(last?.id === overtime.id && elapsed <= 12e4 && Math.abs(tick - last.tick - elapsed) >= 3e5);
         if (assessActivity(overtime, cfg, tick, drift) === "needsConfirmation") refreshOvertime(drift);
       }, [tick, overtime, cfg]);
-      function acceptConfig(saved, keepDraft, revalidated) {
+      function acceptConfig(saved, keepDraft, revalidated, preserveProblem) {
         var previous = snapshotRef.current;
         if (!saved) return;
         if (!revalidated && saved.revision < previous.revision && !keepDraft && !["corrupt", "unsupported"].includes(saved.state) && ready) return;
@@ -6909,7 +6959,7 @@ var niumaClient = (() => {
         }
         snapshotRef.current = saved;
         setSnapshot(saved);
-        setProblem(saved.state === "unavailable" ? "storageUnavailable" : "");
+        if (!preserveProblem) setProblem(saved.state === "unavailable" ? "storageUnavailable" : "");
         if (saved.state !== "empty" || saved.cfg.onboard === "skipped") {
           setShowGuide(false);
           guideDraft.current = null;
@@ -7070,26 +7120,47 @@ var niumaClient = (() => {
       }
       var dirty = model.dirty;
       var isSample = !trusted;
-      function applySection(section) {
+      const section = showForm ? "form" : showDisplay ? "display" : showNotify ? "notify" : showHistory ? "history" : "";
+      const panelScroll = React.useRef(null);
+      const previousSection = React.useRef("");
+      React.useLayoutEffect(() => {
+        const body2 = panelScroll.current;
+        const previous = previousSection.current;
+        previousSection.current = section;
+        if (!body2 || !open || focusRequest || section === previous) return;
+        body2.scrollTop = 0;
+        if (!section) {
+          body2.querySelector('[data-section="' + previous + '"]')?.focus({ preventScroll: true });
+          return;
+        }
+        const view = body2.querySelector(".nt-form,.nt-display,.nt-his");
+        if (!view) return;
+        view.focus({ preventScroll: true });
+        const first = view.querySelector("input,button");
+        if (first && first.getBoundingClientRect().bottom > body2.getBoundingClientRect().bottom) {
+          body2.scrollTop += view.getBoundingClientRect().top - body2.getBoundingClientRect().top;
+        }
+      }, [open, section, focusRequest]);
+      function applySection(section2) {
         setAskLeave(false);
         setPending("none");
-        setShowForm(section === "form");
+        setShowForm(section2 === "form");
         setFocusRequest(null);
-        setShowDisplay(section === "display");
-        setShowNotify(section === "notify");
-        setShowHistory(section === "history");
-        if (section === "close") {
+        setShowDisplay(section2 === "display");
+        setShowNotify(section2 === "notify");
+        setShowHistory(section2 === "history");
+        if (section2 === "close") {
           stopDraft.current = null;
           setOpen(false);
         }
       }
-      function goto(section) {
-        if (showForm && dirty && section !== "form") {
-          setPending(section);
+      function goto(section2) {
+        if (showForm && dirty && section2 !== "form") {
+          setPending(section2);
           setAskLeave(true);
           return;
         }
-        applySection(section);
+        applySection(section2);
       }
       function focusField(id) {
         try {
@@ -7266,7 +7337,42 @@ var niumaClient = (() => {
         }
         return saved;
       }
+      async function changePrivacy(hide) {
+        if (privacyWrite.current || !access.business || checking) return;
+        const failure = hide ? "hideFailed" : "showFailed";
+        if (busy.current) {
+          setPrivacy(failure);
+          return;
+        }
+        const base = snapshotRef.current;
+        const epoch = writeEpoch.current;
+        privacyWrite.current = busy.current = true;
+        setPrivacy(hide ? "hiding" : "restoring");
+        try {
+          const result = await commitPatch({ hideMoney: hide }, base.revision, base);
+          if (!mounted.current) return;
+          const saved = result.current;
+          if (epoch !== writeEpoch.current || result.status !== "saved" || saved.state !== base.state || !saved.authoritative || saved.cfg.hideMoney !== hide || saved.revision < snapshotRef.current.revision) {
+            setPrivacy(failure);
+            refreshConfig();
+            return;
+          }
+          if (saved.revision === base.revision + 1 && sameConfig(saved.cfg, { ...base.cfg, hideMoney: hide })) {
+            if (draftBase.current.revision === base.revision) draftBase.current = saved;
+            setReview((prev) => prev?.impact.configRevision === base.revision ? { ...prev, base: saved, impact: { ...prev.impact, configRevision: saved.revision } } : prev);
+          }
+          acceptConfig(saved, false, false, true);
+          announceRevision(saved.revision);
+          setPrivacy("idle");
+          showToast(T(hide ? "fbMoneyHidden" : "fbMoneyShown"));
+        } catch {
+          if (mounted.current) setPrivacy(failure);
+        } finally {
+          privacyWrite.current = busy.current = false;
+        }
+      }
       function applyDisplay(patch) {
+        if ("hideMoney" in patch) return changePrivacy(patch.hideMoney);
         if (patch.hidden === true) {
           return changeChipVisibility(true);
         }
@@ -7275,8 +7381,6 @@ var niumaClient = (() => {
             showToast(T(patch.theme === "dark" ? "fbThemeDark" : patch.theme === "light" ? "fbThemeLight" : "fbThemeAuto"));
           } else if ("mode" in patch) {
             showToast(T(patch.mode === "mini" ? "fbModeMini" : patch.mode === "fun" ? "fbModeFun" : "fbModeFull"));
-          } else if ("hideMoney" in patch) {
-            showToast(T(patch.hideMoney ? "fbMoneyHidden" : "fbMoneyShown"));
           }
         });
       }
@@ -7503,6 +7607,7 @@ var niumaClient = (() => {
         return h("button", {
           className: "nt-btn" + (on ? " primary" : ""),
           type: "button",
+          "data-section": name,
           disabled: !access.business && name !== "form",
           "aria-pressed": on === true,
           onClick: function() {
@@ -7516,14 +7621,47 @@ var niumaClient = (() => {
         h("div", { className: "nt-tape" }),
         h(
           "div",
-          { className: "nt-body" },
+          { className: "nt-head" },
+          section ? h("button", { className: "nt-btn nt-back", type: "button", onClick: () => goto("none") }, T("panelBack")) : h("span", { className: "nt-title" }, T(estimateTitle)),
+          !section && isSample ? h("span", { className: "nt-sample" }, T("cfgSetup")) : null,
+          h("span", { className: stampClass }, T(statusKey)),
+          h("button", { className: "nt-btn nt-close", type: "button", onClick: close, "aria-label": T("close") }, "\xD7"),
+          access.valid ? h(
+            "button",
+            {
+              className: "nt-btn nt-privacy" + (section && moneyHidden ? " nt-amount-hid" : ""),
+              type: "button",
+              "aria-pressed": moneyHidden,
+              disabled: privacyPending || checking,
+              onClick: (e) => {
+                if (!moneyHidden || e.detail < 2) changePrivacy(!moneyHidden);
+              }
+            },
+            T(moneyHidden ? "showMoneyLabel" : "hideMoneyLabel")
+          ) : null
+        ),
+        privacy === "hideFailed" || privacy === "showFailed" ? h(
+          "div",
+          { className: "nt-privacy-error nt-err", role: "alert" },
+          T(privacy),
+          " ",
+          h("button", {
+            className: "nt-cal-btn",
+            type: "button",
+            disabled: checking || !access.business,
+            onClick: () => changePrivacy(privacy === "hideFailed")
+          }, T("retry"))
+        ) : null,
+        h(
+          "div",
+          { className: "nt-body", ref: panelScroll },
           h(
             "div",
-            { className: "nt-head" },
-            h("span", { className: "nt-title" }, T(estimateTitle)),
-            isSample ? h("span", { className: "nt-sample" }, T("cfgSetup")) : null,
-            h("span", { className: stampClass }, T(statusKey)),
-            h("button", { className: "nt-btn", type: "button", onClick: close, "aria-label": T("close") }, "\xD7")
+            { className: "nt-foot-actions" },
+            secBtn(T("edit"), "form", showForm),
+            secBtn(T("displayTitle"), "display", showDisplay),
+            secBtn(T("notifyTitle"), "notify", showNotify),
+            secBtn(T("hisTitle"), "history", showHistory)
           ),
           recoveryControls,
           reminderIO !== "ready" || !ledgerHealthy[0] ? h(
@@ -7533,90 +7671,83 @@ var niumaClient = (() => {
             h("button", { className: "nt-btn", type: "button", onClick: checkLedger }, T("retry")),
             h(DiagnosticCopy, { T, code: "REMINDER_LOCAL", storage: "unavailable" })
           ) : null,
-          snapshot.state === "empty" ? h(
-            "details",
-            { className: "nt-pv" },
-            h("summary", null, T("cfgSample")),
-            h("p", { className: "nt-note" }, T("cfgSession")),
-            h(Preview, { T, cfg: cloneDefaults(), draft: draftOf(cloneDefaults()), now, hideMoney: moneyHidden, isSample: true })
-          ) : null,
-          // 金额区：隐藏时只留统一占位符，不给任何真实数字，也不在提示里复述。
-          moneyHidden ? h("div", { className: "nt-amount nt-amount-hid" }, h("span", { className: "val" }, "\u2022\u2022\u2022")) : h(
-            "div",
-            { className: "nt-amount" },
-            Number.isFinite(r.todayEarn) ? h("span", { className: "cur" }, "\xA5") : null,
-            h("span", { className: "val" }, money(r.todayEarn))
-          ),
-          !moneyHidden && !r.incomeIssue ? h("div", { className: "nt-rate" }, capped ? T("capped") : T("perSec", { v: money(r.secPay, 4) })) : null,
-          h("div", { className: "nt-sub" }, subLine),
-          carried ? h("p", { className: "nt-note" }, T("scheduleServiceDate", { date: tl.serviceDate })) : null,
-          tl.previous ? h("p", { className: "nt-note" }, T("schedulePrevious", { date: tl.previous.serviceDate })) : null,
-          r.missingHolidayYear ? h("p", { className: "nt-note" }, T("scheduleMissingYear", { year: serviceDate.slice(0, 4) })) : null,
-          h(EstimateBasis, { T, result: r, estimateTitle, salary: trusted ? cfg.salary : "", hideMoney: moneyHidden, onRepair: repairEstimate }),
-          h("p", { className: "nt-note nt-estimate-note" }, T("estimateNote"), " ", T("recalcNote")),
-          progressText(r) !== null ? h(
-            "div",
-            { className: "nt-bar" },
-            h("div", { className: "nt-fill", style: { width: progressText(r) + "%" } })
-          ) : null,
-          progressText(r) !== null ? h(
-            "div",
-            { className: "nt-barnote" },
-            h("span", null, T("progress", { p: progressText(r, 1) })),
-            h("span", null, r.status === "rest" ? T("stRest") : r.status === "off" ? T("finished") : T("remain", { t: clockTxt(Math.ceil(r.untilEnd)) }))
-          ) : null,
-          h(Timeline, { T, cfg, tl, rest: r.status === "rest", status: r.status }),
-          otLine,
           overtimeControls,
-          moneyHidden ? h("p", { className: "nt-hint", style: { margin: "2px 0 0" } }, T("moneyHiddenNote")) : h(
-            "div",
-            { className: "nt-meta" },
-            h(
+          !section ? h(
+            React.Fragment,
+            null,
+            snapshot.state === "empty" ? h(
+              "details",
+              { className: "nt-pv" },
+              h("summary", null, T("cfgSample")),
+              h("p", { className: "nt-note" }, T("cfgSession")),
+              h(Preview, { T, cfg: cloneDefaults(), draft: draftOf(cloneDefaults()), now, hideMoney: moneyHidden, isSample: true })
+            ) : null,
+            // 金额区：隐藏时只留统一占位符，不给任何真实数字，也不在提示里复述。
+            moneyHidden ? h("div", { className: "nt-amount nt-amount-hid" }, h("span", { className: "val" }, "\u2022\u2022\u2022")) : h(
               "div",
-              { className: "cell" },
-              h("span", { className: "k" }, T("dayPay")),
-              h("span", { className: "v" }, currency(r.dayPay))
+              { className: "nt-amount" },
+              Number.isFinite(r.todayEarn) ? h("span", { className: "cur" }, "\xA5") : null,
+              h("span", { className: "val" }, money(r.todayEarn))
             ),
-            h(
+            !moneyHidden && !r.incomeIssue ? h("div", { className: "nt-rate" }, capped ? T("capped") : T("perSec", { v: money(r.secPay, 4) })) : null,
+            h("div", { className: "nt-sub" }, subLine),
+            carried ? h("p", { className: "nt-note" }, T("scheduleServiceDate", { date: tl.serviceDate })) : null,
+            tl.previous ? h("p", { className: "nt-note" }, T("schedulePrevious", { date: tl.previous.serviceDate })) : null,
+            r.missingHolidayYear ? h("p", { className: "nt-note" }, T("scheduleMissingYear", { year: serviceDate.slice(0, 4) })) : null,
+            h(EstimateBasis, { T, result: r, estimateTitle, salary: trusted ? cfg.salary : "", hideMoney: moneyHidden, onRepair: repairEstimate }),
+            h("p", { className: "nt-note nt-estimate-note" }, T("estimateNote"), " ", T("recalcNote")),
+            progressText(r) !== null ? h(
               "div",
-              { className: "cell" },
-              h("span", { className: "k" }, T("hourPay")),
-              h("span", { className: "v" }, currency(r.hourPay, 1))
+              { className: "nt-bar" },
+              h("div", { className: "nt-fill", style: { width: progressText(r) + "%" } })
+            ) : null,
+            progressText(r) !== null ? h(
+              "div",
+              { className: "nt-barnote" },
+              h("span", null, T("progress", { p: progressText(r, 1) })),
+              h("span", null, r.status === "rest" ? T("stRest") : r.status === "off" ? T("finished") : T("remain", { t: clockTxt(Math.ceil(r.untilEnd)) }))
+            ) : null,
+            h(Timeline, { T, cfg, tl, rest: r.status === "rest", status: r.status }),
+            otLine,
+            moneyHidden ? h("p", { className: "nt-hint", style: { margin: "2px 0 0" } }, T("moneyHiddenNote")) : h(
+              "div",
+              { className: "nt-meta" },
+              h(
+                "div",
+                { className: "cell" },
+                h("span", { className: "k" }, T("dayPay")),
+                h("span", { className: "v" }, currency(r.dayPay))
+              ),
+              h(
+                "div",
+                { className: "cell" },
+                h("span", { className: "k" }, T("hourPay")),
+                h("span", { className: "v" }, currency(r.hourPay, 1))
+              ),
+              h(
+                "div",
+                { className: "cell" },
+                h("span", { className: "k" }, T("secPay")),
+                h("span", { className: "v" }, currency(r.secPay, 4))
+              )
             ),
-            h(
-              "div",
-              { className: "cell" },
-              h("span", { className: "k" }, T("secPay")),
-              h("span", { className: "v" }, currency(r.secPay, 4))
-            )
-          ),
-          h("span", { className: "nt-dot-title" }, T("dots")),
-          h("div", { className: "nt-dots" }, dots),
-          h(
-            "div",
-            { className: "nt-foot" },
+            h("span", { className: "nt-dot-title" }, T("dots")),
+            h("div", { className: "nt-dots" }, dots),
             !moneyHidden ? h(
-              "span",
-              null,
+              "div",
+              { className: "nt-foot" },
               T("monthTotal"),
               " ",
               currency(r.monthEarn),
               monthRatio === null ? "" : " \xB7 " + T("monthRatio", { p: (monthRatio * 100).toFixed(1) })
-            ) : null,
-            h(
-              "span",
-              { className: "nt-foot-actions" },
-              secBtn(T("edit"), "form", showForm),
-              secBtn(T("displayTitle"), "display", showDisplay),
-              secBtn(T("notifyTitle"), "notify", showNotify),
-              secBtn(T("hisTitle"), "history", showHistory)
-            )
-          ),
+            ) : null
+          ) : null,
           showForm ? h(Settings, {
             model,
             review: review && h(ImpactReview, {
               T,
               impact: review.impact,
+              pending: privacyPending,
               onCancel: () => {
                 setReview(null);
                 setFocusRequest({ field: "save" });
@@ -7629,22 +7760,20 @@ var niumaClient = (() => {
             calendarDay,
             draft,
             setDraft,
-            errMsg,
-            saved: savedFlag,
             dirty,
             hideMoney: moneyHidden,
             maskResetKey,
-            checking: checking && access.money,
+            checking: checking && access.money && !localMask,
             isSample,
             onEdit,
             onSubmit: saveDraft,
             onSetDays: setDayTypes,
             onSchedule: changeSchedule,
-            onCancel: discardDraft,
             focusRequest
           }) : null,
           access.business && showDisplay && !showForm ? h(DisplaySettings, {
-            cfg,
+            cfg: localMask || checking ? { ...cfg, hideMoney: true } : cfg,
+            privacyDisabled: privacyPending || checking,
             T,
             chipModel,
             onChange: applyDisplay
@@ -7658,7 +7787,7 @@ var niumaClient = (() => {
             T,
             today: todayKey,
             hideMoney: !access.money,
-            checking,
+            checking: checking || localMask,
             view: historyView,
             configRevision: snapshot.revision,
             refresh: historyRevision + ":" + snapshot.revision,
@@ -7672,7 +7801,25 @@ var niumaClient = (() => {
             h(DiagnosticCopy, { T, code: "HISTORY_WRITE", storage: "unavailable" })
           ) : null,
           overtimeError[0] === "otSaveFailed" ? h(DiagnosticCopy, { T, code: "OVERTIME_WRITE", storage: "unavailable" }) : null
-        )
+        ),
+        showForm && !review ? h(
+          "div",
+          { className: "nt-save-bar" },
+          errMsg ? h("div", { className: "nt-err", role: "alert" }, errMsg) : null,
+          h(
+            "div",
+            { className: "nt-actions" },
+            savedFlag ? h("span", { className: "nt-hint", role: "status" }, T("saved")) : null,
+            dirty ? h("button", { className: "nt-btn", type: "button", onClick: discardDraft }, T("scheduleCancelDraft")) : null,
+            h("button", {
+              id: "nt-in-save",
+              className: "nt-btn primary",
+              type: "button",
+              disabled: !dirty || privacyPending,
+              onClick: saveDraft
+            }, T("saveAll"))
+          )
+        ) : null
       );
       var reminder = banner ? h(Reminder, {
         T,
@@ -7713,7 +7860,7 @@ var niumaClient = (() => {
           discardDraft();
           applySection(pending);
         },
-        onSave: async function() {
+        onSave: review ? null : async function() {
           if (await saveDraft()) {
             applySection(pending);
           } else {
@@ -7859,7 +8006,16 @@ var niumaClient = (() => {
     /* 指向胶囊的纸片小尾巴：视觉上把浮层和底部胶囊连起来 */
     ".nt-pointer{position:absolute;left:var(--nt-pointer,50%);bottom:-9px;width:16px;height:16px;transform:translateX(-50%) rotate(45deg);background:var(--nt-input-bg);border-right:2px solid rgba(var(--nt-line-rgb),.9);border-bottom:2px solid rgba(var(--nt-line-rgb),.9);border-bottom-right-radius:4px;pointer-events:none}",
     ".nt-tape{position:absolute;z-index:2;top:-11px;left:22px;width:76px;height:20px;background:repeating-linear-gradient(45deg,rgba(var(--nt-gold-rgb),.62) 0 7px,rgba(var(--nt-gold-rgb),.34) 7px 14px);border-left:2px dotted rgba(255,255,255,.55);border-right:2px dotted rgba(255,255,255,.55);transform:rotate(-5deg);pointer-events:none}",
-    ".nt-head{display:flex;align-items:center;justify-content:space-between;gap:10px}",
+    ".nt-head{display:flex;align-items:center;justify-content:space-between;gap:6px;flex:none;padding-bottom:6px}",
+    ".nt-head .nt-btn,.nt-foot-actions .nt-btn{padding:4px 8px;letter-spacing:.3px}",
+    ".nt-close{order:1;flex:none}.nt-head .nt-privacy{margin-left:auto;flex:none}.nt-privacy[aria-pressed=true]{background:var(--nt-paper-3)}",
+    ".nt-privacy-error,.nt-save-bar{flex:none;overflow-wrap:anywhere}",
+    ".nt-save-bar{padding-top:7px;border-top:1.5px dashed rgba(var(--nt-line-rgb),.22)}",
+    ".nt-save-bar .nt-actions{align-items:center}.nt-save-bar .nt-hint{margin-right:auto}",
+    ".nt-save-bar .nt-err{max-height:12vh;overflow:auto}",
+    ".nt-body>.nt-form,.nt-body>.nt-display{margin-top:4px;padding-top:6px}",
+    ".nt-body{scroll-padding-block:5px 18px;padding-bottom:14px}",
+    ".nt-body>:is(.nt-form,.nt-display,.nt-his):focus{outline:none}",
     ".nt-title{font-size:15px;letter-spacing:1.6px}",
     ".nt-stamp{flex:0 0 auto;padding:3px 11px;font-size:11.5px;letter-spacing:1.4px;color:var(--nt-red);border:1.8px solid var(--nt-red);border-radius:46%/52%;box-shadow:inset 0 0 0 1.6px rgba(var(--nt-red-rgb),.18);transform:rotate(-6deg)}",
     ".nt-stamp.blue{color:var(--nt-blue);border-color:var(--nt-blue);box-shadow:inset 0 0 0 1.6px rgba(var(--nt-blue-rgb),.16)}",
@@ -7889,7 +8045,10 @@ var niumaClient = (() => {
     /* 金额隐藏时的统一占位符：不显示任何真实数字 */
     ".nt-amount-hid .val{letter-spacing:3px;color:var(--nt-ink-8)}",
     ".nt-foot{margin-top:12px;padding-top:10px;border-top:1.5px dashed rgba(var(--nt-line-rgb),.22);display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:11px;color:var(--nt-ink-4);letter-spacing:.3px;flex-wrap:wrap}",
-    ".nt-foot-actions{display:inline-flex;gap:6px;flex:0 1 auto;flex-wrap:wrap;max-width:100%}",
+    ".nt-foot-actions{display:flex;gap:5px;flex-wrap:wrap;padding:3px 2px 6px;max-width:100%}",
+    ".nt-foot-actions .nt-btn{flex:auto}",
+    ".nt-his-day.nt-pv{margin:0;font-size:12px}.nt-his-day h3,.nt-his-day p{margin:4px 0}.nt-his-day ul{padding-left:15px}",
+    ".nt-his-day .nt-day-collapse{float:right}.nt-his-table [aria-expanded=true]{background:var(--nt-gold);color:#332F2A}",
     ".nt-display{margin-top:12px;padding-top:12px;border-top:1.5px dashed rgba(var(--nt-line-rgb),.22)}",
     /* ---------- 今日时间轴（只读） ----------
        一条带刻度感的横条：实心斜纹＝工作区间，淡蓝斜纹＝午休区间，
@@ -8046,8 +8205,10 @@ var niumaClient = (() => {
     ".nt-his-table .nt-cal-btn{min-width:0;max-width:100%;padding:2px 4px}",
     ".nt-his-fields label{display:flex;align-items:center;flex-wrap:wrap;gap:4px}",
     ".nt-his-fields input{min-width:0;max-width:100%;color:var(--nt-ink);background:var(--nt-input-bg)}",
-    "@media (max-width:420px){.nt-head{flex-wrap:wrap;gap:6px}.nt-head .nt-stamp{max-width:100%;transform:none}.nt-panel .nt-actions{justify-content:flex-start}.nt-panel .nt-btn{letter-spacing:.4px;padding:5px 8px}.nt-his{grid-template-columns:minmax(0,1fr)}.nt-roster label,.nt-his-fields label,.nt-cal-btn{min-width:0;max-width:100%;overflow-wrap:anywhere}}",
-    ".nt-his-record{margin-bottom:8px;overflow-wrap:anywhere}"
+    "@media (max-width:420px){.nt-head .nt-stamp{max-width:100%;transform:none}.nt-panel .nt-actions{justify-content:flex-start}.nt-panel .nt-btn{letter-spacing:.4px;padding:5px 8px}.nt-his{grid-template-columns:minmax(0,1fr)}.nt-roster label,.nt-his-fields label,.nt-cal-btn{min-width:0;max-width:100%;overflow-wrap:anywhere}}",
+    ".nt-his-record{margin-bottom:8px;overflow-wrap:anywhere}",
+    "@media (max-width:420px){.nt-panel .nt-head{flex-wrap:nowrap;gap:4px}.nt-head .nt-title{font-size:13px;letter-spacing:.4px;overflow-wrap:anywhere}.nt-head .nt-stamp{padding:3px 5px;letter-spacing:.2px;flex:0 1 auto;overflow-wrap:anywhere}.nt-panel .nt-head .nt-btn{padding:4px 6px}.nt-panel .nt-back{flex:none}}",
+    "@media (max-height:500px){.nt-panel{padding:9px 10px}.nt-head{padding-bottom:3px}.nt-body .nt-sect-note{margin:2px 0 4px}.nt-save-bar{padding-top:4px}}"
   ].join("\n");
   function installStyles(document2) {
     if (!document2) {

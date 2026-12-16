@@ -691,3 +691,302 @@ test('audit: second overnight interval shows both offsets and overlap stays a lo
     assert.equal(await page.evaluate(async()=> (await timer.loadConfig(false)).revision),2)
   })
 }))
+
+async function fullyVisible(locator,container='.nt-body') {
+  assert(await locator.evaluate((el,selector)=>{
+    const box=el.closest(selector).getBoundingClientRect()
+    const r=el.getBoundingClientRect()
+    return r.height>0 && r.top>=box.top-1 && r.bottom<=box.bottom+1 && r.left>=box.left-1 && r.right<=box.right+1
+  },container),String(locator)+' must be visible without scrolling')
+}
+
+test('UX-03 mask before paint, keep local protection on abort, retry without saving the salary draft',()=>harness(async(browser,url)=>{
+  await scenario(browser,url,async page=>{
+    await page.evaluate(()=>mountTimer())
+    await page.locator('.nt-chip').click()
+    const privacy=page.locator('.nt-privacy')
+    await fullyVisible(privacy,'.nt-panel')
+    await page.locator('.nt-foot-actions button').first().click()
+    const pay=page.locator('#nt-in-salary')
+    await pay.fill('18765')
+    const leaked=await page.evaluate(async()=>{
+      const put=IDBObjectStore.prototype.put
+      IDBObjectStore.prototype.put=function(obj,...args){
+        const result=put.call(this,obj,...args)
+        if(this.name==='config' && obj.payload?.hideMoney){
+          IDBObjectStore.prototype.put=put
+          this.transaction.abort()
+        }
+        return result
+      }
+      const button=document.querySelector('.nt-privacy')
+      button.click()
+      button.click()
+      await new Promise(requestAnimationFrame)
+      return /¥|18,?765|12,?000/.test(document.body.innerHTML) || document.querySelector('#nt-in-salary').type!=='password'
+    })
+    assert.equal(leaked,false)
+    await fullyVisible(page.locator('.nt-privacy-error'),'.nt-panel')
+    assert.equal(await page.evaluate(async()=>(await timer.loadConfig(false)).cfg.hideMoney),false)
+    await page.evaluate(()=>window.dispatchEvent(new Event('pageshow')))
+    await page.waitForTimeout(120)
+    assert.equal(await privacy.getAttribute('aria-pressed'),'true')
+    assert.equal(await pay.inputValue(),'18765')
+    await page.locator('.nt-privacy-error button').click()
+    await page.waitForFunction(async()=>(await timer.loadConfig(false)).cfg.hideMoney && !document.querySelector('.nt-privacy-error'))
+    assert.equal(await page.evaluate(async()=>(await timer.loadConfig(false)).cfg.salary),12000)
+    assert.equal(await pay.inputValue(),'18765')
+    await privacy.dispatchEvent('click',{detail:2})
+    assert.equal(await privacy.getAttribute('aria-pressed'),'true')
+    await privacy.click()
+    await page.waitForSelector('#nt-in-salary[type=number]')
+    assert.equal(await pay.inputValue(),'18765')
+  },{mode:'full'})
+}))
+
+test('UX-03 preserve archive choices and require exactly one deliberate submit',()=>harness(async(browser,url)=>{
+  await scenario(browser,url,async page=>{
+    await page.evaluate(async()=>{
+      const cfg=await timer.loadConfig(true)
+      await timer.history.setEnabled(true,cfg.revision,0)
+      at+=7*3600000
+      mountTimer()
+    })
+    await page.locator('.nt-chip').click()
+    await page.locator('.nt-foot-actions button').first().click()
+    await page.locator('#nt-in-end').fill('16:00')
+    await page.locator('#nt-in-save').click()
+    const submit=page.getByRole('button',{name:'保存全部',exact:true})
+    await page.locator('.nt-impact').waitFor()
+    assert(await submit.isDisabled())
+    await page.locator('.nt-back').click()
+    await page.locator('.nt-modal').waitFor()
+    assert.equal(await submit.count(),1)
+    await page.getByRole('button',{name:'继续编辑'}).click()
+    await page.getByLabel('立即封存原计划').check()
+    await page.locator('.nt-privacy').click()
+    await page.waitForFunction(async()=>(await timer.loadConfig(false)).cfg.hideMoney)
+    assert.equal(await page.locator('#nt-in-salary').inputValue(),'')
+    assert(await page.getByLabel('立即封存原计划').isChecked())
+    assert.equal(await submit.count(),1)
+    await submit.click()
+    await page.waitForFunction(async()=>(await timer.history.getDay('2026-12-11')).daily.finalizationReason==='manualKeep')
+  })
+}))
+
+test('UX-05 selected date, first detail and return focus stay inside the panel',()=>harness(async(browser,url)=>{
+  for(const width of [360,1366]) await scenario(browser,url,async page=>{
+    await page.setViewportSize({width,height:768})
+    await page.evaluate(async()=>{
+      await timer.loadConfig(true)
+      await transact(s=>{
+        s('dailyRecords').put({date:'2026-12-02',state:'finalized',dayType:'work',plannedSeconds:28800,
+          estimatedIncomeMinor:52174,revision:1,zoneId:'Asia/Shanghai'})
+        s('overtimeRecords').put({id:'ot',serviceDate:'2026-12-15',startedAtMs:at,endedAtMs:at+60000,
+          durationSeconds:60,state:'confirmed',zoneId:'Asia/Shanghai'})
+      })
+      mountTimer()
+    })
+    await page.locator('.nt-chip').click()
+    await page.locator('.nt-foot-actions button').last().click()
+    const host=await page.evaluate(()=>scrollY)
+    for(const day of ['02','15','31']){
+      const date=page.getByRole('button',{name:'2026-12-'+day,exact:true})
+      await date.click()
+      const detail=page.locator('.nt-his-day')
+      await detail.waitFor()
+      await fullyVisible(detail.locator('h3'))
+      await fullyVisible(detail.locator('p').first())
+      assert.equal(await date.getAttribute('aria-expanded'),'true')
+      assert.equal(await date.getAttribute('aria-controls'),await detail.getAttribute('id'))
+      assert.equal(await detail.evaluate(el=>el.closest('td').colSpan),4)
+      if(day==='15') {
+        await detail.locator('.nt-his-record').waitFor()
+        assert.equal(await detail.locator('p').first().innerText(),'已确认加班')
+      }
+      await detail.locator('.nt-day-collapse').click()
+      assert(await date.evaluate(el=>el===document.activeElement))
+      await fullyVisible(date)
+      assert.equal(await page.evaluate(()=>scrollY),host)
+    }
+    assert.equal(await page.locator('.nt-his-table tbody tr').count(),31)
+  })
+}))
+
+test('UX-01 UX-02 section entry, return, dirty guard and save stay reachable',()=>harness(async(browser,url)=>{
+  for(const [width,height,lang] of [[360,780,'zh'],[1366,768,'en'],[1440,900,'zh'],[1920,1080,'zh'],[1366,768,'zh']]){
+    await scenario(browser,url,async page=>{
+      await page.setViewportSize({width,height})
+      await page.evaluate(lang=>{document.documentElement.lang=lang;mountTimer()},lang)
+      await page.locator('.nt-chip').click()
+      const nav=page.locator('.nt-foot-actions button')
+      const host=await page.evaluate(()=>scrollY)
+      for(const [i,control] of ['#nt-in-salary','.nt-seg button','.nt-switch input','.nt-his [role=switch]'].entries()){
+        await fullyVisible(nav.nth(i),'.nt-panel')
+        await nav.nth(i).click()
+        await fullyVisible(page.locator(control).first())
+        await page.locator('.nt-back').click()
+        assert(await nav.nth(i).evaluate(el=>document.activeElement===el))
+        assert.equal(await page.evaluate(()=>scrollY),host)
+      }
+      await nav.first().click()
+      await page.locator('#nt-in-salary').fill('18765')
+      const save=page.locator('#nt-in-save')
+      await fullyVisible(save,'.nt-panel')
+      await page.locator('.nt-body').evaluate(el=>{el.scrollTop=el.scrollHeight})
+      for(const selector of ['.nt-head button','.nt-back','.nt-privacy','#nt-in-save']) await fullyVisible(page.locator(selector).first(),'.nt-panel')
+      await page.locator('.nt-back').click()
+      await page.locator('.nt-modal').waitFor()
+      await page.keyboard.press('Escape')
+      assert.equal(await page.locator('#nt-in-salary').inputValue(),'18765')
+      await save.click()
+      await page.waitForFunction(async()=>(await timer.loadConfig(false)).cfg.salary===18765)
+    },{mode:lang==='en'?'mini':'full',theme:lang==='en'?'dark':'light'})
+  }
+}))
+
+test('UX-03 the display switch and header share a mask across delayed writes and failed restores',()=>harness(async(browser,url)=>{
+  await scenario(browser,url,async page=>{
+    await page.evaluate(()=>mountTimer())
+    await page.locator('.nt-chip').click()
+    await page.locator('.nt-foot-actions button').nth(1).click()
+    const toggle=page.getByRole('checkbox',{name:'隐藏金额',exact:true})
+    const privacy=page.locator('.nt-privacy')
+    await page.evaluate(()=>{
+      const put=IDBObjectStore.prototype.put
+      IDBObjectStore.prototype.put=function(obj,...args){
+        const req=put.call(this,obj,...args)
+        if(this.name==='config'){
+          const tx=this.transaction
+          if(obj.payload.hideMoney){
+            const done=tx.oncomplete
+            tx.oncomplete=()=>{window.releaseHide=done}
+          } else {
+            IDBObjectStore.prototype.put=put
+            tx.abort()
+          }
+        }
+        return req
+      }
+    })
+    await toggle.check()
+    await page.waitForFunction(()=>window.releaseHide!==undefined)
+    assert(await privacy.isDisabled())
+    assert(!/¥|12,?000/.test(await page.locator('body').innerHTML()))
+    await page.evaluate(()=>releaseHide())
+    await privacy.click()
+    await fullyVisible(page.locator('.nt-privacy-error'),'.nt-panel')
+    assert(await toggle.isChecked())
+    assert(!/¥|12,?000/.test(await page.locator('body').innerHTML()))
+    await page.locator('.nt-privacy-error button').click()
+    await page.waitForFunction(()=>document.querySelector('.nt-privacy').ariaPressed==='false')
+    assert(!await toggle.isChecked())
+  },{mode:'full'})
+}))
+
+test('UX-03 busy save, reopen and another window cannot undo a failed local hide',()=>harness(async(browser,url)=>{
+  await scenario(browser,url,async(page,ctx)=>{
+    await page.evaluate(()=>mountTimer())
+    await page.locator('.nt-chip').click()
+    await page.locator('.nt-foot-actions button').first().click()
+    await page.locator('#nt-in-salary').fill('15321')
+    await page.evaluate(()=>{
+      const put=IDBObjectStore.prototype.put
+      IDBObjectStore.prototype.put=function(obj,...args){
+        const req=put.call(this,obj,...args)
+        if(this.name==='config' && obj.payload.salary===15321){
+          const done=this.transaction.oncomplete
+          this.transaction.oncomplete=()=>{window.finishSalary=done}
+          IDBObjectStore.prototype.put=put
+        }
+        return req
+      }
+    })
+    await page.locator('#nt-in-save').click()
+    await page.waitForFunction(()=>window.finishSalary!==undefined)
+    await page.locator('.nt-privacy').click()
+    await fullyVisible(page.locator('.nt-privacy-error'),'.nt-panel')
+    await page.evaluate(()=>finishSalary())
+    await page.waitForFunction(()=>document.querySelector('#nt-in-save').disabled)
+    assert.equal(await page.locator('#nt-in-salary').inputValue(),'')
+    await page.locator('.nt-close').click()
+    const other=await ctx.newPage()
+    await other.goto(url)
+    await other.evaluate(async()=>{
+      const base=await timer.loadConfig(true)
+      await timer.commitPatch({theme:'dark'},base.revision,base)
+      localStorage.setItem('dsh-niuma-timer.data.revision','theme')
+    })
+    await page.waitForSelector('.nt-wrap[data-nt=dark]')
+    await page.locator('.nt-chip').click()
+    await page.locator('.nt-amount-hid').waitFor()
+    await page.locator('.nt-body summary').first().click()
+    assert(!/¥|15,?321/.test(await page.locator('body').innerHTML()))
+    assert.equal(await page.evaluate(async()=>(await timer.loadConfig(false)).cfg.hideMoney),false)
+  },{mode:'full',theme:'light'})
+}))
+
+test('UX-05 late details never displace a newer selection, a different month or a closed panel',()=>harness(async(browser,url)=>{
+  await scenario(browser,url,async page=>{
+    await page.evaluate(()=>{
+      const read=IDBIndex.prototype.getAll
+      IDBIndex.prototype.getAll=function(range,n){
+        const result=read.call(this,range,n)
+        if(this.name==='serviceDate' && n===51 && range.lower[0]==='2026-12-01'){
+          const tx=this.objectStore.transaction
+          const done=tx.oncomplete
+          tx.oncomplete=()=>{window.releaseDay=done}
+        }
+        return result
+      }
+      mountTimer()
+    })
+    await page.locator('.nt-chip').click()
+    await page.locator('.nt-foot-actions button').last().click()
+    const day=d=>page.getByRole('button',{name:'2026-12-'+d,exact:true})
+    const delay=async()=>{
+      await day('01').click()
+      await page.waitForFunction(()=>window.releaseDay)
+    }
+    const finish=async()=>page.evaluate(async()=>{
+      const focus=document.activeElement
+      releaseDay()
+      window.releaseDay=null
+      await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)))
+      return document.activeElement===focus
+    })
+    await delay()
+    await day('17').click()
+    await page.locator('.nt-his-day').waitFor()
+    assert(await finish())
+    assert.equal(await page.locator('.nt-his-day h3').textContent(),'2026-12-17')
+    await delay()
+    await page.getByRole('button',{name:'下个月'}).click()
+    assert(await finish())
+    assert.equal(await page.locator('.nt-his-day').count(),0)
+    await page.getByRole('button',{name:'上个月'}).click()
+    await delay()
+    await page.locator('.nt-close').click()
+    assert(await finish())
+    assert.equal(await page.locator('.nt-panel').count(),0)
+  })
+}))
+
+test('UX-02 outside click keeps the draft and an invalid salary stays visible with its error',()=>harness(async(browser,url)=>{
+  await scenario(browser,url,async page=>{
+    await page.setViewportSize({width:320,height:410})
+    await page.evaluate(()=>{document.documentElement.lang='en';mountTimer()})
+    await page.locator('.nt-chip').click()
+    await page.locator('.nt-foot-actions button').first().click()
+    const pay=page.locator('#nt-in-salary')
+    await fullyVisible(pay)
+    await pay.fill('0')
+    await page.mouse.click(2,2)
+    await page.getByRole('button',{name:'Keep editing'}).click()
+    await page.locator('#nt-in-save').click()
+    await fullyVisible(page.locator('.nt-save-bar .nt-err'),'.nt-panel')
+    await fullyVisible(pay)
+    assert.equal(await pay.inputValue(),'0')
+    assert.equal(await page.evaluate(async()=>(await timer.loadConfig(false)).cfg.salary),12000)
+  },{theme:'dark'})
+}))

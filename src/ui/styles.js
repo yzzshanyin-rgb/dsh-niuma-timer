@@ -101,7 +101,16 @@ export var CSS = [
   /* 指向胶囊的纸片小尾巴：视觉上把浮层和底部胶囊连起来 */
   '.nt-pointer{position:absolute;left:var(--nt-pointer,50%);bottom:-9px;width:16px;height:16px;transform:translateX(-50%) rotate(45deg);background:var(--nt-input-bg);border-right:2px solid rgba(var(--nt-line-rgb),.9);border-bottom:2px solid rgba(var(--nt-line-rgb),.9);border-bottom-right-radius:4px;pointer-events:none}',
   '.nt-tape{position:absolute;z-index:2;top:-11px;left:22px;width:76px;height:20px;background:repeating-linear-gradient(45deg,rgba(var(--nt-gold-rgb),.62) 0 7px,rgba(var(--nt-gold-rgb),.34) 7px 14px);border-left:2px dotted rgba(255,255,255,.55);border-right:2px dotted rgba(255,255,255,.55);transform:rotate(-5deg);pointer-events:none}',
-  '.nt-head{display:flex;align-items:center;justify-content:space-between;gap:10px}',
+  '.nt-head{display:flex;align-items:center;justify-content:space-between;gap:6px;flex:none;padding-bottom:6px}',
+  '.nt-head .nt-btn,.nt-foot-actions .nt-btn{padding:4px 8px;letter-spacing:.3px}',
+  '.nt-close{order:1;flex:none}.nt-head .nt-privacy{margin-left:auto;flex:none}.nt-privacy[aria-pressed=true]{background:var(--nt-paper-3)}',
+  '.nt-privacy-error,.nt-save-bar{flex:none;overflow-wrap:anywhere}',
+  '.nt-save-bar{padding-top:7px;border-top:1.5px dashed rgba(var(--nt-line-rgb),.22)}',
+  '.nt-save-bar .nt-actions{align-items:center}.nt-save-bar .nt-hint{margin-right:auto}',
+  '.nt-save-bar .nt-err{max-height:12vh;overflow:auto}',
+  '.nt-body>.nt-form,.nt-body>.nt-display{margin-top:4px;padding-top:6px}',
+  '.nt-body{scroll-padding-block:5px 18px;padding-bottom:14px}',
+  '.nt-body>:is(.nt-form,.nt-display,.nt-his):focus{outline:none}',
   '.nt-title{font-size:15px;letter-spacing:1.6px}',
   '.nt-stamp{flex:0 0 auto;padding:3px 11px;font-size:11.5px;letter-spacing:1.4px;color:var(--nt-red);border:1.8px solid var(--nt-red);border-radius:46%/52%;box-shadow:inset 0 0 0 1.6px rgba(var(--nt-red-rgb),.18);transform:rotate(-6deg)}',
   '.nt-stamp.blue{color:var(--nt-blue);border-color:var(--nt-blue);box-shadow:inset 0 0 0 1.6px rgba(var(--nt-blue-rgb),.16)}',
@@ -131,7 +140,10 @@ export var CSS = [
   /* 金额隐藏时的统一占位符：不显示任何真实数字 */
   '.nt-amount-hid .val{letter-spacing:3px;color:var(--nt-ink-8)}',
   '.nt-foot{margin-top:12px;padding-top:10px;border-top:1.5px dashed rgba(var(--nt-line-rgb),.22);display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:11px;color:var(--nt-ink-4);letter-spacing:.3px;flex-wrap:wrap}',
-  '.nt-foot-actions{display:inline-flex;gap:6px;flex:0 1 auto;flex-wrap:wrap;max-width:100%}',
+  '.nt-foot-actions{display:flex;gap:5px;flex-wrap:wrap;padding:3px 2px 6px;max-width:100%}',
+  '.nt-foot-actions .nt-btn{flex:auto}',
+  '.nt-his-day.nt-pv{margin:0;font-size:12px}.nt-his-day h3,.nt-his-day p{margin:4px 0}.nt-his-day ul{padding-left:15px}',
+  '.nt-his-day .nt-day-collapse{float:right}.nt-his-table [aria-expanded=true]{background:var(--nt-gold);color:#332F2A}',
   '.nt-display{margin-top:12px;padding-top:12px;border-top:1.5px dashed rgba(var(--nt-line-rgb),.22)}',
 
   /* ---------- 今日时间轴（只读） ----------
@@ -301,8 +313,10 @@ export var CSS = [
   '.nt-his-table .nt-cal-btn{min-width:0;max-width:100%;padding:2px 4px}',
   '.nt-his-fields label{display:flex;align-items:center;flex-wrap:wrap;gap:4px}',
   '.nt-his-fields input{min-width:0;max-width:100%;color:var(--nt-ink);background:var(--nt-input-bg)}',
-  '@media (max-width:420px){.nt-head{flex-wrap:wrap;gap:6px}.nt-head .nt-stamp{max-width:100%;transform:none}.nt-panel .nt-actions{justify-content:flex-start}.nt-panel .nt-btn{letter-spacing:.4px;padding:5px 8px}.nt-his{grid-template-columns:minmax(0,1fr)}.nt-roster label,.nt-his-fields label,.nt-cal-btn{min-width:0;max-width:100%;overflow-wrap:anywhere}}',
+  '@media (max-width:420px){.nt-head .nt-stamp{max-width:100%;transform:none}.nt-panel .nt-actions{justify-content:flex-start}.nt-panel .nt-btn{letter-spacing:.4px;padding:5px 8px}.nt-his{grid-template-columns:minmax(0,1fr)}.nt-roster label,.nt-his-fields label,.nt-cal-btn{min-width:0;max-width:100%;overflow-wrap:anywhere}}',
   '.nt-his-record{margin-bottom:8px;overflow-wrap:anywhere}',
+  '@media (max-width:420px){.nt-panel .nt-head{flex-wrap:nowrap;gap:4px}.nt-head .nt-title{font-size:13px;letter-spacing:.4px;overflow-wrap:anywhere}.nt-head .nt-stamp{padding:3px 5px;letter-spacing:.2px;flex:0 1 auto;overflow-wrap:anywhere}.nt-panel .nt-head .nt-btn{padding:4px 6px}.nt-panel .nt-back{flex:none}}',
+  '@media (max-height:500px){.nt-panel{padding:9px 10px}.nt-head{padding-bottom:3px}.nt-body .nt-sect-note{margin:2px 0 4px}.nt-save-bar{padding-top:4px}}',
 ].join('\n')
 
 export function installStyles(document) {
