@@ -889,6 +889,8 @@ test('UX-03 the display switch and header share a mask across delayed writes and
     await toggle.check()
     await page.waitForFunction(()=>window.releaseHide!==undefined)
     assert(await privacy.isDisabled())
+    assert(await toggle.isDisabled())
+    assert.equal(await toggle.evaluate(el=>getComputedStyle(el).borderStyle),'dashed')
     assert(!/¥|12,?000/.test(await page.locator('body').innerHTML()))
     await page.evaluate(()=>releaseHide())
     await privacy.click()
@@ -1280,6 +1282,11 @@ test('UI-T13–20 all sections fit, masked preview, calendar, native toggles and
         } else if(section==='display'){
           await page.locator('.nt-preview-stage .nt-preview-chip[role=img]').waitFor()
           assert(await page.evaluate(()=>Boolean(document.querySelector('.nt-preview-stage').compareDocumentPosition(document.querySelector('.nt-seg')) & Node.DOCUMENT_POSITION_FOLLOWING)))
+          const preview=await page.locator('.nt-preview-stage').boundingBox()
+          for (const control of await page.locator('.nt-display .nt-rowseg,.nt-display .nt-switch,.nt-display .nt-checks').all()) {
+            const rect=await control.boundingBox()
+            assert(Math.abs(rect.x-preview.x)<=1 && Math.abs(rect.width-preview.width)<=1, 'Align '+control+' with preview')
+          }
           await gold('.nt-seg [aria-pressed=true]')
         } else if(section==='notify'){
           assert.equal(await page.locator('.nt-notify-state button').count(),1)
@@ -1306,24 +1313,71 @@ test('UI privacy revalidation blanks the saved salary before paint and restores 
     await page.locator('[data-section=form]').click()
     const pay=page.locator('#nt-in-salary')
     assert.equal(await pay.inputValue(),'12000')
-    await page.evaluate(()=>{
-      const original=IDBObjectStore.prototype.get
-      IDBObjectStore.prototype.get=function(...args){
-        const req=original.apply(this,args)
-        if(this.name==='config' && this.transaction.mode==='readwrite'){
-          IDBObjectStore.prototype.get=original
-          req.addEventListener('success',()=>{
-            const done=this.transaction.oncomplete
-            this.transaction.oncomplete=()=>{window.resumeRead=done}
-          })
+    async function delayRead(){
+      await page.evaluate(()=>{
+        window.resumeRead=null
+        const original=IDBObjectStore.prototype.get
+        IDBObjectStore.prototype.get=function(...args){
+          const req=original.apply(this,args)
+          if(this.name==='config' && this.transaction.mode==='readwrite'){
+            IDBObjectStore.prototype.get=original
+            req.addEventListener('success',()=>{
+              const done=this.transaction.oncomplete
+              this.transaction.oncomplete=()=>{window.resumeRead=done}
+            })
+          }
+          return req
         }
-        return req
-      }
-      window.dispatchEvent(new Event('focus'))
-    })
-    await page.waitForFunction(()=>window.resumeRead && document.querySelector('#nt-in-salary').type==='password')
+        window.dispatchEvent(new Event('focus'))
+      })
+      await page.waitForFunction(()=>window.resumeRead && document.querySelector('#nt-in-salary').type==='password')
+    }
+    await delayRead()
     assert.equal(await pay.inputValue(),'')
     await page.evaluate(()=>resumeRead())
     await page.waitForFunction(()=>document.querySelector('#nt-in-salary').value==='12000')
+    await pay.fill('18000')
+    await delayRead()
+    assert.equal(await pay.inputValue(),'18000')
+    await pay.fill('')
+    await page.evaluate(()=>resumeRead())
+    await page.locator('#nt-in-salary[type=number]').waitFor()
+    assert.equal(await pay.inputValue(),'')
+    assert(await page.locator('#nt-in-save').isEnabled())
+    await page.locator('#nt-in-save').click()
+    await page.locator('.nt-save-bar .nt-err').waitFor()
+    assert.equal(await page.evaluate(async()=>(await timer.loadConfig(false)).cfg.salary),12000)
   })
+}))
+
+test('UI audit: keyboard section entry keeps rings local to controls',()=>harness(async(browser,url)=>{
+  await scenario(browser,url,async page=>{
+    await page.evaluate(()=>mountTimer())
+    await page.locator('.nt-chip').press('Enter')
+    for (const [section,selector] of [['form','.nt-form'],['display','.nt-display'],['notify','.nt-display'],['history','.nt-his']]){
+      await page.locator('[data-section='+section+']').press('Enter')
+      const view=page.locator(selector)
+      assert.deepEqual(await view.evaluate(el=>[document.activeElement===el,getComputedStyle(el).outlineStyle,getComputedStyle(el).boxShadow]),[true,'none','none'])
+      await page.keyboard.press('Tab')
+      assert(await view.evaluate(el=>el.contains(document.activeElement) && getComputedStyle(document.activeElement).outlineStyle==='solid'))
+      if(section==='form'){
+        await page.locator('.nt-cal-d').first().press('Space')
+        assert.equal(await page.evaluate(()=>getComputedStyle(document.activeElement).outlineOffset),'-1px')
+      }
+      await page.locator('.nt-back').press('Enter')
+    }
+  },{theme:'dark'})
+}))
+
+test('UI audit: timeline needle stays intact at both rounded ends',()=>harness(async(browser,url)=>{
+  for(const hour of [8,19]) await scenario(browser,url,async page=>{
+    await page.evaluate(hour=>{at=new Date(2026,11,11,hour).getTime();mountTimer()},hour)
+    await page.locator('.nt-chip').click()
+    const [left,right]=await page.locator('.nt-tl-now').evaluate(el=>{
+      const rect=el.getBoundingClientRect(), track=el.closest('.nt-tl-track').getBoundingClientRect()
+      return [rect.left-track.left,track.right-rect.right]
+    })
+    const margin=hour===8 ? left : right
+    assert(margin>=4.5 && margin<=6,'needle margin '+margin)
+  },{theme:'dark'})
 }))

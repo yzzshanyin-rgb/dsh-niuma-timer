@@ -24,7 +24,7 @@ export function createEstimate({ React, h }) {
             left:(segment.start - tl.start) * 100 / span + '%',
             width:(segment.end - segment.start) * 100 / span + '%',
           } })),
-          h('span', { className:'nt-tl-now', style:{ left:tl.nowPct * 100 + '%' } })),
+          h('span', { className:'nt-tl-now', style:{ '--nt-now':tl.nowPct * 100 + '%' } })),
         h('div', { className:'nt-tl-known' }, segments.map(segment =>
           h('span', { key:segment.start }, label(segment.start) + '–' + label(segment.end)))),
         h('div', { className:'nt-tl-prog' }, T('tlProgress', { a:durTxt(tl.worked,T), b:durTxt(tl.planned,T) }))) : null)
@@ -78,7 +78,7 @@ export function createEstimate({ React, h }) {
     } else {
       segs.push(h('span', { key: 'w', className: 'nt-tl-seg work', style: { left: '0%', width: '100%' } }))
     }
-    segs.push(h('span', { key: 'now', className: 'nt-tl-now', style: { left: (tl.nowPct * 100).toFixed(2) + '%' } }))
+    segs.push(h('span', { key: 'now', className: 'nt-tl-now', style: { '--nt-now': (tl.nowPct * 100).toFixed(2) + '%' } }))
 
     var breakTxt = cfg.breakStart + '–' + hmTxt(tl.beSec)
     var labels = [

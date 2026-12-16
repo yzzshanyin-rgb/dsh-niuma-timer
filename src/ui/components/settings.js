@@ -51,7 +51,7 @@ export function createSettings({ React, h, notificationPermission, systemNotify 
           'aria-describedby': invalid ? id + '-error' : undefined,
           onChange: function (e) {
             var value = e.target.value
-            props.onChange(key, masked && !value ? String(props.savedSalary ?? '') : value)
+            props.onChange(key, masked && !props.checking && !value ? String(props.savedSalary ?? '') : value)
           }
         }),
         invalid ? h('span', { id: id + '-error', className: 'nt-err' }, props.errorText) : null)
@@ -176,90 +176,90 @@ export function createSettings({ React, h, notificationPermission, systemNotify 
       },
         h('div', { className:'nt-preview-stage' },
           h('p', { className:'nt-note' }, T('chipPreview')),
-          h(Chip, { preview:true, cfg, model:props.chipModel, T }))),
-      h('div', { className: 'nt-rowseg' },
-        h('label', null, T('themeLabel')),
-        h(Seg, {
-          T: T,
-          label: T('themeLabel'),
-          value: cfg.theme,
-          options: [['auto', 'themeAuto'], ['light', 'themeLight'], ['dark', 'themeDark']],
-          onChange: function (v) { onChange({ theme: v }) }
-        })
-      ),
-      h('span', { className: 'nt-dot-title', style: { margin: '8px 0 6px' } }, T('mode')),
-      h('div', { className: 'nt-modes' },
-        modes.map(function (pair) {
-          var on = cfg.mode === pair[0]
-          return h('button', {
-            key: pair[0],
-            type: 'button',
-            'aria-pressed': on,
-            onClick: function () { onChange({ mode: pair[0] }) }
-          }, T(pair[1]))
-        })
-      ),
-      h('p', { className: 'nt-modehint' }, T(modeHints[cfg.mode] || 'modeFullHint')),
+          h(Chip, { preview:true, cfg, model:props.chipModel, T })),
+        h('div', { className: 'nt-rowseg' },
+          h('label', null, T('themeLabel')),
+          h(Seg, {
+            T: T,
+            label: T('themeLabel'),
+            value: cfg.theme,
+            options: [['auto', 'themeAuto'], ['light', 'themeLight'], ['dark', 'themeDark']],
+            onChange: function (v) { onChange({ theme: v }) }
+          })
+        ),
+        h('span', { className: 'nt-dot-title', style: { margin: '8px 0 6px' } }, T('mode')),
+        h('div', { className: 'nt-modes' },
+          modes.map(function (pair) {
+            var on = cfg.mode === pair[0]
+            return h('button', {
+              key: pair[0],
+              type: 'button',
+              'aria-pressed': on,
+              onClick: function () { onChange({ mode: pair[0] }) }
+            }, T(pair[1]))
+          })
+        ),
+        h('p', { className: 'nt-modehint' }, T(modeHints[cfg.mode] || 'modeFullHint')),
 
-      h('div', { className: 'nt-rowseg' },
-        h('label', null, T('densityLabel')),
-        h(Seg, {
-          T: T,
-          label: T('densityLabel'),
-          value: cfg.density,
-          options: [['compact', 'densityCompact'], ['cozy', 'densityCozy']],
-          onChange: function (v) { onChange({ density: v }) }
-        })
-      ),
-      h('div', { className: 'nt-rowseg' },
-        h('label', null, T('placeLabel')),
-        h(Seg, {
-          T: T,
-          label: T('placeLabel'),
-          value: cfg.place,
-          options: [['left', 'placeLeft'], ['center', 'placeCenter'], ['right', 'placeRight']],
-          onChange: function (v) { onChange({ place: v }) }
-        })
-      ),
-
-      h('span', { className: 'nt-dot-title', style: { margin: '10px 0 6px' } }, T('fieldsLabel')),
-      h('div', { className: 'nt-checks' },
-        fields.map(function (id) {
-          var hint = FIELD_HINTS[id]
-          var labelId = 'nt-chip-field-' + id
-          var hintId = labelId + '-hint'
-          return h('label', { key: id, className: 'nt-check' },
-            h('input', {
-              type: 'checkbox',
-              checked: cfg.fields[id] === true,
-              disabled: cfg.hideMoney && MONEY_FIELDS.indexOf(id) >= 0,
-              'aria-labelledby': labelId,
-              'aria-describedby': hint ? hintId : undefined,
-              onChange: function () { toggleField(id) }
-            }),
-            h('span', null, h('span', { id: labelId }, T(FIELD_LABELS[id])),
-              hint ? h('small', { id: hintId, className: 'nt-field-hint' }, T(hint)) : null))
-        })
-      ),
-      cfg.hideMoney ? h('p', { className: 'nt-note' }, T('fieldPrivacyHint')) : null,
-      h('label', { className: 'nt-switch' },
-        h('input', {
-          type: 'checkbox',
-          checked: cfg.hideMoney === true,
-          disabled: props.privacyDisabled,
-          onChange: e=>{ if (!cfg.hideMoney || !(e.nativeEvent.detail>1)) onChange({ hideMoney: !cfg.hideMoney }) }
-        }),
-        h('span', null, T('hideMoneyLabel'))
-      ),
-      h('label', { className: 'nt-switch' },
-        h('input', {
-          type: 'checkbox',
-          checked: false,
-          onChange: function () { onChange({ hidden: true }) }
-        }),
-        h('span', null, T('hideChipLabel'))
-      ),
-      h('p', { className: 'nt-hint', style: { margin: '-2px 0 0' } }, T('hideChipHint'))
+        h('div', { className: 'nt-rowseg' },
+          h('label', null, T('densityLabel')),
+          h(Seg, {
+            T: T,
+            label: T('densityLabel'),
+            value: cfg.density,
+            options: [['compact', 'densityCompact'], ['cozy', 'densityCozy']],
+            onChange: function (v) { onChange({ density: v }) }
+          })
+        ),
+        h('div', { className: 'nt-rowseg' },
+          h('label', null, T('placeLabel')),
+          h(Seg, {
+            T: T,
+            label: T('placeLabel'),
+            value: cfg.place,
+            options: [['left', 'placeLeft'], ['center', 'placeCenter'], ['right', 'placeRight']],
+            onChange: function (v) { onChange({ place: v }) }
+          })
+        )),
+      h('div', { className:'nt-sect' },
+        h('span', { className: 'nt-dot-title', style: { marginBottom:'6px' } }, T('fieldsLabel')),
+        h('div', { className: 'nt-checks' },
+          fields.map(function (id) {
+            var hint = FIELD_HINTS[id]
+            var labelId = 'nt-chip-field-' + id
+            var hintId = labelId + '-hint'
+            return h('label', { key: id, className: 'nt-check' },
+              h('input', {
+                type: 'checkbox',
+                checked: cfg.fields[id] === true,
+                disabled: cfg.hideMoney && MONEY_FIELDS.indexOf(id) >= 0,
+                'aria-labelledby': labelId,
+                'aria-describedby': hint ? hintId : undefined,
+                onChange: function () { toggleField(id) }
+              }),
+              h('span', null, h('span', { id: labelId }, T(FIELD_LABELS[id])),
+                hint ? h('small', { id: hintId, className: 'nt-field-hint' }, T(hint)) : null))
+          })
+        ),
+        cfg.hideMoney ? h('p', { className: 'nt-note' }, T('fieldPrivacyHint')) : null,
+        h('label', { className: 'nt-switch' },
+          h('input', {
+            type: 'checkbox',
+            checked: cfg.hideMoney === true,
+            disabled: props.privacyDisabled,
+            onChange: e=>{ if (!cfg.hideMoney || !(e.nativeEvent.detail>1)) onChange({ hideMoney: !cfg.hideMoney }) }
+          }),
+          h('span', null, T('hideMoneyLabel'))
+        ),
+        h('label', { className: 'nt-switch' },
+          h('input', {
+            type: 'checkbox',
+            checked: false,
+            onChange: function () { onChange({ hidden: true }) }
+          }),
+          h('span', null, T('hideChipLabel'))
+        ),
+        h('p', { className: 'nt-hint', style: { margin: '-2px 0 0' } }, T('hideChipHint')))
     )
   }
   // ---------- 下班保护设置 ----------

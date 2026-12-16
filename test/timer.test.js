@@ -490,3 +490,16 @@ test('UI-T01–03 solid actions, progress and focus contrast in both themes', ()
   assert(!CSS.includes('\n[data-nt="dark"]{'))
   assert.match(CSS,/\.nt-chip-track\{[^}]*background:var\(--nt-progress-bg\)/)
 })
+
+test('UI audit: work segments contrast with gaps and explicit breaks',()=>{
+  assert.match(CSS,/\.nt-tl-track\{[^}]*background:var\(--nt-timeline-bg\)/)
+  assert.match(CSS,/\.nt-tl-seg\.rest\{background:transparent\}/)
+  for(const theme of CSS.split('\n').filter(line=>line.includes('--nt-paper:'))){
+    const color=key=>theme.match(new RegExp('--nt-'+key+':(#[0-9A-F]{6})'))[1]
+    const [low,high]=['timeline-bg','green'].map(key=>luminance(color(key))).sort((a,b)=>a-b)
+    assert((high+.05)/(low+.05)>=3)
+  }
+  for(const line of CSS.split('\n').filter(line=>line.includes('backdrop-filter:'))){
+    assert.match(line,/-webkit-backdrop-filter:([^;]+);backdrop-filter:\1[;}]/)
+  }
+})
