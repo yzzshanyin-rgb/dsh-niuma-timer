@@ -32,6 +32,8 @@ export function createOvertimeControls({React,h}) {
       activity ? h('p',{className:'nt-note'},activity.serviceDate,' · ',zonedInput(activity.startedAtMs,activity.zoneId).replace('T',' '),' · ',historyZone(activity.zoneId)) : null,
       activity ? h('p',{className:'nt-note'},needs ? T('hisNeedsConfirmation') :
         T('hisElapsed',{ value:durTxt(Math.max(0,(tick-activity.startedAtMs)/1000),T) })) : null,
+      activity && !intent && receipt?.id===activity.id ? h('p',{className:'nt-note'},
+        receipt.expectedOutcome==='recorded' ? T('otRecord',{date:activity.serviceDate}) : T('otNoHistory')) : null,
       error ? h('p',{className:'nt-err',role:'alert'},T(error)) : null,
       activity ? h('button',{type:'button',className:'nt-btn',disabled:busy || receipt?.id!==activity.id || !needs && tick-activity.startedAtMs<1000,onClick:ask},T(needs ? 'hisCheckStop' : 'otStop')) :
         canStart ? h('button',{type:'button',className:'nt-btn',disabled:busy,onClick:()=>mutate('start',{})},T('otStart')) : null,

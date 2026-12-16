@@ -1246,3 +1246,82 @@ test('UI-T07–12 dashboard geometry, time labels, scoped portal, masking and ho
     assert(!/¥|12000/.test(await page.locator('.nt-panel,.nt-wrap').evaluateAll(nodes=>nodes.map(n=>n.outerHTML).join(''))))
   },{theme})
 }))
+
+test('UI-T13–20 all sections fit, masked preview, calendar, native toggles and history',()=>harness(async(browser,url)=>{
+  for (const lang of ['zh','en']) for (const theme of ['light','dark']) {
+    for(const [width,height] of [[320,410],[360,780],[1366,768],[1440,900]]) await scenario(browser,url,async page=>{
+      await page.setViewportSize({width,height})
+      await page.emulateMedia({reducedMotion:'reduce'})
+      await page.evaluate(lang=>{document.documentElement.lang=lang;mountTimer()},lang)
+      await page.locator('.nt-chip').press('Enter')
+      const gold=async selector=>assert.deepEqual(await page.locator(selector).first().evaluate(el=>{
+        const style=getComputedStyle(el)
+        return [style.color,style.backgroundColor]
+      }),['rgb(31, 29, 26)',theme==='light'?'rgb(227, 179, 76)':'rgb(214, 173, 102)'])
+      const fit=async section=>{
+        assert.deepEqual(await page.locator('.nt-panel,.nt-body,.nt-save-bar,.nt-his-table,.nt-preview-stage').evaluateAll(nodes=>
+          nodes.filter(n=>n.scrollWidth>n.clientWidth+1).map(n=>[n.className,n.scrollWidth,n.clientWidth])),[],[lang,theme,width,section].join(' '))
+        assert.equal(await page.evaluate(()=>scrollY),0)
+        assert(!/¥|12000/.test(await page.locator('.nt-panel,.nt-wrap').evaluateAll(nodes=>nodes.map(n=>n.outerHTML).join(''))))
+      }
+      for(const [section,first] of Object.entries({form:'#nt-in-salary',display:'.nt-seg button',notify:'.nt-switch input',history:'.nt-his [role=switch]'})){
+        await page.locator('[data-section='+section+']').click()
+        await fullyVisible(page.locator(first).first())
+        await gold('.nt-foot-actions [aria-pressed=true]')
+        if(section==='form'){
+          assert.equal(await page.locator(first).inputValue(),'')
+          assert.equal(await page.locator(first).getAttribute('type'),'password')
+          assert((await page.locator('.nt-cal-d').first().boundingBox()).height>=32)
+          assert.equal(await page.locator('.nt-form > .nt-sect').count(),3)
+          await page.locator('.nt-cal-d').first().click()
+          await gold('#nt-in-save')
+        } else if(section==='display'){
+          await page.locator('.nt-preview-stage .nt-preview-chip[role=img]').waitFor()
+          assert(await page.evaluate(()=>Boolean(document.querySelector('.nt-preview-stage').compareDocumentPosition(document.querySelector('.nt-seg')) & Node.DOCUMENT_POSITION_FOLLOWING)))
+          await gold('.nt-seg [aria-pressed=true]')
+        } else if(section==='notify'){
+          assert.equal(await page.locator('.nt-notify-state button').count(),1)
+          assert.equal(await page.locator('.nt-seg button').count(),4)
+          assert.equal(await page.locator('.nt-switch input[type=checkbox]').count(),3)
+        } else {
+          await page.locator('.nt-his-table button').first().click()
+          await page.locator('.nt-day-head h3').waitFor()
+          assert.equal(await page.locator('.nt-his-table th').count(),4)
+          await gold('.nt-his-table [aria-expanded=true]')
+          await fullyVisible(page.locator('.nt-day-collapse'))
+        }
+        await fit(section)
+        await page.locator('.nt-back').click()
+      }
+    },{theme,hideMoney:true})
+  }
+}))
+
+test('UI privacy revalidation blanks the saved salary before paint and restores it only when allowed',()=>harness(async(browser,url)=>{
+  await scenario(browser,url,async page=>{
+    await page.evaluate(()=>mountTimer())
+    await page.locator('.nt-chip').click()
+    await page.locator('[data-section=form]').click()
+    const pay=page.locator('#nt-in-salary')
+    assert.equal(await pay.inputValue(),'12000')
+    await page.evaluate(()=>{
+      const original=IDBObjectStore.prototype.get
+      IDBObjectStore.prototype.get=function(...args){
+        const req=original.apply(this,args)
+        if(this.name==='config' && this.transaction.mode==='readwrite'){
+          IDBObjectStore.prototype.get=original
+          req.addEventListener('success',()=>{
+            const done=this.transaction.oncomplete
+            this.transaction.oncomplete=()=>{window.resumeRead=done}
+          })
+        }
+        return req
+      }
+      window.dispatchEvent(new Event('focus'))
+    })
+    await page.waitForFunction(()=>window.resumeRead && document.querySelector('#nt-in-salary').type==='password')
+    assert.equal(await pay.inputValue(),'')
+    await page.evaluate(()=>resumeRead())
+    await page.waitForFunction(()=>document.querySelector('#nt-in-salary').value==='12000')
+  })
+}))

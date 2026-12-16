@@ -18,7 +18,7 @@ export function createSettings({ React, h, notificationPermission, systemNotify 
   const ScheduleFields = memo(function ScheduleFields(props) {
     var T = props.T
     const salary=React.useRef(null)
-    const privateInput=props.hideMoney && !props.checking
+    const privateInput=props.hideMoney
     const visibleValue=privateInput ? null : props.draft.salary
     // A password field may restore an unsaved edit, never the persisted salary.
     React.useLayoutEffect(()=>{
@@ -51,7 +51,7 @@ export function createSettings({ React, h, notificationPermission, systemNotify 
           'aria-describedby': invalid ? id + '-error' : undefined,
           onChange: function (e) {
             var value = e.target.value
-            props.onChange(key, masked && !props.checking && !value ? String(props.savedSalary ?? '') : value)
+            props.onChange(key, masked && !value ? String(props.savedSalary ?? '') : value)
           }
         }),
         invalid ? h('span', { id: id + '-error', className: 'nt-err' }, props.errorText) : null)
@@ -96,10 +96,12 @@ export function createSettings({ React, h, notificationPermission, systemNotify 
       },
         h(ScheduleFields, { T: T, draft: draft, hideMoney: props.hideMoney, savedSalary: base.salary, checking:props.checking, prefix: 'nt-in-',
           maskResetKey: props.maskResetKey,
-          onChange: patch, lockSchedule: Boolean(draft.schedule && !draft.schedule.simple) }),
-        h(RosterEditor, { T, draft, now:props.calendarDay, onChange:props.onSchedule }),
+          onChange: patch, lockSchedule: Boolean(draft.schedule && !draft.schedule.simple) })),
+      h('div', { className:'nt-sect' },
+        h(RosterEditor, { T, draft, now:props.calendarDay, onChange:props.onSchedule })),
+      h('div', { className:'nt-sect' },
         h('span', { id: 'nt-in-calendar', tabIndex: -1, className: 'nt-dot-title nt-cal-heading',
-          style: { margin: '11px 0 2px' } }, T('workdaysLabel')),
+          style: { margin: '0 0 4px' } }, T('workdaysLabel')),
         h(MonthCalendar, {
           T: T,
           overrides: projected.cfg?.overrides || Object.fromEntries(Object.entries({...base.schedule?.dateOverrides,...draft.dates})
@@ -116,19 +118,18 @@ export function createSettings({ React, h, notificationPermission, systemNotify 
         }),
 
         error?.date ? h('div',{className:'nt-err',role:'alert'},T(error.issue,error),
-          h('button',{type:'button',className:'nt-cal-btn',onClick:props.onSubmit},T('editDay'))) : null,
-        h(Preview, {
-          projection:projected,
-          T: T,
-          cfg: cfg,
-          draft: draft,
-          hideMoney: props.hideMoney,
-          isSample: props.isSample,
-          now: props.now
-        }),
+          h('button',{type:'button',className:'nt-cal-btn',onClick:props.onSubmit},T('editDay'))) : null),
+      h(Preview, {
+        projection:projected,
+        T: T,
+        cfg: cfg,
+        draft: draft,
+        hideMoney: props.hideMoney,
+        isSample: props.isSample,
+        now: props.now
+      }),
 
-        props.review
-      )
+      props.review
     )
   }
 
@@ -172,7 +173,10 @@ export function createSettings({ React, h, notificationPermission, systemNotify 
         title: T('sectDisplay'),
         flag: T('instantSave'),
         note: T('sectDisplayNote')
-      }),
+      },
+        h('div', { className:'nt-preview-stage' },
+          h('p', { className:'nt-note' }, T('chipPreview')),
+          h(Chip, { preview:true, cfg, model:props.chipModel, T }))),
       h('div', { className: 'nt-rowseg' },
         h('label', null, T('themeLabel')),
         h(Seg, {
@@ -238,9 +242,6 @@ export function createSettings({ React, h, notificationPermission, systemNotify 
         })
       ),
       cfg.hideMoney ? h('p', { className: 'nt-note' }, T('fieldPrivacyHint')) : null,
-      h('p', { className: 'nt-note' }, T('chipPreview')),
-      h(Chip, { preview: true, cfg: cfg, model: props.chipModel, T: T }),
-
       h('label', { className: 'nt-switch' },
         h('input', {
           type: 'checkbox',
@@ -297,54 +298,54 @@ export function createSettings({ React, h, notificationPermission, systemNotify 
         title: T('sectNotify'),
         flag: T('instantSave'),
         note: T('sectNotifyNote')
-      }),
+      },
 
-      h('label', { className: 'nt-switch' },
-        h('input', {
-          type: 'checkbox',
-          checked: notify.preEnd === true,
-          onChange: function () { toggle('preEnd') }
-        }),
-        h('span', null, T('preEndLabel'))
-      ),
-      h('div', { className: 'nt-rowseg' },
-        h('label', null, T('leadLabel')),
-        h(Seg, {
-          T: T,
-          label: T('leadLabel'),
-          value: String(notify.lead),
-          options: [['5', 'lead5'], ['10', 'lead10'], ['15', 'lead15'], ['30', 'lead30']],
-          onChange: function (v) { patch({ lead: Number(v) }) }
-        })
-      ),
-      h('label', { className: 'nt-switch' },
-        h('input', {
-          type: 'checkbox',
-          checked: notify.atEnd === true,
-          onChange: function () { toggle('atEnd') }
-        }),
-        h('span', null, T('atEndLabel'))
-      ),
-      h('label', { className: 'nt-switch' },
-        h('input', {
-          type: 'checkbox',
-          checked: notify.overtime === true,
-          onChange: function () { toggle('overtime') }
-        }),
-        h('span', null, T('overtimeLabel'))
-      ),
-      h('p', { className: 'nt-note' }, T('overtimeHint')),
+        h('label', { className: 'nt-switch' },
+          h('input', {
+            type: 'checkbox',
+            checked: notify.preEnd === true,
+            onChange: function () { toggle('preEnd') }
+          }),
+          h('span', null, T('preEndLabel'))
+        ),
+        h('div', { className:'nt-rowseg', 'data-muted':!notify.preEnd },
+          h('label', null, T('leadLabel')),
+          h(Seg, {
+            T: T,
+            label: T('leadLabel'),
+            value: String(notify.lead),
+            options: [['5', 'lead5'], ['10', 'lead10'], ['15', 'lead15'], ['30', 'lead30']],
+            onChange: function (v) { patch({ lead: Number(v) }) }
+          })
+        ),
+        h('label', { className: 'nt-switch' },
+          h('input', {
+            type: 'checkbox',
+            checked: notify.atEnd === true,
+            onChange: function () { toggle('atEnd') }
+          }),
+          h('span', null, T('atEndLabel'))
+        ),
+        h('label', { className: 'nt-switch' },
+          h('input', {
+            type: 'checkbox',
+            checked: notify.overtime === true,
+            onChange: function () { toggle('overtime') }
+          }),
+          h('span', null, T('overtimeLabel'))
+        ),
+        h('p', { className: 'nt-note' }, T('overtimeHint'))),
       /* 状态 + 测试合成一个紧凑块：三段独立说明曾把「发送测试提醒」挤出可视区。 */
       h('div', { className: 'nt-notify-state' },
         h('p', { className: 'nt-note' }, T('panelReminder', {
           state: T(notify.preEnd || notify.atEnd ? 'reminderOn' : 'reminderOff')
         }), ' · ', T('systemReminder', { state: T(permission) })),
         h('div', { className: 'nt-actions', style: { justifyContent: 'flex-start', marginTop: '2px' } },
-          h('button', { className: 'nt-btn', type: 'button', onClick: testReminder }, T('testReminder')))),
-      h('p', { className: 'nt-note', style: { marginBottom: '0' } }, T('notifyNote'), ' ', T('reminderAvailability')),
-      h('div', { role: 'status', 'aria-atomic': 'true' }, test ? h('div', { className: 'nt-pv' },
-        h('strong', null, T('testMessage')),
-        h('p', { className: 'nt-note' }, T(test.key, { state: test.permission ? T(test.permission) : '' }))) : null)
+          h('button', { className: 'nt-btn', type: 'button', onClick: testReminder }, T('testReminder'))),
+        h('p', { className: 'nt-note', style: { marginBottom: '0' } }, T('notifyNote'), ' ', T('reminderAvailability')),
+        h('div', { role: 'status', 'aria-atomic': 'true' }, test ? h('div', { className: 'nt-pv' },
+          h('strong', null, T('testMessage')),
+          h('p', { className: 'nt-note' }, T(test.key, { state: test.permission ? T(test.permission) : '' }))) : null))
     )
   })
   // ---------- 设置分区 ----------

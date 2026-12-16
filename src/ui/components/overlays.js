@@ -143,7 +143,7 @@ export function createOverlays({ React, h, ReactDOM }, layoutDiagnostics, Previe
       h('form', { className: 'nt-modal nt-setup', ref: formRef, onSubmit: save, onKeyDown: keepDialogFocus, noValidate: true },
         h('span', { className: 'nt-modal-title' }, T('obTitle')),
         h('p', { className: 'nt-modal-lead' }, T('obLead')),
-        h(ScheduleFields, { T: T, draft: draft, hideMoney: cfg.hideMoney, prefix: 'nt-setup-',
+        h(ScheduleFields, { T: T, draft: draft, hideMoney: cfg.hideMoney, savedSalary:cfg.salary, prefix: 'nt-setup-',
           onChange: patch, errorField: field, errorText: code ? T(ERR_KEY[code]) : '' }),
         h(Preview, { T: T, cfg: cfg, draft: draft, now: props.now, hideMoney: cfg.hideMoney, isSample: sameDraft(draft, draftOf(cfg)) }),
         h('p', { className: 'nt-note' }, T('obCalHint')),
