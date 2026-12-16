@@ -75,6 +75,7 @@ export function createTimer(host, services) {
     const historyView=React.useRef({})
     const [showHistory,setShowHistory] = React.useState(false)
     const [historyRevision,setHistoryRevision] = React.useState(0)
+    const [resumeRevision,setResumeRevision] = React.useState(0)
     const [historyError,setHistoryError] = React.useState(false)
     const historySchedule = React.useRef({ next:Infinity })
     const historyTick = React.useRef(() => {})
@@ -189,6 +190,7 @@ export function createTimer(host, services) {
     }, [conflict, open])
     var retryWrite = React.useRef(null)
     var busy = React.useRef(false)
+    const [saving,setSaving] = React.useState(false)
     var openedRef = React.useRef(false)
 
     var reminderTick = React.useRef(function () {})
@@ -280,12 +282,16 @@ export function createTimer(host, services) {
         ? T('otJustNow') : T('otOvertime', { n: pastEndMins }))
       : null
 
+    // Config reads normalize the schedule into fresh objects. Compare plan
+    // values, not references, while still reconciling explicitly on resume.
+    const planKey=React.useMemo(()=>JSON.stringify([cfg.salary,cfg.historyEnabled,
+      cfg.schedule || [cfg.start,cfg.end,cfg.breakStart,cfg.breakMin,cfg.overrides]]),[cfg])
     React.useEffect(function () {
       if (ready && access.business) {
         refreshOvertime()
         refreshHistory()
       }
-    }, [todayKey, snapshot, ready, timeZone])
+    }, [todayKey, planKey, snapshot.state, access.business, ready, timeZone, resumeRevision])
 
     React.useEffect(function () {
       if (!overtime || overtime.state !== 'active' || document.visibilityState !== 'visible') {
@@ -315,6 +321,9 @@ export function createTimer(host, services) {
       }
       snapshotRef.current = saved
       setSnapshot(saved)
+      if (saved.authoritative && saved.state==='valid' && saved.cfg.hideMoney===true) {
+        setPrivacy(value=>value==='hideFailed' ? 'idle' : value)
+      }
       if (!preserveProblem) setProblem(saved.state === 'unavailable' ? 'storageUnavailable' : '')
       if (saved.state !== 'empty' || saved.cfg.onboard === 'skipped') { setShowGuide(false); guideDraft.current = null }
     }
@@ -324,7 +333,7 @@ export function createTimer(host, services) {
     var ledgerHealthy = React.useState(true)
     const { mask, refreshConfig, checkLedger, announceRevision } = useConfigSync({ React, host, store, reminders, clock, configRequest, writeEpoch, setChecking, ledgerRequest, mounted, mountVersion,
     channel, snapshotRef, clockSample, openedRef, setReady, setMainIO, setShowGuide, setBanner,
-    setToast, resetMask, acceptConfig, setReminderIO, ledgerHealthy, refreshOvertime, setHistoryRevision })
+    setToast, resetMask, acceptConfig, setReminderIO, ledgerHealthy, refreshOvertime, setHistoryRevision, setResumeRevision })
 
     function announceHistory() {
       setHistoryRevision(value=>value+1)
@@ -448,6 +457,7 @@ export function createTimer(host, services) {
     // 只要草稿有未保存修改，任何「离开基础设置」的动作都先确认一次。
     function goto(section) {
       if (showForm && dirty && section !== 'form') {
+        if (busy.current) return
         setPending(section)
         setAskLeave(true)
         return
@@ -466,6 +476,7 @@ export function createTimer(host, services) {
       if (!ready || busy.current) { return false }
       retryWrite.current = null
       busy.current = true
+      setSaving(true)
       try {
         const request = writeEpoch.current
         const editId = draftRequest.current
@@ -529,6 +540,7 @@ export function createTimer(host, services) {
         return false
       } finally {
         busy.current = false
+        if (mounted.current) setSaving(false)
       }
     }
 
@@ -815,10 +827,10 @@ export function createTimer(host, services) {
           : h('span', { className: 'nt-title' }, T(estimateTitle)),
         !section && isSample ? h('span', { className: 'nt-sample' }, T('cfgSetup')) : null,
         h('span', { className: stampClass }, T(statusKey)),
-        h('button', { className: 'nt-btn nt-close', type: 'button', onClick: close, 'aria-label': T('close') }, '×'),
         access.valid ? h('button',{className:'nt-btn nt-privacy'+(section && moneyHidden ? ' nt-amount-hid' : ''),type:'button','aria-pressed':moneyHidden,
           disabled:privacyPending || checking,onClick:e=>{ if (!moneyHidden || e.detail<2) changePrivacy(!moneyHidden) }},
-          T(moneyHidden ? 'showMoneyLabel' : 'hideMoneyLabel')) : null
+          T(moneyHidden ? 'showMoneyLabel' : 'hideMoneyLabel')) : null,
+        h('button', { className: 'nt-btn nt-close', type: 'button', onClick: close, 'aria-label': T('close') }, '×')
       ),
       privacy==='hideFailed' || privacy==='showFailed' ? h('div',{className:'nt-privacy-error nt-err',role:'alert'},
         T(privacy),' ',h('button',{className:'nt-cal-btn',type:'button',disabled:checking || !access.business,
@@ -891,7 +903,7 @@ export function createTimer(host, services) {
         ) : null,
 
         showForm ? h(Settings, {
-          model,review:review && h(ImpactReview,{T,impact:review.impact,pending:privacyPending,
+          model,review:review && h(ImpactReview,{T,impact:review.impact,pending:saving || privacyPending,
             onCancel:()=>{setReview(null);setFocusRequest({field:'save'})},
             onSave:decision=>saveChange(review.patch,review.base,review.recovery,review.onSaved,decision)}),
           cfg: cfg,
@@ -924,8 +936,8 @@ export function createTimer(host, services) {
           T: T,
           onChange: applyNotify
         }) : null,
-        showHistory && access.business ? h(HistoryPanel,{ T,today:todayKey,hideMoney:!access.money,checking:checking || localMask,view:historyView,configRevision:snapshot.revision,
-          refresh:historyRevision + ':' + snapshot.revision,notify:historyChanged,onStale:refreshConfig }) : null,
+        showHistory && access.business ? h(HistoryPanel,{ T,now:clock.now,today:todayKey,hideMoney:!access.money,checking:checking || localMask,view:historyView,configRevision:snapshot.revision,
+          refresh:historyRevision,planKey,notify:historyChanged,onStale:refreshConfig }) : null,
         historyError ? h('div',null,h('p',{ className:'nt-err',role:'status' },T('hisStorage')),
           h(DiagnosticCopy,{ T,code:'HISTORY_WRITE',storage:'unavailable' })) : null,
         overtimeError[0]==='otSaveFailed' ? h(DiagnosticCopy,{ T,code:'OVERTIME_WRITE',storage:'unavailable' }) : null
@@ -934,9 +946,9 @@ export function createTimer(host, services) {
         errMsg ? h('div',{className:'nt-err',role:'alert'},errMsg) : null,
         h('div',{className:'nt-actions'},
           savedFlag ? h('span',{className:'nt-hint',role:'status'},T('saved')) : null,
-          dirty ? h('button',{className:'nt-btn',type:'button',onClick:discardDraft},T('scheduleCancelDraft')) : null,
+          dirty ? h('button',{className:'nt-btn',type:'button',disabled:saving || privacyPending,onClick:discardDraft},T('scheduleCancelDraft')) : null,
           h('button',{id:'nt-in-save',className:'nt-btn primary',type:'button',
-            disabled:!dirty || privacyPending,onClick:saveDraft},T('saveAll')))) : null
+            disabled:!dirty || saving || privacyPending,onClick:saveDraft},T('saveAll')))) : null
     )
 
     // 提醒条：独立浮层，胶囊隐藏时也照常出现（否则「下班保护」会被胶囊一起关掉）。
@@ -979,6 +991,7 @@ export function createTimer(host, services) {
       ? h(LeaveConfirm, {
         T: T,
         nt: nt,
+        pending:saving || privacyPending,
         onStay: function () { setAskLeave(false); setPending('none') },
         onDiscard: function () { discardDraft(); applySection(pending) },
         onSave: review ? null : async function () {

@@ -18,9 +18,9 @@ export function createImpactReview({React,h}) {
         h('p',null,T('impactKeep',{end:time(item.oldEnd),duration:durTxt(item.oldSeconds,T)})),
         ...['replanned','manualKeep'].map(key=>h('label',{key,style:{display:'block'}},
           h('input',{type:'radio',name:'decision-'+item.date,checked:choices[item.date]===key,
-            disabled:!item.allowedChoices.includes(key),onChange:()=>setChoices({...choices,[item.date]:key})}),T(key))))),
+            disabled:pending || !item.allowedChoices.includes(key),onChange:()=>setChoices({...choices,[item.date]:key})}),T(key))))),
       h('div',{className:'nt-actions'},
-        h('button',{type:'button',className:'nt-btn',onClick:onCancel},T('calendarAbort')),
+        h('button',{type:'button',className:'nt-btn',disabled:pending,onClick:onCancel},T('calendarAbort')),
         h('button',{type:'button',className:'nt-btn primary',disabled:pending || !ready,onClick:()=>onSave({impact,choices})},T('saveAll'))))
   }
 }

@@ -4,7 +4,7 @@ import { HISTORY_SIGNAL } from '../../services/history-db.js'
 
 export function useConfigSync({ React, host, store, reminders, clock, configRequest, writeEpoch, setChecking, ledgerRequest, mounted, mountVersion,
     channel, snapshotRef, clockSample, openedRef, setReady, setMainIO, setShowGuide, setBanner,
-    setToast, resetMask, acceptConfig, setReminderIO, ledgerHealthy, refreshOvertime, setHistoryRevision }) {
+    setToast, resetMask, acceptConfig, setReminderIO, ledgerHealthy, refreshOvertime, setHistoryRevision, setResumeRevision }) {
   const { loadConfig } = store
   function mask(reason) {
     configRequest.current++
@@ -69,7 +69,10 @@ export function useConfigSync({ React, host, store, reminders, clock, configRequ
       const read=refreshConfig()
       const id=configRequest.current
       await read
-      if (mounted.current && id===configRequest.current) setHistoryRevision(value=>value+1)
+      if (mounted.current && id===configRequest.current) {
+        setHistoryRevision(value=>value+1)
+        setResumeRevision(value=>value+1)
+      }
     }
     try {
       if (typeof BroadcastChannel === 'function') {

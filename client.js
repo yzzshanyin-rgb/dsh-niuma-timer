@@ -2969,13 +2969,13 @@ var niumaClient = (() => {
   function createReminderService(nowAt, environment = globalThis) {
     const db = database("dsh-niuma-timer.reminders", (connection) => connection.createObjectStore("fired"), environment);
     const localReminders = /* @__PURE__ */ new Set(), pendingLedgerSync = /* @__PURE__ */ new Set(), competing = /* @__PURE__ */ new Set();
-    const receipts = /* @__PURE__ */ new Map(), ongoing = /* @__PURE__ */ new Set();
+    const receipts = /* @__PURE__ */ new Map(), leaseTokens = /* @__PURE__ */ new Map(), ongoing = /* @__PURE__ */ new Set();
     let lastDay, lastSync, syncing = false;
     function pruneReminderMemory(day) {
       if (day === lastDay) return;
       lastDay = day;
       const cutoff = reminderCutoff(day);
-      for (const ledger of [localReminders, pendingLedgerSync, receipts, competing]) {
+      for (const ledger of [localReminders, pendingLedgerSync, receipts, leaseTokens, competing]) {
         for (const key of ledger.keys()) if (key < cutoff) ledger.delete(key);
       }
     }
@@ -3025,6 +3025,7 @@ var niumaClient = (() => {
       for (const key of keys) {
         pendingLedgerSync.delete(key);
         receipts.delete(key);
+        leaseTokens.delete(key);
       }
     }
     function updateLedger(day, kind, token, operation, present, options = {}) {
@@ -3069,18 +3070,22 @@ var niumaClient = (() => {
       });
     }
     async function syncPendingLedger(day, status, ownToken) {
-      if (syncing || !pendingLedgerSync.size || db.state() === "unsupported") return;
-      const at = nowAt();
-      if (at >= lastSync && at - lastSync < 15e3) return;
-      lastSync = at;
-      syncing = true;
+      if (!pendingLedgerSync.size || db.state() === "unsupported") return;
+      if (!ownToken) {
+        const at = nowAt();
+        if (syncing || at >= lastSync && at - lastSync < 15e3) return;
+        lastSync = at;
+        syncing = true;
+      }
       try {
         const done = await write(day, async (store) => {
           const done2 = [];
           for (const key of [...pendingLedgerSync]) {
+            const owner = leaseTokens.get(key);
+            if (ownToken && owner !== ownToken) continue;
             const pair = [key.slice(0, 10), key.slice(11)];
             const current = await readRequest(store.get(pair));
-            if (held(current, nowAt()) && (!ownToken || current.token !== ownToken)) continue;
+            if (held(current, nowAt()) && (!owner || current.token !== owner)) continue;
             if (!presented(current) && receipts.has(key) && pair[0] >= reminderCutoff(day)) store.put(receipts.get(key), pair);
             done2.push(key);
           }
@@ -3091,7 +3096,7 @@ var niumaClient = (() => {
       } catch {
         status(false);
       } finally {
-        syncing = false;
+        if (!ownToken) syncing = false;
       }
     }
     async function deliverReminder(candidate, readCandidate, present, status, options = {}) {
@@ -3152,8 +3157,10 @@ var niumaClient = (() => {
         defer();
         status(false);
         if (claim === true && epoch === db.generation()) {
-          if (delivered) await syncPendingLedger(day, status, token);
-          else await updateLedger(day, channel, token, "release").catch(() => {
+          if (delivered) {
+            for (const k of keys) if (pendingLedgerSync.has(k)) leaseTokens.set(k, token);
+            await syncPendingLedger(day, status, token);
+          } else await updateLedger(day, channel, token, "release").catch(() => {
           });
         }
       } finally {
@@ -4008,7 +4015,8 @@ var niumaClient = (() => {
     setReminderIO,
     ledgerHealthy,
     refreshOvertime,
-    setHistoryRevision
+    setHistoryRevision,
+    setResumeRevision
   }) {
     const { loadConfig } = store;
     function mask(reason) {
@@ -4080,7 +4088,10 @@ var niumaClient = (() => {
         const read = refreshConfig();
         const id = configRequest.current;
         await read;
-        if (mounted.current && id === configRequest.current) setHistoryRevision((value) => value + 1);
+        if (mounted.current && id === configRequest.current) {
+          setHistoryRevision((value) => value + 1);
+          setResumeRevision((value) => value + 1);
+        }
       }
       try {
         if (typeof BroadcastChannel === "function") {
@@ -4227,7 +4238,7 @@ var niumaClient = (() => {
               type: "radio",
               name: "decision-" + item.date,
               checked: choices[item.date] === key,
-              disabled: !item.allowedChoices.includes(key),
+              disabled: pending || !item.allowedChoices.includes(key),
               onChange: () => setChoices({ ...choices, [item.date]: key })
             }),
             T(key)
@@ -4236,7 +4247,7 @@ var niumaClient = (() => {
         h(
           "div",
           { className: "nt-actions" },
-          h("button", { type: "button", className: "nt-btn", onClick: onCancel }, T("calendarAbort")),
+          h("button", { type: "button", className: "nt-btn", disabled: pending, onClick: onCancel }, T("calendarAbort")),
           h("button", { type: "button", className: "nt-btn primary", disabled: pending || !ready, onClick: () => onSave({ impact, choices }) }, T("saveAll"))
         )
       );
@@ -5050,13 +5061,13 @@ var niumaClient = (() => {
           }
           e.preventDefault();
           e.stopPropagation();
-          props.onStay();
+          if (!props.pending) props.onStay();
         }
         document.addEventListener("keydown", onKey, true);
         return function() {
           document.removeEventListener("keydown", onKey, true);
         };
-      }, [props.onStay]);
+      }, [props.onStay, props.pending]);
       var node = h(
         "div",
         {
@@ -5080,9 +5091,9 @@ var niumaClient = (() => {
           h(
             "div",
             { className: "nt-modal-foot" },
-            h("button", { className: "nt-btn", type: "button", ref: stayRef, onClick: props.onStay }, T("leaveStay")),
-            h("button", { className: "nt-btn", type: "button", onClick: props.onDiscard }, T("leaveDiscard")),
-            props.onSave ? h("button", { className: "nt-btn primary", type: "button", onClick: props.onSave }, T("leaveSave")) : null
+            h("button", { className: "nt-btn", type: "button", ref: stayRef, disabled: props.pending, onClick: props.onStay }, T("leaveStay")),
+            h("button", { className: "nt-btn", type: "button", disabled: props.pending, onClick: props.onDiscard }, T("leaveDiscard")),
+            props.onSave ? h("button", { className: "nt-btn primary", type: "button", disabled: props.pending, onClick: props.onSave }, T("leaveSave")) : null
           )
         )
       );
@@ -5171,7 +5182,7 @@ var niumaClient = (() => {
       });
       var setPos = pos[1];
       React.useLayoutEffect(function() {
-        var first = card.current.querySelector("summary, button, input");
+        var first = card.current.querySelector(".nt-foot-actions button:enabled") || card.current.querySelector("summary, button:enabled, input:enabled");
         var start = first || card.current;
         start.focus({ preventScroll: true });
         return function() {
@@ -6182,7 +6193,7 @@ var niumaClient = (() => {
   }
   function createHistoryPanel({ React, h }, history, overtime) {
     const memo = typeof React.memo === "function" ? React.memo : (component) => component;
-    function Record({ T, row, generation, onChange, drafts }) {
+    function Record({ T, row, generation, onChange, drafts, now }) {
       const [draft, updateDraft] = React.useState(() => drafts.get(row.id) || null);
       function setDraft(value) {
         if (value) drafts.set(row.id, value);
@@ -6205,7 +6216,7 @@ var niumaClient = (() => {
         if (action === "update") {
           input.startedAtMs = wallTime(draft.start, row.zoneId, draft.originalStart);
           input.endedAtMs = wallTime(draft.end, row.zoneId, draft.originalEnd);
-          if (recordDuration(input.startedAtMs, input.endedAtMs, input.endedAtMs) === null) {
+          if (recordDuration(input.startedAtMs, input.endedAtMs, now()) === null) {
             setError("hisInvalidTimes");
             return;
           }
@@ -6293,7 +6304,7 @@ var niumaClient = (() => {
         h("p", { className: "nt-note" }, T("monthScope"))
       );
     }
-    const HistoryPanel = memo(function HistoryPanel2({ T, today, hideMoney, checking, refresh, notify, onStale, view, configRevision }) {
+    const HistoryPanel = memo(function HistoryPanel2({ T, today, now, hideMoney, checking, refresh, planKey, notify, onStale, view, configRevision }) {
       var _a;
       const drafts = (_a = view.current).drafts ?? (_a.drafts = /* @__PURE__ */ new Map());
       const [month, setMonth] = React.useState(view.current.month || today.slice(0, 7));
@@ -6303,6 +6314,9 @@ var niumaClient = (() => {
       const [failed, setFailed] = React.useState(false);
       const request = React.useRef(0);
       const [detail, setDetail] = React.useState(null);
+      const [detailError, setDetailError] = React.useState(false);
+      const [detailRetry, retryDetail] = React.useReducer((n) => n + 1, 0);
+      const previousQuery = React.useRef(null);
       const [error, setError] = React.useState("");
       const [pending, setPending] = React.useState(false);
       const [reload, setReload] = React.useState(0);
@@ -6316,13 +6330,16 @@ var niumaClient = (() => {
       React.useLayoutEffect(() => {
         const target = reveal.current;
         if (!target || target.date !== selected) return;
-        if (!target.button.isConnected) {
+        if (!target.button?.isConnected) {
           reveal.current = null;
           return;
         }
         const button = target.button;
         const body = button.closest(".nt-body");
-        if (!body) return;
+        if (!body) {
+          reveal.current = null;
+          return;
+        }
         if (!selected) {
           if (target.scroll !== null) body.scrollTop = target.scroll;
           button.focus({ preventScroll: true });
@@ -6333,16 +6350,34 @@ var niumaClient = (() => {
           if (selected || rect.top < box.top || rect.bottom > box.bottom) body.scrollTop += rect.top - box.top - 4;
           target.position = body.scrollTop;
         }
-        if (!selected || detail || error) reveal.current = null;
-      }, [selected, detail, error]);
+        if (!selected || detail || detailError) reveal.current = null;
+      }, [selected, detail, detailError]);
       const safeMoney = (value, state) => !state ? "\u2014" : hideMoney || checking ? T("hisHidden") : Number.isSafeInteger(value) ? currency(value / 100) : "\u2014";
       const update = notify;
       React.useLayoutEffect(() => {
         const id = ++request.current;
         const cancel = new AbortController();
         const live = () => id === request.current && !cancel.signal.aborted;
-        setMonthData(null);
-        setDetail(null);
+        const clear = () => {
+          setMonthData(null);
+          setDetail(null);
+          detailLoad.current = null;
+        };
+        const fail = () => {
+          clear();
+          setFailed(true);
+        };
+        const previous = previousQuery.current;
+        previousQuery.current = { month, refresh, reload, planKey };
+        if (!previous || previous.month !== month || previous.refresh !== refresh || previous.reload !== reload || previous.planKey !== planKey) clear();
+        else if (hideMoney) {
+          const redact = (row) => {
+            const { estimatedIncomeMinor, ...safe } = row;
+            return safe;
+          };
+          setMonthData((old) => old?.moneyAllowed ? { ...old, moneyAllowed: false, rows: old.rows.map(redact) } : old);
+          setDetail((old) => old?.daily ? { ...old, moneyAllowed: false, daily: redact(old.daily) } : old);
+        }
         setFailed(false);
         setLoading(false);
         const delay = setTimeout(() => {
@@ -6351,16 +6386,17 @@ var niumaClient = (() => {
         history.listMonth(month, cancel.signal).then((data) => {
           if (!live()) return;
           if (data.status === "saved" && data.configRevision > configRevision) {
+            clear();
             onStale();
             return;
           }
           if (data.status !== "saved" || data.month !== month || data.configRevision !== configRevision || data.moneyAllowed === hideMoney) {
-            setFailed(true);
+            fail();
             return;
           }
           setMonthData(data);
         }, () => {
-          if (live()) setFailed(true);
+          if (live()) fail();
         }).finally(() => {
           clearTimeout(delay);
           if (live()) setLoading(false);
@@ -6369,9 +6405,10 @@ var niumaClient = (() => {
           cancel.abort();
           clearTimeout(delay);
         };
-      }, [month, refresh, reload, hideMoney, configRevision]);
+      }, [month, refresh, reload, planKey, hideMoney, configRevision]);
       React.useEffect(() => {
-        if (!selected || !monthData) return;
+        if (!selected || !monthData || monthData.configRevision !== configRevision) return;
+        setDetailError(false);
         let live = true;
         const token = { ready: false };
         detailLoad.current = token;
@@ -6380,25 +6417,30 @@ var niumaClient = (() => {
         history.getDay(selected).then((data) => {
           if (live && detailLoad.current === token) {
             if (data.status === "saved" && data.configRevision > configRevision) {
+              setDetail(null);
+              setMonthData(null);
               onStale();
               return;
             }
             if (data.status !== "saved" || data.generation !== monthData.generation || data.configRevision !== configRevision || data.moneyAllowed === hideMoney) {
               setDetail(null);
-              setError("hisStorage");
+              setDetailError(true);
               return;
             }
             token.ready = true;
             setDetail(data);
           }
         }, () => {
-          if (live && detailLoad.current === token) setError("hisStorage");
+          if (live && detailLoad.current === token) {
+            setDetail(null);
+            setDetailError(true);
+          }
         });
         return () => {
           live = false;
           if (detailLoad.current === token) detailLoad.current = null;
         };
-      }, [selected, refresh, reload, hideMoney, monthData, configRevision]);
+      }, [selected, refresh, reload, detailRetry, hideMoney, monthData, configRevision]);
       function changeMonth(delta) {
         const value = shiftMonth(month, delta);
         if (!validDateKey(value + "-01")) return;
@@ -6414,13 +6456,13 @@ var niumaClient = (() => {
       function select(date, button) {
         if (date === selected) {
           date = "";
-          button = activeDate.current;
-        } else {
+          button = activeDate.current || button;
+        } else if (button) {
           button.focus({ preventScroll: true });
-          returnScroll.current = button.closest(".nt-body").scrollTop;
+          returnScroll.current = button.closest(".nt-body")?.scrollTop ?? null;
         }
-        reveal.current = { date, button, scroll: returnScroll.current };
-        setError("");
+        reveal.current = button ? { date, button, scroll: returnScroll.current } : null;
+        setDetailError(false);
         detailLoad.current = null;
         view.current = { month, selected: date, drafts };
         setSelected(date);
@@ -6482,31 +6524,40 @@ var niumaClient = (() => {
       const visual = (kind, value, state) => !state ? "\u2014" : kind === "rest" ? T("calRest") : h("span", null, T("calWork"), " ", durTxt(value, T));
       const status = (row) => row.state === "draft" ? "rowDraft" : row.state === "finalized" ? row.finalizationReason === "manualKeep" ? "rowManual" : "rowArchived" : row.date > today ? "rowFuture" : "hisMissing";
       const daily = detail?.daily;
-      const day = detail ? h(
+      const day = selected && h(
         "div",
         { id: detailId, className: "nt-pv nt-his-day" },
         h("button", { className: "nt-cal-btn nt-day-collapse", type: "button", onClick: () => select(selected) }, T("dayCollapse")),
         h("h3", null, selected),
-        h("p", null, daily ? T(daily.state === "draft" ? "hisDraft" : "hisFinalized") : T(detail.overtime.length ? "hisConfirmed" : "hisMissing")),
-        daily?.finalizationReason === "manualKeep" ? h("strong", null, T("rowManual")) : null,
-        daily ? h(
-          "p",
+        detailError ? h(
+          React.Fragment,
           null,
-          visual(daily.dayType, daily.plannedSeconds, daily.state),
-          " \xB7 ",
-          safeMoney(daily.estimatedIncomeMinor, daily.state),
-          " \xB7 ",
-          historyZone(daily.zoneId)
-        ) : null,
-        daily?.intervals?.length ? h("ul", null, daily.intervals.map((interval) => h(
-          "li",
-          { key: interval.startAtMs },
-          zonedInput(interval.startAtMs, daily.zoneId).replace("T", " ") + " \u2013 " + zonedInput(interval.endAtMs, daily.zoneId).replace("T", " ")
-        ))) : null,
-        daily ? h("button", { className: "nt-btn", type: "button", disabled: pending, onClick: () => write("day") }, T("hisDeleteDay")) : null,
-        h("ul", null, detail.overtime.map((row) => h(Record, { T, row, drafts, generation: detail.generation, onChange: update, key: row.id }))),
-        detail.next ? h("button", { className: "nt-btn", type: "button", disabled: loadingMore, onClick: more }, T("hisMore")) : null
-      ) : h("div", { id: detailId, role: "status" }, T(error || "monthLoading"));
+          h("p", { className: "nt-err", role: "alert" }, T("hisStorage")),
+          h("button", { type: "button", className: "nt-btn", onClick: retryDetail }, T("retry"))
+        ) : !detail ? h("p", { role: "status" }, T("monthLoading")) : h(
+          React.Fragment,
+          null,
+          h("p", null, daily ? T(daily.state === "draft" ? "hisDraft" : "hisFinalized") : T(detail.overtime.length ? "hisConfirmed" : "hisMissing")),
+          daily?.finalizationReason === "manualKeep" ? h("strong", null, T("rowManual")) : null,
+          daily ? h(
+            "p",
+            null,
+            visual(daily.dayType, daily.plannedSeconds, daily.state),
+            " \xB7 ",
+            safeMoney(daily.estimatedIncomeMinor, daily.state),
+            " \xB7 ",
+            historyZone(daily.zoneId)
+          ) : null,
+          daily?.intervals?.length ? h("ul", null, daily.intervals.map((interval) => h(
+            "li",
+            { key: interval.startAtMs },
+            zonedInput(interval.startAtMs, daily.zoneId).replace("T", " ") + " \u2013 " + zonedInput(interval.endAtMs, daily.zoneId).replace("T", " ")
+          ))) : null,
+          daily ? h("button", { className: "nt-btn", type: "button", disabled: pending, onClick: () => write("day") }, T("hisDeleteDay")) : null,
+          h("ul", null, detail.overtime.map((row) => h(Record, { T, row, drafts, now, generation: detail.generation, onChange: update, key: row.id }))),
+          detail.next ? h("button", { className: "nt-btn", type: "button", disabled: loadingMore, onClick: more }, T("hisMore")) : null
+        )
+      );
       return h(
         "section",
         { className: "nt-his", tabIndex: -1, "aria-label": T("hisTitle") },
@@ -6514,7 +6565,7 @@ var niumaClient = (() => {
         h("button", {
           className: "nt-btn",
           type: "button",
-          disabled: !monthData || pending,
+          disabled: !monthData || monthData.configRevision !== configRevision || pending,
           role: "switch",
           "aria-checked": monthData?.enabled === true,
           onClick: () => write("toggle")
@@ -6571,7 +6622,7 @@ var niumaClient = (() => {
             row.date === selected ? h("tr", null, h("td", { colSpan: 4 }, day)) : null
           )))
         ) : null,
-        h("button", { className: "nt-btn", type: "button", disabled: !monthData || pending, onClick: () => write("clear") }, T("hisClear"))
+        h("button", { className: "nt-btn", type: "button", disabled: !monthData || monthData.configRevision !== configRevision || pending, onClick: () => write("clear") }, T("hisClear"))
       );
     });
     return HistoryPanel;
@@ -6694,6 +6745,7 @@ var niumaClient = (() => {
       const historyView = React.useRef({});
       const [showHistory, setShowHistory] = React.useState(false);
       const [historyRevision, setHistoryRevision] = React.useState(0);
+      const [resumeRevision, setResumeRevision] = React.useState(0);
       const [historyError, setHistoryError] = React.useState(false);
       const historySchedule = React.useRef({ next: Infinity });
       const historyTick = React.useRef(() => {
@@ -6829,6 +6881,7 @@ var niumaClient = (() => {
       }, [conflict, open]);
       var retryWrite = React.useRef(null);
       var busy = React.useRef(false);
+      const [saving, setSaving] = React.useState(false);
       var openedRef = React.useRef(false);
       var reminderTick = React.useRef(function() {
       });
@@ -6927,12 +6980,17 @@ var niumaClient = (() => {
       var monthRatio = r.incomeIssue ? null : r.monthEarn / r.salary;
       var pastEndMins = Math.floor(r.pastEnd / 60);
       var otLine = cfg.notify.overtime && r.status === "off" && r.pastEnd > 0 ? h("div", { className: "nt-ot" }, pastEndMins < 1 ? T("otJustNow") : T("otOvertime", { n: pastEndMins })) : null;
+      const planKey = React.useMemo(() => JSON.stringify([
+        cfg.salary,
+        cfg.historyEnabled,
+        cfg.schedule || [cfg.start, cfg.end, cfg.breakStart, cfg.breakMin, cfg.overrides]
+      ]), [cfg]);
       React.useEffect(function() {
         if (ready && access.business) {
           refreshOvertime();
           refreshHistory();
         }
-      }, [todayKey, snapshot, ready, timeZone2]);
+      }, [todayKey, planKey, snapshot.state, access.business, ready, timeZone2, resumeRevision]);
       React.useEffect(function() {
         if (!overtime || overtime.state !== "active" || document.visibilityState !== "visible") {
           clockSample.current = null;
@@ -6959,6 +7017,9 @@ var niumaClient = (() => {
         }
         snapshotRef.current = saved;
         setSnapshot(saved);
+        if (saved.authoritative && saved.state === "valid" && saved.cfg.hideMoney === true) {
+          setPrivacy((value) => value === "hideFailed" ? "idle" : value);
+        }
         if (!preserveProblem) setProblem(saved.state === "unavailable" ? "storageUnavailable" : "");
         if (saved.state !== "empty" || saved.cfg.onboard === "skipped") {
           setShowGuide(false);
@@ -7011,7 +7072,8 @@ var niumaClient = (() => {
         setReminderIO,
         ledgerHealthy,
         refreshOvertime,
-        setHistoryRevision
+        setHistoryRevision,
+        setResumeRevision
       });
       function announceHistory() {
         setHistoryRevision((value) => value + 1);
@@ -7156,6 +7218,7 @@ var niumaClient = (() => {
       }
       function goto(section2) {
         if (showForm && dirty && section2 !== "form") {
+          if (busy.current) return;
           setPending(section2);
           setAskLeave(true);
           return;
@@ -7177,6 +7240,7 @@ var niumaClient = (() => {
         }
         retryWrite.current = null;
         busy.current = true;
+        setSaving(true);
         try {
           const request = writeEpoch.current;
           const editId = draftRequest.current;
@@ -7255,6 +7319,7 @@ var niumaClient = (() => {
           return false;
         } finally {
           busy.current = false;
+          if (mounted.current) setSaving(false);
         }
       }
       function saveDraft() {
@@ -7625,7 +7690,6 @@ var niumaClient = (() => {
           section ? h("button", { className: "nt-btn nt-back", type: "button", onClick: () => goto("none") }, T("panelBack")) : h("span", { className: "nt-title" }, T(estimateTitle)),
           !section && isSample ? h("span", { className: "nt-sample" }, T("cfgSetup")) : null,
           h("span", { className: stampClass }, T(statusKey)),
-          h("button", { className: "nt-btn nt-close", type: "button", onClick: close, "aria-label": T("close") }, "\xD7"),
           access.valid ? h(
             "button",
             {
@@ -7638,7 +7702,8 @@ var niumaClient = (() => {
               }
             },
             T(moneyHidden ? "showMoneyLabel" : "hideMoneyLabel")
-          ) : null
+          ) : null,
+          h("button", { className: "nt-btn nt-close", type: "button", onClick: close, "aria-label": T("close") }, "\xD7")
         ),
         privacy === "hideFailed" || privacy === "showFailed" ? h(
           "div",
@@ -7747,7 +7812,7 @@ var niumaClient = (() => {
             review: review && h(ImpactReview, {
               T,
               impact: review.impact,
-              pending: privacyPending,
+              pending: saving || privacyPending,
               onCancel: () => {
                 setReview(null);
                 setFocusRequest({ field: "save" });
@@ -7785,12 +7850,14 @@ var niumaClient = (() => {
           }) : null,
           showHistory && access.business ? h(HistoryPanel, {
             T,
+            now: clock.now,
             today: todayKey,
             hideMoney: !access.money,
             checking: checking || localMask,
             view: historyView,
             configRevision: snapshot.revision,
-            refresh: historyRevision + ":" + snapshot.revision,
+            refresh: historyRevision,
+            planKey,
             notify: historyChanged,
             onStale: refreshConfig
           }) : null,
@@ -7810,12 +7877,12 @@ var niumaClient = (() => {
             "div",
             { className: "nt-actions" },
             savedFlag ? h("span", { className: "nt-hint", role: "status" }, T("saved")) : null,
-            dirty ? h("button", { className: "nt-btn", type: "button", onClick: discardDraft }, T("scheduleCancelDraft")) : null,
+            dirty ? h("button", { className: "nt-btn", type: "button", disabled: saving || privacyPending, onClick: discardDraft }, T("scheduleCancelDraft")) : null,
             h("button", {
               id: "nt-in-save",
               className: "nt-btn primary",
               type: "button",
-              disabled: !dirty || privacyPending,
+              disabled: !dirty || saving || privacyPending,
               onClick: saveDraft
             }, T("saveAll"))
           )
@@ -7852,6 +7919,7 @@ var niumaClient = (() => {
       var leave = askLeave ? h(LeaveConfirm, {
         T,
         nt,
+        pending: saving || privacyPending,
         onStay: function() {
           setAskLeave(false);
           setPending("none");
@@ -8008,7 +8076,7 @@ var niumaClient = (() => {
     ".nt-tape{position:absolute;z-index:2;top:-11px;left:22px;width:76px;height:20px;background:repeating-linear-gradient(45deg,rgba(var(--nt-gold-rgb),.62) 0 7px,rgba(var(--nt-gold-rgb),.34) 7px 14px);border-left:2px dotted rgba(255,255,255,.55);border-right:2px dotted rgba(255,255,255,.55);transform:rotate(-5deg);pointer-events:none}",
     ".nt-head{display:flex;align-items:center;justify-content:space-between;gap:6px;flex:none;padding-bottom:6px}",
     ".nt-head .nt-btn,.nt-foot-actions .nt-btn{padding:4px 8px;letter-spacing:.3px}",
-    ".nt-close{order:1;flex:none}.nt-head .nt-privacy{margin-left:auto;flex:none}.nt-privacy[aria-pressed=true]{background:var(--nt-paper-3)}",
+    ".nt-close{flex:none}.nt-head .nt-stamp{margin-right:auto}.nt-head .nt-privacy{flex:none}.nt-privacy[aria-pressed=true]{background:var(--nt-paper-3)}",
     ".nt-privacy-error,.nt-save-bar{flex:none;overflow-wrap:anywhere}",
     ".nt-save-bar{padding-top:7px;border-top:1.5px dashed rgba(var(--nt-line-rgb),.22)}",
     ".nt-save-bar .nt-actions{align-items:center}.nt-save-bar .nt-hint{margin-right:auto}",

@@ -10,13 +10,13 @@ const memoryKey = (day,kind) => day + ':' + kind
 export function createReminderService(nowAt, environment = globalThis) {
   const db = database('dsh-niuma-timer.reminders', connection=>connection.createObjectStore('fired'),environment)
   const localReminders = new Set(), pendingLedgerSync = new Set(), competing = new Set()
-  const receipts = new Map(), ongoing = new Set()
+  const receipts = new Map(), leaseTokens = new Map(), ongoing = new Set()
   let lastDay, lastSync, syncing = false
   function pruneReminderMemory(day) {
     if (day===lastDay) return
     lastDay=day
     const cutoff=reminderCutoff(day)
-    for (const ledger of [localReminders,pendingLedgerSync,receipts,competing]) {
+    for (const ledger of [localReminders,pendingLedgerSync,receipts,leaseTokens,competing]) {
       for (const key of ledger.keys()) if (key < cutoff) ledger.delete(key)
     }
   }
@@ -53,7 +53,7 @@ export function createReminderService(nowAt, environment = globalThis) {
     return receipt
   }
   function settled(keys) {
-    for (const key of keys) { pendingLedgerSync.delete(key); receipts.delete(key) }
+    for (const key of keys) { pendingLedgerSync.delete(key); receipts.delete(key); leaseTokens.delete(key) }
   }
 
   // Read both channels under the same write lock. Never await a UI render or a permission prompt here.
@@ -94,19 +94,25 @@ export function createReminderService(nowAt, environment = globalThis) {
   }
 
   async function syncPendingLedger(day,status,ownToken) {
-    if (syncing || !pendingLedgerSync.size || db.state()==='unsupported') return
-    const at=nowAt()
-    if (at>=lastSync && at-lastSync<15000) return
-    lastSync=at
-    syncing=true
+    if (!pendingLedgerSync.size || db.state()==='unsupported') return
+    // IDB queues readwrite transactions on the same store. An urgent repair
+    // can queue behind a normal flush without sharing its throttle or lock.
+    if (!ownToken) {
+      const at=nowAt()
+      if (syncing || at>=lastSync && at-lastSync<15000) return
+      lastSync=at
+      syncing=true
+    }
     try {
       const done=await write(day,async store=>{
         const done=[]
         for (const key of [...pendingLedgerSync]) {
+          const owner=leaseTokens.get(key)
+          if (ownToken && owner!==ownToken) continue
           // Preserve the colon inside system:kind.
           const pair=[key.slice(0,10),key.slice(11)]
           const current=await readRequest(store.get(pair))
-          if (held(current,nowAt()) && (!ownToken || current.token!==ownToken)) continue
+          if (held(current,nowAt()) && (!owner || current.token!==owner)) continue
           if (!presented(current) && receipts.has(key) && pair[0]>=reminderCutoff(day)) store.put(receipts.get(key),pair)
           done.push(key)
         }
@@ -115,7 +121,7 @@ export function createReminderService(nowAt, environment = globalThis) {
       settled(done)
       status(true)
     } catch { status(false) }
-    finally { syncing=false }
+    finally { if (!ownToken) syncing=false }
   }
 
   async function deliverReminder(candidate,readCandidate,present,status,options={}) {
@@ -171,8 +177,10 @@ export function createReminderService(nowAt, environment = globalThis) {
       // An aborted write cannot undo a banner or OS call. Only replace our own live lease.
       status(false)
       if (claim===true && epoch===db.generation()) {
-        if (delivered) await syncPendingLedger(day,status,token)
-        else await updateLedger(day,channel,token,'release').catch(()=>{})
+        if (delivered) {
+          for (const k of keys) if (pendingLedgerSync.has(k)) leaseTokens.set(k,token)
+          await syncPendingLedger(day,status,token)
+        } else await updateLedger(day,channel,token,'release').catch(()=>{})
       }
     } finally { ongoing.delete(key) }
   }

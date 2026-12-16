@@ -79,11 +79,11 @@ export function createOverlays({ React, h, ReactDOM }, layoutDiagnostics, Previe
         if (e.key !== 'Escape') { return }
         e.preventDefault()
         e.stopPropagation()
-        props.onStay()
+        if (!props.pending) props.onStay()
       }
       document.addEventListener('keydown', onKey, true)
       return function () { document.removeEventListener('keydown', onKey, true) }
-    }, [props.onStay])
+    }, [props.onStay, props.pending])
     var node = h('div', { className: 'nt-mask', 'data-nt': props.nt, role: 'dialog', 'aria-modal': 'true', ref: maskRef,
       'aria-label': T('leaveTitle'), onKeyDown: function (e) {
         if (e.key !== 'Escape') { keepDialogFocus(e) }
@@ -92,9 +92,9 @@ export function createOverlays({ React, h, ReactDOM }, layoutDiagnostics, Previe
         h('span', { className: 'nt-modal-title' }, T('leaveTitle')),
         h('p', { className: 'nt-modal-lead' }, T('leaveBody')),
         h('div', { className: 'nt-modal-foot' },
-          h('button', { className: 'nt-btn', type: 'button', ref: stayRef, onClick: props.onStay }, T('leaveStay')),
-          h('button', { className: 'nt-btn', type: 'button', onClick: props.onDiscard }, T('leaveDiscard')),
-          props.onSave ? h('button', { className: 'nt-btn primary', type: 'button', onClick: props.onSave }, T('leaveSave')) : null
+          h('button', { className: 'nt-btn', type: 'button', ref: stayRef, disabled:props.pending, onClick: props.onStay }, T('leaveStay')),
+          h('button', { className: 'nt-btn', type: 'button', disabled:props.pending, onClick: props.onDiscard }, T('leaveDiscard')),
+          props.onSave ? h('button', { className: 'nt-btn primary', type: 'button', disabled:props.pending, onClick: props.onSave }, T('leaveSave')) : null
         )
       )
     )
@@ -163,7 +163,9 @@ export function createOverlays({ React, h, ReactDOM }, layoutDiagnostics, Previe
     var setPos = pos[1]
 
     React.useLayoutEffect(function () {
-      var first = card.current.querySelector('summary, button, input')
+      // Repeated Enter must not close the panel or change privacy.
+      var first = card.current.querySelector('.nt-foot-actions button:enabled') ||
+        card.current.querySelector('summary, button:enabled, input:enabled')
       var start = first || card.current
       start.focus({ preventScroll: true })
       return function () { if (anchor && anchor.isConnected) { anchor.focus({ preventScroll: true }) } }

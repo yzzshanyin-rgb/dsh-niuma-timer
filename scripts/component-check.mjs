@@ -769,7 +769,24 @@ test('UX-03 preserve archive choices and require exactly one deliberate submit',
     assert.equal(await page.locator('#nt-in-salary').inputValue(),'')
     assert(await page.getByLabel('立即封存原计划').isChecked())
     assert.equal(await submit.count(),1)
+    await page.evaluate(()=>{
+      const put=IDBObjectStore.prototype.put
+      IDBObjectStore.prototype.put=function(obj,...args){
+        const result=put.call(this,obj,...args)
+        if(this.name==='config'){
+          const done=this.transaction.oncomplete
+          this.transaction.oncomplete=()=>{window.finishReview=done}
+          IDBObjectStore.prototype.put=put
+        }
+        return result
+      }
+    })
     await submit.click()
+    await page.waitForFunction(()=>window.finishReview)
+    assert.equal(await page.locator('.nt-impact button:disabled').count(),2)
+    assert(await page.getByLabel('立即封存原计划').isDisabled())
+    await page.evaluate(()=>finishReview())
+    await page.locator('.nt-impact').waitFor({state:'detached'})
     await page.waitForFunction(async()=>(await timer.history.getDay('2026-12-11')).daily.finalizationReason==='manualKeep')
   })
 }))
@@ -904,10 +921,12 @@ test('UX-03 busy save, reopen and another window cannot undo a failed local hide
     })
     await page.locator('#nt-in-save').click()
     await page.waitForFunction(()=>window.finishSalary!==undefined)
+    assert.equal(await page.locator('.nt-save-bar button:disabled').count(),2)
+    assert(await page.locator('.nt-privacy').isEnabled())
     await page.locator('.nt-privacy').click()
     await fullyVisible(page.locator('.nt-privacy-error'),'.nt-panel')
     await page.evaluate(()=>finishSalary())
-    await page.waitForFunction(()=>document.querySelector('#nt-in-save').disabled)
+    await page.waitForFunction(()=>document.querySelector('#nt-in-save').disabled && !document.querySelector('.nt-save-bar button:not(#nt-in-save)'))
     assert.equal(await page.locator('#nt-in-salary').inputValue(),'')
     await page.locator('.nt-close').click()
     const other=await ctx.newPage()
@@ -923,6 +942,15 @@ test('UX-03 busy save, reopen and another window cannot undo a failed local hide
     await page.locator('.nt-body summary').first().click()
     assert(!/¥|15,?321/.test(await page.locator('body').innerHTML()))
     assert.equal(await page.evaluate(async()=>(await timer.loadConfig(false)).cfg.hideMoney),false)
+    await page.locator('.nt-privacy-error').waitFor()
+    await other.evaluate(async()=>{
+      const base=await timer.loadConfig(true)
+      await timer.commitPatch({hideMoney:true},base.revision,base)
+      localStorage.setItem('dsh-niuma-timer.data.revision','hide')
+    })
+    await page.locator('.nt-privacy-error').waitFor({state:'detached'})
+    assert.equal(await page.locator('.nt-privacy').getAttribute('aria-pressed'),'true')
+    assert(!/¥|15,?321/.test(await page.locator('body').innerHTML()))
   },{mode:'full',theme:'light'})
 }))
 
@@ -989,4 +1017,168 @@ test('UX-02 outside click keeps the draft and an invalid salary stays visible wi
     assert.equal(await pay.inputValue(),'0')
     assert.equal(await page.evaluate(async()=>(await timer.loadConfig(false)).cfg.salary),12000)
   },{theme:'dark'})
+}))
+
+test('NEON-1 a delivered reminder repairs its own aborted lease during cooldown and concurrent backfill',()=>harness(async(browser,url)=>{
+  for(const concurrent of [false,true]) await scenario(browser,url,async(page,ctx)=>{
+    const state=await page.evaluate(async concurrent=>{
+      const day='2026-12-11'
+      const send=async(kind,present)=>timer.deliverReminder({day,kind},()=>({day,kind}),present,()=>{})
+      // Queue a real local receipt while the ledger is unavailable.
+      const open=IDBFactory.prototype.open
+      IDBFactory.prototype.open=()=>{throw new DOMException('offline','SecurityError')}
+      try { await send('preEnd',()=>true) } finally { IDBFactory.prototype.open=open }
+      await timer.openReminderDB()
+      const put=IDBObjectStore.prototype.put
+      let release,started
+      const ready=new Promise(resolve=>{started=resolve})
+      IDBObjectStore.prototype.put=function(value,key){
+        const req=put.call(this,value,key)
+        if(key[1]==='preEnd' && concurrent){
+          const done=this.transaction.oncomplete
+          this.transaction.oncomplete=()=>{ release=done; started() }
+        }
+        if(key[1]==='system:atEnd' && value.state==='presented'){
+          IDBObjectStore.prototype.put=put
+          this.transaction.abort()
+        }
+        return req
+      }
+      const backfill=timer.syncPendingLedger(day,()=>{})
+      await (concurrent ? ready : backfill)
+      at+=1000
+      let shown=0
+      const delivery=send('atEnd',()=>{shown++;return true})
+      if(concurrent) setTimeout(release,100)
+      await Promise.all([delivery,backfill])
+      const rows=await transact(s=>{const read=s('fired').getAll();return ()=>read.result},'dsh-niuma-timer.reminders')
+      return [shown,timer.pendingLedgerSync.size,rows.map(row=>row.state)]
+    },concurrent)
+    const peer=await ctx.newPage()
+    await peer.goto(url)
+    const repeated=await peer.evaluate(async()=>{
+      timer.clock.now=()=>Date.parse('2026-12-11T10:00:17+08:00')
+      const due={day:'2026-12-11',kind:'atEnd'}
+      let shown=0
+      await timer.deliverReminder(due,()=>due,()=>{shown++;return true},()=>{})
+      return shown
+    })
+    assert.deepEqual([state,repeated],[[1,0,Array(4).fill('presented')],0])
+  })
+}))
+
+test('NEON-2/6 failed day reads retry inline, collapse safely without a scroll parent and never reload the month',()=>harness(async(browser,url)=>{
+  await scenario(browser,url,async page=>{
+    await page.evaluate(()=>mountTimer())
+    await page.locator('.nt-chip').click()
+    await page.locator('[data-section=history]').click()
+    const date=page.getByRole('button',{name:'2026-12-31'})
+    await date.waitFor()
+    await page.evaluate(()=>{
+      window.monthTable=document.querySelector('.nt-his-table')
+      const get=IDBIndex.prototype.getAll
+      IDBIndex.prototype.getAll=function(range,n){
+        const result=get.call(this,range,n)
+        if(this.name==='serviceDate' && n===51){
+          IDBIndex.prototype.getAll=get
+          result.addEventListener('success',()=>this.objectStore.transaction.abort())
+        }
+        return result
+      }
+    })
+    await date.click()
+    const day=page.locator('.nt-his-day')
+    await fullyVisible(day.locator('[role=alert]'))
+    assert.equal(await page.locator('.nt-his [role=alert]').count(),1)
+    await fullyVisible(day.locator('.nt-day-collapse'))
+    await day.getByRole('button',{name:'重试'}).click()
+    await day.getByText('未记录',{exact:true}).waitFor()
+    assert(await page.evaluate(()=>monthTable.isConnected))
+    await date.click()
+    await page.locator('.nt-body').evaluate(el=>el.classList.remove('nt-body'))
+    await date.click()
+    await day.locator('.nt-day-collapse').click()
+    assert.equal(await date.getAttribute('aria-expanded'),'false')
+  })
+}))
+
+test('NEON-3 keyboard entry focuses navigation and the header follows reading order',()=>harness(async(browser,url)=>{
+  for(const width of [360,1366]) for(const empty of [false,true]) await scenario(browser,url,async page=>{
+    await page.setViewportSize({width,height:768})
+    await page.evaluate(()=>mountTimer())
+    await page.locator('.nt-chip').press('Enter')
+    await page.locator('.nt-panel').waitFor()
+    assert(await page.evaluate(()=>document.activeElement.matches('.nt-foot-actions button')))
+    await page.locator('[data-section=form]').click()
+    for(const button of await page.locator('.nt-head button').all()) await fullyVisible(button,'.nt-panel')
+    assert(await page.locator('.nt-head button').evaluateAll(nodes=>
+      nodes.every((node,i)=>!i || nodes[i-1].getBoundingClientRect().right<=node.getBoundingClientRect().left)))
+    await page.locator('.nt-back').focus()
+    await page.keyboard.press('Tab')
+    assert(await page.evaluate(empty=>document.activeElement.matches(empty?'.nt-close':'.nt-privacy'),empty))
+  },empty?{onboard:'skipped',salary:''}:{})
+}))
+
+test('NEON-7 future overtime fails before confirmation or a write',()=>harness(async(browser,url)=>{
+  await scenario(browser,url,async page=>{
+    await page.evaluate(async()=>{
+      await timer.loadConfig(true)
+      await transact(s=>{s('overtimeRecords').put({id:'ot',serviceDate:'2026-12-11',startedAtMs:at-60000,
+        endedAtMs:at,durationSeconds:60,state:'confirmed',zoneId:'Asia/Shanghai',revision:1,generation:1})})
+      mountTimer()
+    })
+    await page.locator('.nt-chip').click()
+    await page.locator('[data-section=history]').click()
+    await page.getByRole('button',{name:'2026-12-11'}).click()
+    await page.locator('.nt-his-record button').first().click()
+    await page.locator('.nt-his-fields input').last().fill('2026-12-13T10:00')
+    await page.evaluate(()=>{
+      window.confirmations=window.writes=0
+      window.confirm=()=>{confirmations++;return true}
+      const tx=IDBDatabase.prototype.transaction
+      IDBDatabase.prototype.transaction=function(stores,mode,...args){
+        if(mode==='readwrite' && stores.includes('overtimeRecords')) writes++
+        return tx.call(this,stores,mode,...args)
+      }
+    })
+    await page.locator('.nt-his-fields button.primary').click()
+    await page.locator('.nt-his-record [role=alert]').waitFor()
+    assert.deepEqual(await page.evaluate(()=>[confirmations,writes]),[0,0])
+  })
+}))
+
+test('NEON-8 visual revisions keep the month mounted without extra reconciliation writes',()=>harness(async(browser,url)=>{
+  await scenario(browser,url,async(page,ctx)=>{
+    await page.evaluate(()=>mountTimer())
+    await page.locator('.nt-chip').click()
+    await page.locator('[data-section=history]').click()
+    await page.getByRole('button',{name:'2026-12-21'}).click()
+    await page.locator('.nt-his-day').getByText('未记录').waitFor()
+    const other=await ctx.newPage()
+    await other.goto(url)
+    await page.evaluate(()=>{
+      window.table=document.querySelector('.nt-his-table')
+      window.scrollBefore=document.querySelector('.nt-body').scrollTop
+      window.writes=0
+      const tx=IDBDatabase.prototype.transaction
+      IDBDatabase.prototype.transaction=function(stores,mode,...args){
+        if(mode==='readwrite' && stores.includes('overtimeRecords')) writes++
+        return tx.call(this,stores,mode,...args)
+      }
+    })
+    await other.evaluate(async()=>{
+      const cfg=await timer.loadConfig(true)
+      await timer.commitPatch({theme:'dark'},cfg.revision,cfg)
+      localStorage.setItem('dsh-niuma-timer.data.revision','theme')
+    })
+    await page.waitForSelector('.nt-wrap[data-nt=dark]')
+    await page.waitForTimeout(150)
+    assert.deepEqual(await page.evaluate(()=>[writes,table.isConnected,document.querySelector('.nt-body').scrollTop===scrollBefore]),[0,true,true])
+    await page.locator('.nt-privacy').click()
+    await page.waitForFunction(()=>document.querySelector('.nt-privacy[aria-pressed=true]:enabled'))
+    await page.waitForTimeout(120)
+    assert.deepEqual(await page.evaluate(()=>[writes,table.isConnected,/¥|12,?000/.test(document.body.innerHTML)]),[1,true,false])
+    await page.evaluate(()=>window.dispatchEvent(new Event('pageshow')))
+    await page.waitForFunction(()=>writes>=3)
+  },{theme:'light'})
 }))

@@ -103,7 +103,7 @@ export var CSS = [
   '.nt-tape{position:absolute;z-index:2;top:-11px;left:22px;width:76px;height:20px;background:repeating-linear-gradient(45deg,rgba(var(--nt-gold-rgb),.62) 0 7px,rgba(var(--nt-gold-rgb),.34) 7px 14px);border-left:2px dotted rgba(255,255,255,.55);border-right:2px dotted rgba(255,255,255,.55);transform:rotate(-5deg);pointer-events:none}',
   '.nt-head{display:flex;align-items:center;justify-content:space-between;gap:6px;flex:none;padding-bottom:6px}',
   '.nt-head .nt-btn,.nt-foot-actions .nt-btn{padding:4px 8px;letter-spacing:.3px}',
-  '.nt-close{order:1;flex:none}.nt-head .nt-privacy{margin-left:auto;flex:none}.nt-privacy[aria-pressed=true]{background:var(--nt-paper-3)}',
+  '.nt-close{flex:none}.nt-head .nt-stamp{margin-right:auto}.nt-head .nt-privacy{flex:none}.nt-privacy[aria-pressed=true]{background:var(--nt-paper-3)}',
   '.nt-privacy-error,.nt-save-bar{flex:none;overflow-wrap:anywhere}',
   '.nt-save-bar{padding-top:7px;border-top:1.5px dashed rgba(var(--nt-line-rgb),.22)}',
   '.nt-save-bar .nt-actions{align-items:center}.nt-save-bar .nt-hint{margin-right:auto}',

@@ -276,7 +276,7 @@ async function scenario(browser, defaultContext, label, tarball) {
             const durations=[]
             const frame=()=>new Promise(resolve => requestAnimationFrame(resolve))
             for (let i=0;i<50;i++) {
-              for (const [selector,visible] of [['.nt-chip:not(.nt-preview-chip)',true],['.nt-panel .nt-head button',false]]) {
+              for (const [selector,visible] of [['.nt-chip:not(.nt-preview-chip)',true],['.nt-panel .nt-head .nt-close',false]]) {
                 const element=document.querySelector(selector)
                 const start=performance.now()
                 element.click()
