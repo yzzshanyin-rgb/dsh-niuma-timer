@@ -1182,3 +1182,28 @@ test('NEON-8 visual revisions keep the month mounted without extra reconciliatio
     await page.waitForFunction(()=>writes>=3)
   },{theme:'light'})
 }))
+
+test('UI-T04–06 isolated palette, chip measurement, restore target and reduced motion',()=>harness(async(browser,url)=>{
+  for (const theme of ['light','dark']) await scenario(browser,url,async page=>{
+    await page.emulateMedia({reducedMotion:'reduce'})
+    await page.evaluate(()=>{document.body.dataset.nt='dark'; mountTimer()})
+    const chip=page.locator('.nt-chip')
+    await chip.waitFor()
+    assert.deepEqual(await chip.evaluate(el=>{
+      const css=getComputedStyle(el)
+      return [getComputedStyle(document.body).getPropertyValue('--nt-paper'),css.borderRadius,css.transitionDuration,
+        ...Array.from(el.querySelectorAll('.nt-chip-row'),row=>row.lastElementChild.className)]
+    }),['','999px','0s','nt-caret','nt-caret'])
+    await chip.press('Enter')
+    assert.equal(await page.locator('.nt-panel').evaluate(el=>getComputedStyle(el).animationName),'none')
+    await page.locator('[data-section=form]').click()
+    assert.equal(await page.locator('#nt-in-save').evaluate(el=>getComputedStyle(el).color),'rgb(31, 29, 26)')
+  },{theme})
+  await scenario(browser,url,async page=>{
+    for(const [selector,size] of [['.nt-dot-restore',44],['.nt-dot-icon',28]]){
+      if(size===44) await page.evaluate(()=>mountTimer())
+      const box=await page.locator(selector).boundingBox()
+      assert.deepEqual([box.width,box.height],[size,size])
+    }
+  },{hidden:true})
+}))

@@ -475,3 +475,18 @@ test('badges and secondary text meet contrast on composited backgrounds', () => 
     assert(ratio(color('ink-8'), mix(rgb('card'), base, 0.55)) >= 4.5)
   }
 })
+
+test('UI-T01–03 solid actions, progress and focus contrast in both themes', () => {
+  const themes = CSS.split('\n').filter(line => line.includes('--nt-paper:'))
+  assert.equal(themes.length, 2)
+  for (const theme of themes) {
+    const tokens = Object.fromEntries([...theme.matchAll(/--nt-([\w-]+):#([A-F\d]{6})/g)].map(m => [m[1],m[2]]))
+    for (const [front,back,minimum] of [['gold-ink','gold',8],['green','progress-bg',3],['focus','paper',3]]) {
+      assert(tokens[front] && tokens[back], front+' on '+back)
+      const [low,high] = [tokens[front],tokens[back]].map(luminance).sort((a,b)=>a-b)
+      assert((high+.05)/(low+.05) >= minimum, front+' on '+back)
+    }
+  }
+  assert(!CSS.includes('\n[data-nt="dark"]{'))
+  assert.match(CSS,/\.nt-chip-track\{[^}]*background:var\(--nt-progress-bg\)/)
+})
