@@ -1230,7 +1230,7 @@ test('UI-T07–12 dashboard geometry, time labels, scoped portal, masking and ho
     await page.locator('.nt-basis summary').click()
     assert.equal(await page.locator('.nt-estimate-note').isVisible(),false)
     await page.locator('.nt-basis summary').click()
-    for(const [width,height] of [[320,410],[360,780],[399,700],[400,700],[420,720],[421,720],[520,760],[620,800],[621,800],[1366,768],[1440,900],[1920,1080]]){
+    for(const [width,height] of [[310,390],[320,410],[360,780],[399,700],[400,700],[420,720],[421,720],[520,760],[620,800],[621,800],[1366,768],[1440,900],[1920,1080]]){
       await page.setViewportSize({width,height})
       await page.evaluate(()=>new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(()=>done()))))
       const metrics=await page.evaluate(()=>{
@@ -1253,7 +1253,7 @@ test('UI-T07–12 dashboard geometry, time labels, scoped portal, masking and ho
 
 test('UI-T13–20 all sections fit, masked preview, calendar, native toggles and history',()=>harness(async(browser,url)=>{
   for (const lang of ['zh','en']) for (const theme of ['light','dark']) {
-    for(const [width,height] of [[320,410],[360,780],[1366,768],[1440,900]]) await scenario(browser,url,async page=>{
+    for(const [width,height] of [[310,390],[320,410],[360,780],[1366,768],[1440,900]]) await scenario(browser,url,async page=>{
       await page.setViewportSize({width,height})
       await page.emulateMedia({reducedMotion:'reduce'})
       await page.evaluate(lang=>{document.documentElement.lang=lang;mountTimer()},lang)
@@ -1397,4 +1397,66 @@ test('UX-02 remeasure the invalid field after a multiline save error shrinks the
     assert(await salary.evaluate(el=>el===document.activeElement))
     assert.equal(await page.evaluate(()=>scrollY),0)
   },{theme:'dark'})
+}))
+
+test('stationery: stamp, headings, tracker and fun chip at the 420px breakpoint',()=>harness(async(browser,url)=>{
+  for(const lang of ['zh','en']) for(const theme of ['light','dark']) await scenario(browser,url,async page=>{
+    await page.setViewportSize({width:1366,height:768})
+    await page.emulateMedia({reducedMotion:'no-preference'})
+    await page.evaluate(lang=>{document.documentElement.lang=lang;mountTimer()},lang)
+    const chip=page.locator('.nt-chip--fun')
+    const style=(selector,key)=>page.locator(selector).first().evaluate((el,k)=>getComputedStyle(el)[k],key)
+    assert.equal(await style('.nt-chip-visible .nt-chip-badge','borderStyle'),'dashed')
+    const dockHeight=await page.locator('#dock').evaluate(el=>el.offsetHeight)
+    await chip.press('Enter')
+    await page.locator('.nt-hero').waitFor()
+    assert.equal(await page.locator('#dock').evaluate(el=>el.offsetHeight),dockHeight)
+    for(const heading of ['.nt-title','.nt-tl-title','.nt-dot-title']) assert.match(await style(heading,'fontFamily'),/Songti SC/)
+    assert.match(await style('.nt-amount .val','fontFamily'),/monospace/)
+    assert.match(await style('.nt-dots .done','backgroundImage'),/repeating-linear-gradient/)
+    assert.deepEqual(await page.locator('.nt-day-key .done').evaluate(el=>[el.offsetWidth,el.offsetHeight]),[10,10])
+    assert.equal(await style('.nt-tl-now','borderRadius'),'999px')
+    assert.equal(await style('.nt-basis','borderTopStyle'),'dashed')
+    for(const [width,height] of [[1366,768],[421,720],[420,720],[360,780],[320,410],[310,390]]) {
+      await page.setViewportSize({width,height})
+      await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>resolve()))))
+      const result=await page.evaluate(()=>{
+        const stamp=document.querySelector('.nt-stamp')
+        const head=stamp.parentElement.getBoundingClientRect()
+        const box=stamp.getBoundingClientRect()
+        const matrix=new DOMMatrixReadOnly(getComputedStyle(stamp).transform)
+        const chip=document.querySelector('.nt-chip--fun')
+        const rect=chip.getBoundingClientRect()
+        return [Math.round(Math.atan2(matrix.b,matrix.a)*180/Math.PI) || 0,
+          box.top>=head.top && box.bottom<=head.bottom,rect.left>=0 && rect.right<=innerWidth,
+          chip.querySelector('.nt-chip-visible').scrollWidth<=chip.querySelector('.nt-chip-visible').clientWidth+1,scrollY]
+      })
+      assert.deepEqual(result,[width>420?-2:0,true,true,true,0],[lang,theme,width].join(' '))
+    }
+    await page.setViewportSize({width:1366,height:768})
+    await page.emulateMedia({reducedMotion:'reduce'})
+    assert.equal(await style('.nt-stamp','transform'),'none')
+    await page.locator('[data-section=form]').click()
+    assert.equal(await style('.nt-form > .nt-pv','borderStyle'),'dashed')
+    assert.match(await style('.nt-sect-title','fontFamily'),/Songti SC/)
+    await page.locator('[data-section=history]').click()
+    assert.equal(await style('.nt-month-summary','borderStyle'),'solid')
+  },{theme,mode:'fun'})
+}))
+
+test('stationery: due reminder fits a short viewport and preserves its close target',()=>harness(async(browser,url)=>{
+  for(const lang of ['zh','en']) for(const theme of ['light','dark']) await scenario(browser,url,async page=>{
+    await page.emulateMedia({reducedMotion:'reduce'})
+    await page.setViewportSize({width:310,height:390})
+    await page.evaluate(lang=>{document.documentElement.lang=lang;at+=8*3600000;mountTimer()},lang)
+    const reminder=page.locator('.nt-reminder')
+    assert.deepEqual(await reminder.evaluate(el=>{
+      const box=el.getBoundingClientRect()
+      const close=el.querySelector('.nt-reminder-x').getBoundingClientRect()
+      return [getComputedStyle(el).borderLeftWidth,box.left>=0 && box.right<=innerWidth && box.top>=0 && box.bottom<=innerHeight,
+        el.scrollWidth<=el.clientWidth,close.width>=24 && close.height>=24 && close.right<=box.right,scrollY]
+    }),['3px',true,true,true,0])
+    await page.locator('.nt-reminder-x').click()
+    await reminder.waitFor({state:'hidden'})
+  },{theme,notify:{atEnd:true}})
 }))

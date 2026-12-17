@@ -503,3 +503,27 @@ test('UI audit: work segments contrast with gaps and explicit breaks',()=>{
     assert.match(line,/-webkit-backdrop-filter:([^;]+);backdrop-filter:\1[;}]/)
   }
 })
+
+test('stationery: highlighted work and striped days keep non-text contrast', () => {
+  const alpha = selector => {
+    const rule = CSS.split('\n').find(line => line.startsWith(selector + '{'))
+    const match = rule?.match(/rgba\(255,255,255,([.0-9]+)\)/)
+    assert(match && Number(match[1]) > 0, selector + ' needs a visible white highlight')
+    return Number(match[1])
+  }
+  for (const theme of CSS.split('\n').filter(line => line.includes('--nt-paper:'))) {
+    const rgb = name => theme.match(new RegExp('--nt-' + name + ':(#[0-9A-F]{6})'))[1]
+      .slice(1).match(/../g).map(byte => parseInt(byte,16))
+    const mix = (front,back,a) => front.map((v,i) => v*a + back[i]*(1-a))
+    const panel = theme.match(/--nt-panel-bg:rgba\((\d+),(\d+),(\d+),([.0-9]+)\)/).slice(1).map(Number)
+    const cardAlpha = Number(CSS.match(/\.nt-card,\.nt-tl,[^}]+background:rgba\(var\(--nt-card-rgb\),([.0-9]+)/)[1])
+    for (const host of [[0,0,0],[255,255,255]]) {
+      const card = mix(rgb('card'),mix(panel.slice(0,3),host,panel[3]),cardAlpha)
+      for (const [selector,bg] of [['.nt-tl-seg.work',rgb('timeline-bg')],['.nt-day.done',card]]) {
+        const stripe = mix([255,255,255],rgb('green'),alpha(selector))
+        const [low,high] = [stripe,bg].map(luminance).sort((a,b) => a-b)
+        assert((high+.05)/(low+.05) >= 3, selector)
+      }
+    }
+  }
+})
