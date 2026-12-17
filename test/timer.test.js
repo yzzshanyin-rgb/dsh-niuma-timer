@@ -569,3 +569,33 @@ test('medium stationery: paper texture preserves stamp, highlight, day and progr
     }
   }
 })
+
+test('stationery audit: preview, sample and feedback text stay legible over dotted paper', () => {
+  const rule = selector => CSS.split('\n').find(line => line.startsWith(selector+'{'))
+  const tint = (selector, name) => {
+    const match = rule(selector).match(new RegExp('(?:--nt-(?:pv|sample)-tint|background):rgba\\(var\\(--nt-'+name+'-rgb\\),([.0-9]+)\\)'))
+    assert(match,selector+' needs a '+name+' tint')
+    return Number(match[1])
+  }
+  for (const selector of ['.nt-pv','.nt-sample']) {
+    assert.match(rule(selector),/background:linear-gradient\([^;]+,\s*var\(--nt-paper\)/,selector)
+  }
+  assert.match(rule('.nt-privacy-error,.nt-save-bar'),/background:var\(--nt-paper\)/)
+  for (const theme of CSS.split('\n').filter(line => line.includes('--nt-paper:'))) {
+    const rgb = name => theme.match(new RegExp('--nt-'+name+':#([A-F0-9]{6})'))[1].match(/../g).map(v=>parseInt(v,16))
+    const mix = (color,a,base=rgb('paper')) => rgb(color).map((c,i) => c*a+base[i]*(1-a))
+    const check = (selector,bg) => {
+      const fg = rule(selector).match(/color:var\(--nt-([\w-]+)\)/)[1]
+      const [lo,hi] = [rgb(fg),bg].map(luminance).sort((a,b)=>a-b)
+      const ratio = (hi+.05)/(lo+.05)
+      assert(ratio>=4.5,selector+' contrast '+ratio.toFixed(2))
+    }
+    for (const selector of ['.nt-pv','.nt-form>.nt-pv:not(.nt-impact)']) {
+      const bg = mix('blue',tint(selector,'blue'))
+      for (const text of ['.nt-pv-k','.nt-pv-title','.nt-pv-warn']) check(text,bg)
+      check('.nt-pv-badge',mix('gold',tint('.nt-pv-badge','gold'),bg))
+    }
+    check('.nt-sample',mix('orange',tint('.nt-sample','orange')))
+    for (const text of ['.nt-hint','.nt-err']) check(text,rgb('paper'))
+  }
+})

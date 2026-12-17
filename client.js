@@ -8154,7 +8154,7 @@ var niumaClient = (() => {
     ".nt-stamp.blue{--nt-stamp-rgb:var(--nt-blue-rgb);color:var(--nt-blue-ink)}",
     ".nt-stamp.green{--nt-stamp-rgb:var(--nt-green-rgb);color:var(--nt-green-ink)}",
     ".nt-stamp.grey{color:var(--nt-ink-3);background:var(--nt-paper-3);border:1px dashed rgba(var(--nt-line-rgb),.58);box-shadow:none}",
-    ".nt-privacy-error,.nt-save-bar{flex:none;overflow-wrap:anywhere}",
+    ".nt-privacy-error,.nt-save-bar{flex:none;overflow-wrap:anywhere;background:var(--nt-paper)}",
     ".nt-privacy-error{max-height:16vh;overflow:auto}",
     ".nt-save-bar{padding:8px 4px 0;border-top:1px dashed rgba(var(--nt-line-rgb),.42)}",
     ".nt-save-bar .nt-actions{align-items:center}.nt-save-bar .nt-hint{margin-right:auto}",
@@ -8286,8 +8286,8 @@ var niumaClient = (() => {
     ".nt-cal-legend i.rest{background:transparent;border-style:dashed}",
     ".nt-cal-legend i.custom{background:var(--nt-orange);border-color:var(--nt-orange);border-radius:50%;width:5px;height:5px}",
     /* ---- 实时预览 ---- */
-    ".nt-pv{margin-top:11px;padding:8px 9px 7px;border:1px solid rgba(var(--nt-blue-rgb),.35);border-radius:var(--nt-r-md);background:rgba(var(--nt-blue-rgb),.055)}",
-    ".nt-form>.nt-pv:not(.nt-impact){border:1.5px dashed rgba(var(--nt-blue-rgb),.55);background-color:rgba(var(--nt-blue-rgb),.065)}",
+    ".nt-pv{margin-top:11px;padding:8px 9px 7px;border:1px solid rgba(var(--nt-blue-rgb),.35);border-radius:var(--nt-r-md);--nt-pv-tint:rgba(var(--nt-blue-rgb),.055);background:linear-gradient(var(--nt-pv-tint),var(--nt-pv-tint)),var(--nt-paper)}",
+    ".nt-form>.nt-pv:not(.nt-impact){border:1.5px dashed rgba(var(--nt-blue-rgb),.55);--nt-pv-tint:rgba(var(--nt-blue-rgb),.065)}",
     ".nt-pv-head{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:5px}",
     ".nt-pv-title{font-size:11.5px;letter-spacing:.01em;color:var(--nt-blue-ink)}",
     ".nt-pv-badge{font-size:11px;letter-spacing:.3px;color:var(--nt-brown);background:rgba(var(--nt-gold-rgb),.22);border-radius:var(--nt-r-sm);padding:1px 4px;white-space:nowrap}",
@@ -8304,7 +8304,7 @@ var niumaClient = (() => {
     ".nt-modal-lead{margin:0 0 10px;font-size:11.5px;line-height:1.65;color:var(--nt-ink-3)}",
     ".nt-modal-foot{display:flex;gap:8px;justify-content:flex-end;margin-top:12px;flex-wrap:wrap}",
     /* ---- 「示例数据」标记 ---- */
-    ".nt-sample{font-size:11px;letter-spacing:.4px;padding:1px 5px;border-radius:var(--nt-r-sm);white-space:nowrap;min-width:0;overflow:hidden;text-overflow:ellipsis;color:var(--nt-orange-ink);background:rgba(var(--nt-orange-rgb),.14);border:1px solid rgba(var(--nt-orange-rgb),.38)}",
+    ".nt-sample{font-size:11px;letter-spacing:.4px;padding:1px 5px;border-radius:var(--nt-r-sm);white-space:nowrap;min-width:0;overflow:hidden;text-overflow:ellipsis;color:var(--nt-orange-ink);--nt-sample-tint:rgba(var(--nt-orange-rgb),.14);background:linear-gradient(var(--nt-sample-tint),var(--nt-sample-tint)),var(--nt-paper);border:1px solid rgba(var(--nt-orange-rgb),.38)}",
     /* ---- 轻提示 Toast ---- */
     /* 固定视口底部居中并 portal 到 body：胶囊隐藏、面板关闭时也照常可见。
        pointer-events:none 保证它永远不挡住输入框与主按钮。 */

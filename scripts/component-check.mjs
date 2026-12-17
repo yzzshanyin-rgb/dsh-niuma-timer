@@ -692,6 +692,15 @@ test('audit: second overnight interval shows both offsets and overlap stays a lo
   })
 }))
 
+async function checkPaperBacking(locator) {
+  assert(await locator.evaluate(el=>{
+    const style=getComputedStyle(el)
+    const paper=style.getPropertyValue('--nt-paper').trim()
+    return CSS.supports('color',paper) && style.backgroundColor ===
+      'rgb('+paper.slice(1).match(/../g).map(v=>parseInt(v,16)).join(', ')+')'
+  }),String(locator)+' must mask dots with opaque paper')
+}
+
 async function fullyVisible(locator,container='.nt-body') {
   assert(await locator.evaluate((el,selector)=>{
     const box=el.closest(selector).getBoundingClientRect()
@@ -727,6 +736,7 @@ test('UX-03 mask before paint, keep local protection on abort, retry without sav
     })
     assert.equal(leaked,false)
     await fullyVisible(page.locator('.nt-privacy-error'),'.nt-panel')
+    await checkPaperBacking(page.locator('.nt-privacy-error'))
     assert.equal(await page.evaluate(async()=>(await timer.loadConfig(false)).cfg.hideMoney),false)
     await page.evaluate(()=>window.dispatchEvent(new Event('pageshow')))
     await page.waitForTimeout(120)
@@ -1438,9 +1448,15 @@ test('stationery: stamp, headings, tracker and fun chip at the 420px breakpoint'
     assert.equal(await style('.nt-stamp','transform'),'none')
     await page.locator('[data-section=form]').click()
     assert.equal(await style('.nt-form > .nt-pv','borderStyle'),'dashed')
+    await checkPaperBacking(page.locator('.nt-form > .nt-pv').first())
+    await checkPaperBacking(page.locator('.nt-save-bar'))
+    assert.match(await style('.nt-form > .nt-pv','backgroundImage'),/linear-gradient/)
     assert.match(await style('.nt-sect-title','fontFamily'),/Songti SC/)
     await page.locator('[data-section=history]').click()
     assert.equal(await style('.nt-month-summary','borderStyle'),'solid')
+    assert.equal(await style('.nt-month-summary','backgroundImage'),'none')
+    await page.locator('.nt-his-table button').first().click()
+    await checkPaperBacking(page.locator('.nt-his-day'))
   },{theme,mode:'fun'})
 }))
 
@@ -1520,6 +1536,7 @@ test('medium stationery: long status stamps stay inside short headers beside the
     await page.evaluate(lang=>{document.documentElement.lang=lang;mountTimer()},lang)
     await page.locator('.nt-chip').press('Enter')
     await page.locator('.nt-head .nt-sample').waitFor()
+    await checkPaperBacking(page.locator('.nt-head .nt-sample'))
     for(const [width,height] of [[421,720],[421,450],[420,720],[320,410],[310,390]]) {
       await page.setViewportSize({width,height})
       await page.evaluate(()=>new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(()=>done()))))
