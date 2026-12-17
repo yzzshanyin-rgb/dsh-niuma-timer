@@ -2,7 +2,7 @@
 
 DeepSeek Harness（DSH）插件，在会话输入框上方显示基于计划工时的收入预估，并提供工作日日历、今日时间轴、下班提醒与主动加班计时。
 
-当前版本 `1.13.3`
+当前版本 `1.13.4`
 
 [安装与排查](#安装)
 
@@ -12,7 +12,7 @@ DeepSeek Harness（DSH）插件，在会话输入框上方显示基于计划工�
 
 截图来自隔离的 DSH Web 0.3.0-rc.2，使用示例薪资和模拟时间。
 
-历史版本见 [更新记录](CHANGELOG.md)。[查看 1.13.3 宿主兼容性验证记录](docs/qa/1.13.3-dsh-compatibility.md) · [查看 1.13.2 手帐主题验证记录](docs/qa/1.13.2-stationery.md) · [查看 1.13.1 样式验证记录](docs/qa/1.13.1-stationery.md) · [查看 1.13.0 界面验证记录](docs/qa/1.13.0-ui.md) · [查看 1.12.6 交互验证记录](docs/qa/1.12.6-ux.md) · [查看 1.12.5 宿主验证记录](docs/qa/1.12.5-dsh-compatibility.md) · [查看 1.12.4 开发验证记录](docs/qa/1.12.4-nt.md)。
+历史版本见 [更新记录](CHANGELOG.md)。[查看 1.13.4 版本范围验证记录](docs/qa/1.13.4-dsh-range.md) · [查看 1.13.2 手帐主题验证记录](docs/qa/1.13.2-stationery.md) · [查看 1.13.1 样式验证记录](docs/qa/1.13.1-stationery.md) · [查看 1.13.0 界面验证记录](docs/qa/1.13.0-ui.md) · [查看 1.12.6 交互验证记录](docs/qa/1.12.6-ux.md) · [查看 1.12.5 宿主验证记录](docs/qa/1.12.5-dsh-compatibility.md) · [查看 1.12.4 开发验证记录](docs/qa/1.12.4-nt.md)。
 
 ## 界面
 
@@ -228,14 +228,16 @@ DeepSeek Harness（DSH）插件，在会话输入框上方显示基于计划工�
 
 ## 安装
 
-本版本兼容 DSH 0.2.2-rc.5 至 0.2.x，也支持 DSH 0.3.0-rc.1、0.3.0-rc.2 和 0.3.0-rc.3。更新时请选择已有安装对应的 profile，以继续读取其中的本地设置和历史。以下 npm 命令安装注册表已发布的版本，本地开发可使用目录或 tarball。
+插件声明的 DSH 版本范围为 `>=0.2.2-rc.5 <0.3.0-0 || >=0.3.0-rc.1 <0.4.0-0`。保留原有 0.2 系列范围，从 0.3.0-rc.1 起允许后续 0.3 系列预发布版和正式版。0.4.0 的预发布版及更高版本需要重新评估。版本匹配只代表通过宿主的安装检查，已实测的环境见[验证记录](docs/qa/1.13.4-dsh-range.md)。
+
+更新时请选择已有安装对应的 profile，以继续读取其中的本地设置和历史。以下 npm 命令安装注册表已发布的版本，本地开发可使用目录或 tarball。
 
 | 宿主 | 安装 npm 版本 |
 |---|---|
 | DSH Desktop | `dsh plugin --profile desktop add dsh-niuma-timer` |
 | DSH Web | `dsh plugin --profile web add dsh-niuma-timer` |
 
-如果 DSH 0.3.0-rc.3 提示旧版插件不兼容，请将上表命令中的包名换成 `dsh-niuma-timer@1.13.3`，在原 profile 中更新，无需放行旧版或删除配置。
+如果市场还在提供旧版，或 DSH 0.3 系列提示旧版插件不兼容，请将上表命令中的包名换成 `dsh-niuma-timer@1.13.4`，在原 profile 中更新，无需放行旧版或删除配置。
 
 macOS Desktop 的内置 CLI 位于 `/Applications/DeepSeek Harness.app/Contents/Resources/runtime/cli/bin/dsh`。Web 使用自定义 profile 时，将命令中的 `web` 替换为实际名称。
 
@@ -274,7 +276,7 @@ npm pack --dry-run
 ```
 
 
-正式发布前，以候选提交建立与包版本一致的 Git 标签。例如 1.13.3 使用 `v1.13.3`。`npm run check:release` 校验标签准确指向当前提交，`npm publish` 的目录发布入口和标签 CI 都会执行此检查。本地开发、测试和预打包仍可在未打标签时运行。发布后使用 `npm run check:published` 确认 npm 的 `latest` 与当前版本一致。
+正式发布前，以候选提交建立与包版本一致的 Git 标签。例如 1.13.4 使用 `v1.13.4`。`npm run check:release` 校验标签准确指向当前提交，`npm publish` 的目录发布入口和标签 CI 都会执行此检查。本地开发、测试和预打包仍可在未打标签时运行。发布后使用 `npm run check:published` 确认 npm 的 `latest` 与当前版本一致。
 
 
 `npm run test:unit` 运行单测和包内容检查，无需下载 Chromium。完整回归和 GitHub CI 还会运行 Chromium 的真实存储测试。

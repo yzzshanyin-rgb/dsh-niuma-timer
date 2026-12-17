@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
 import { readFileSync } from 'node:fs'
 import { test } from 'node:test'
+import semver from 'semver'
 
 test('packed client, docs, patch and assets match the declared package allowlist', () => {
   const cwd = new URL('../', import.meta.url)
@@ -20,9 +21,22 @@ test('packed client, docs, patch and assets match the declared package allowlist
   assert(allowed.includes(pkg.dsh.bundle.patch.slice(2)))
 })
 
-test('the package opts in to DSH 0.3.0-rc.1, rc.2 and rc.3 explicitly and retains its 0.2 compatibility range', () => {
+test('the lockfile preserves the package DSH compatibility range', () => {
   const pkg = JSON.parse(readFileSync(new URL('../package.json', import.meta.url)))
   const lock = JSON.parse(readFileSync(new URL('../package-lock.json', import.meta.url)))
-  assert.equal(pkg.engines.dsh, '>=0.2.2-rc.5 <0.3.0-0 || 0.3.0-rc.1 || 0.3.0-rc.2 || 0.3.0-rc.3')
   assert.equal(lock.packages[''].engines.dsh, pkg.engines.dsh)
+})
+
+test('DSH accepts the original 0.2 range and subsequent 0.3 releases but stops before 0.4 prereleases', () => {
+  const { engines } = JSON.parse(readFileSync(new URL('../package.json', import.meta.url)))
+  // Match dsh-app-boot's evaluatePluginCompatibility, including prereleases.
+  const accepts = version => semver.satisfies(version, engines.dsh, { includePrerelease: true })
+  for (const version of [
+    '0.2.2-rc.5', '0.2.2', '0.2.9', '0.3.0-rc.1', '0.3.0-rc.2', '0.3.0-rc.3',
+    '0.3.0-rc.4', '0.3.0-rc.10', '0.3.0', '0.3.1-rc.1', '0.3.1', '0.3.99'
+  ]) assert.equal(accepts(version), true, `expected DSH ${version} to match ${engines.dsh}`)
+  for (const version of [
+    '0.2.1', '0.2.2-rc.4', '0.3.0-alpha.1', '0.3.0-beta.1', '0.3.0-rc.0',
+    '0.4.0-0', '0.4.0-alpha.1', '0.4.0-rc.1', '0.4.0', '1.0.0'
+  ]) assert.equal(accepts(version), false, `unexpected DSH ${version} match for ${engines.dsh}`)
 })
