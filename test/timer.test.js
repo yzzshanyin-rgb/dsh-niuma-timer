@@ -527,3 +527,45 @@ test('stationery: highlighted work and striped days keep non-text contrast', () 
     }
   }
 })
+
+test('medium stationery: paper texture preserves stamp, highlight, day and progress contrast', () => {
+  const mix = (fg, bg, a) => fg.map((v,i) => v*a + bg[i]*(1-a))
+  const check = (label, fg, bg, minimum) => {
+    const [low,high] = [fg,bg].map(luminance).sort((a,b) => a-b)
+    const ratio = (high+.05)/(low+.05)
+    assert(ratio >= minimum, label+' contrast '+ratio.toFixed(2))
+  }
+  const themes = CSS.split('\n').filter(line => line.includes('--nt-paper:'))
+  assert.equal(themes.flatMap(line => line.match(/#[A-F0-9]{6}/g)).length,65)
+  const cardAlpha = Number(CSS.match(/\.nt-card,\.nt-tl,[^}]+background:rgba\(var\(--nt-card-rgb\),([.0-9]+)/)[1])
+  const stripe = selector => Number(CSS.split('\n').find(line => line.startsWith(selector+'{'))
+    .match(/rgba\(255,255,255,([.0-9]+)\)/)[1])
+  for (const theme of themes) {
+    const rgb = name => theme.match(new RegExp('--nt-'+name+':#([A-F0-9]{6})'))[1].match(/../g).map(v=>parseInt(v,16))
+    function layer(name) {
+      const match = theme.match(new RegExp('--nt-'+name+':[^;]*?rgba\\((\\d+),(\\d+),(\\d+),([.0-9]+)\\)'))
+      assert(match,'Missing '+name)
+      const [,r,g,b,a] = match.map(Number)
+      return bg => mix([r,g,b],bg,a)
+    }
+    const dots = layer('dot-grid'), highlight = layer('hl-bg'), panel = layer('panel-bg')
+    assert.match(theme,/--nt-tape-bg:rgba\(/)
+    assert.match(CSS,/\.nt-stamp\{[^}]+background:[^;]+var\(--nt-paper\)/)
+    const tint = Number(CSS.match(/--nt-stamp-rgb\),([.0-9]+)/)[1])
+    for (const color of ['red','blue','green']) {
+      check(color+' stamp',rgb(color+'-ink'),mix(rgb(color),rgb('paper'),tint),4.5)
+    }
+    const white = [255,255,255]
+    const edgeAlpha = Number(theme.match(/--nt-timeline-edge:rgba\(var\(--nt-line-rgb\),([.0-9]+)/)[1])
+    const edge = mix(rgb('line'),rgb('timeline-bg'),edgeAlpha)
+    check('timeline edge',rgb('green'),edge,3)
+    check('timeline edge at highlight',mix(white,rgb('green'),stripe('.nt-tl-seg.work')),edge,3)
+    check('striped progress',mix(white,rgb('green'),stripe('.nt-fill')),rgb('progress-bg'),3)
+    for (const host of [white,[0,0,0]]) for (const paper of [panel(host),dots(panel(host))]) {
+      const card = mix(rgb('card'),paper,cardAlpha)
+      check('highlight',rgb('ink'),highlight(card),7)
+      check('striped day',mix(white,rgb('green'),stripe('.nt-day.done')),card,3)
+      check('day outline',rgb('line'),card,3)
+    }
+  }
+})

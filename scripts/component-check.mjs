@@ -1450,6 +1450,8 @@ test('stationery: due reminder fits a short viewport and preserves its close tar
     await page.setViewportSize({width:310,height:390})
     await page.evaluate(lang=>{document.documentElement.lang=lang;at+=8*3600000;mountTimer()},lang)
     const reminder=page.locator('.nt-reminder')
+    assert.match(await reminder.evaluate(el=>getComputedStyle(el).backgroundImage),/radial-gradient/)
+    assert.equal(await reminder.evaluate(el=>getComputedStyle(el).borderRadius),'6px')
     assert.deepEqual(await reminder.evaluate(el=>{
       const box=el.getBoundingClientRect()
       const close=el.querySelector('.nt-reminder-x').getBoundingClientRect()
@@ -1459,4 +1461,84 @@ test('stationery: due reminder fits a short viewport and preserves its close tar
     await page.locator('.nt-reminder-x').click()
     await reminder.waitFor({state:'hidden'})
   },{theme,notify:{atEnd:true}})
+}))
+
+test('medium stationery: layered paper, labels, private amounts and pressed controls',()=>harness(async(browser,url)=>{
+  for (const theme of ['light','dark']) await scenario(browser,url,async page=>{
+    await page.setViewportSize({width:1366,height:768})
+    await page.emulateMedia({reducedMotion:'no-preference'})
+    await page.evaluate(()=>mountTimer())
+    const style=(selector,key)=>page.locator(selector).first().evaluate((el,k)=>getComputedStyle(el)[k],key)
+    const paper=async selector=>{
+      assert.match(await style(selector,'backgroundImage'),/linear-gradient.*6px.*radial-gradient/)
+      assert.equal(await style(selector,'backgroundSize'),'100% 100%, 14px 14px')
+    }
+    await page.locator('.nt-chip').press('Enter')
+    await paper('.nt-panel')
+    assert.equal(await style('.nt-wrap .nt-chip','height'),'32px')
+    assert.equal(await style('.nt-chip','borderRadius'),'999px')
+    assert.match(await style('.nt-chip','backgroundImage'),/radial-gradient/)
+    assert.equal(await style('.nt-chip-badge','borderRadius'),'4px')
+    assert.equal(await style('.nt-hero','borderTopWidth'),'3px')
+    assert.equal(await style('.nt-hero','borderRadius'),'6px')
+    assert.match(await style('.nt-hero','boxShadow'),/2px 2px 0px/)
+    assert.equal(await style('.nt-stamp','borderRadius'),'3px')
+    assert.equal((await style('.nt-stamp','boxShadow')).match(/inset/g)?.length,2)
+    assert.equal(await style('.nt-head','borderBottomStyle'),'dashed')
+    assert.equal(await style('.nt-foot-actions','borderStyle'),'dashed')
+    assert.equal(await style('.nt-close','boxShadow'),'none')
+    assert.equal(await style('.nt-tl-track','borderLeftWidth'),'0px')
+    assert.match(await style('.nt-tl-track','boxShadow'),/inset/)
+    assert.match(await style('.nt-fill','backgroundImage'),/repeating-linear-gradient/)
+    assert.match(await style('.nt-amount .val','backgroundImage'),/linear-gradient/)
+    await page.locator('.nt-privacy').click()
+    assert.equal(await style('.nt-amount-hid .val','backgroundImage'),'none')
+    assert.equal(await page.locator('.nt-amount:not(.nt-amount-hid)').count(),0)
+    const press=async(selector,reduced)=>{
+      await page.emulateMedia({reducedMotion:reduced?'reduce':'no-preference'})
+      await page.locator(selector).hover()
+      await page.mouse.down()
+      try { assert.equal(await style(selector,'transform'),reduced?'none':'matrix(1, 0, 0, 1, 1, 1)') }
+      finally { await page.mouse.up() }
+    }
+    await press('[data-section=display]',false)
+    assert.equal(await style('.nt-preview-stage','borderStyle'),'dashed')
+    assert.match(await style('.nt-preview-stage','backgroundImage'),/radial-gradient/)
+    await page.locator('.nt-rowseg').nth(1).locator('.nt-seg button').first().click()
+    await page.locator('.nt-wrap .nt-chip[data-density=compact]').waitFor()
+    assert.equal(await style('.nt-wrap .nt-chip','height'),'26px')
+    await press('[data-section=form]',true)
+    await page.locator('#nt-in-salary').fill('4567')
+    await page.locator('.nt-close').click()
+    await paper('.nt-modal')
+  },{theme,mode:'fun'})
+}))
+
+test('medium stationery: long status stamps stay inside short headers beside the setup badge',()=>harness(async(browser,url)=>{
+  for (const lang of ['zh','en']) for (const theme of ['light','dark']) await scenario(browser,url,async page=>{
+    await page.emulateMedia({reducedMotion:'no-preference'})
+    await page.evaluate(lang=>{document.documentElement.lang=lang;mountTimer()},lang)
+    await page.locator('.nt-chip').press('Enter')
+    await page.locator('.nt-head .nt-sample').waitFor()
+    for(const [width,height] of [[421,720],[421,450],[420,720],[320,410],[310,390]]) {
+      await page.setViewportSize({width,height})
+      await page.evaluate(()=>new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(()=>done()))))
+      const issues=await page.locator('.nt-head').evaluate((head,labels)=>{
+        const stamp=head.querySelector('.nt-stamp')
+        const original=stamp.textContent
+        const failures=[]
+        for(const label of labels){
+          stamp.textContent=label
+          const rect=node=>node.getBoundingClientRect()
+          const bounds=rect(head), box=rect(stamp)
+          if(box.top<bounds.top || box.bottom>bounds.bottom || head.scrollWidth>head.clientWidth+1 ||
+             box.left<rect(stamp.previousElementSibling).right || box.right>rect(stamp.nextElementSibling).left ||
+             box.bottom>rect(document.querySelector('.nt-foot-actions')).top || scrollY!==0) failures.push(label)
+        }
+        stamp.textContent=original
+        return failures
+      },lang==='en'?['Past planned end','Times incomplete']:['已到计划下班时间','时间还没配全'])
+      assert.deepEqual(issues,[],[lang,theme,width,height].join(' '))
+    }
+  },{theme,onboard:'skipped',salary:''})
 }))
