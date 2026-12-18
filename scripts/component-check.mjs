@@ -1559,3 +1559,194 @@ test('medium stationery: long status stamps stay inside short headers beside the
     }
   },{theme,onboard:'skipped',salary:''})
 }))
+
+// Drive the existing scheduler without a focus event (which deliberately invalidates feedback).
+async function mountGlance(page, lang='zh', time='09:00:00') {
+  await page.evaluate(([lang,time])=>{
+    document.documentElement.lang=lang
+    window.at=Date.parse('2026-12-11T'+time+'+08:00')
+    const timeout=window.setTimeout
+    window.setTimeout=(fn,ms,...args)=>{
+      if(fn?.name!=='refreshClock') return timeout(fn,ms,...args)
+      window.pulse=fn
+      return 0
+    }
+    window.flashes=[]
+    const animate=Element.prototype.animate
+    Element.prototype.animate=function(...args){
+      if(this.matches('.nt-chip-int')) flashes.push([!!this.closest('.nt-preview-chip,.nt-chip-measure'),args[1].duration])
+      return animate.apply(this,args)
+    }
+    mountTimer()
+  },[lang,time])
+  await page.locator('.nt-wrap .nt-chip').waitFor()
+}
+
+async function advanceChip(page,ms,event){
+  await page.evaluate(async ([ms,event])=>{
+    at+=ms
+    if(event) window.dispatchEvent(new Event(event))
+    else pulse()
+    await new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(()=>done())))
+  },[ms,event])
+}
+
+test('A02 chip only highlights a visible, continuous whole-unit crossing',()=>harness(async(browser,url)=>{
+  await scenario(browser,url,async page=>{
+    await mountGlance(page)
+    const value=page.locator('.nt-wrap .nt-chip-visible .nt-chip-value')
+    const width=()=>value.evaluate(el=>el.getBoundingClientRect().width)
+    const first=await width()
+    assert.equal(await value.textContent(),'¥0.00')
+    await page.locator('.nt-chip').press('Enter')
+    await page.locator('[data-section=display]').click()
+    await page.locator('.nt-preview-chip').waitFor()
+    for(let i=0;i<4;i++) await advanceChip(page,1000)
+    assert.deepEqual(await page.evaluate(()=>flashes),[])
+    await advanceChip(page,1000)
+    assert.equal(await value.textContent(),'¥1.00')
+    assert(Math.abs(await width()-first)<=1)
+    assert.deepEqual(await page.evaluate(()=>flashes),[[false,180]])
+    await advanceChip(page,-1000)
+    await advanceChip(page,1000,'focus')
+    await page.locator('.nt-wrap .nt-chip-int').first().waitFor({state:'attached'})
+    await advanceChip(page,5000)
+    await page.emulateMedia({reducedMotion:'reduce'})
+    for(let i=0;i<5;i++) await advanceChip(page,1000)
+    assert.equal(await value.textContent(),'¥3.00')
+    assert.equal(await page.evaluate(()=>flashes.length),1)
+    await page.locator('.nt-privacy').click()
+    await page.locator('.nt-privacy[aria-pressed=true]:enabled').waitFor()
+    assert.equal(await page.locator('.nt-chip-int,.nt-chip-dec').count(),0)
+    assert(!await page.locator('.nt-chip').evaluateAll(nodes=>nodes.some(el=>/¥|3\.00/.test(el.outerHTML))))
+  },{salary:132480}) // December has 23 working days, 0.20 per second
+}))
+
+test('A03 low pay still crosses after eight identical readings and masking cancels playback',()=>harness(async(browser,url)=>{
+  await scenario(browser,url,async page=>{
+    await mountGlance(page,'zh','09:20:35')
+    const amount=page.locator('.nt-wrap .nt-chip-visible .nt-chip-value')
+    await page.locator('.nt-chip').click()
+    await page.locator('.nt-privacy:enabled').waitFor()
+    await page.evaluate(()=>{
+      const start=Element.prototype.animate
+      Element.prototype.animate=function(...args){
+        const anim=start.apply(this,args)
+        if(this.matches('.nt-chip-int')){
+          window.feedback=anim
+          anim.pause()
+        }
+        return anim
+      }
+    })
+    for(let i=0;i<8;i++){
+      await advanceChip(page,1000)
+      assert.equal(await amount.textContent(),'¥0.99')
+    }
+    await advanceChip(page,1000)
+    assert.equal(await amount.textContent(),'¥1.00')
+    assert.deepEqual(await page.evaluate(()=>flashes),[[false,180]])
+    assert.equal(await page.evaluate(()=>feedback.effect.getKeyframes().length),2)
+    await page.locator('.nt-privacy').click()
+    await page.locator('.nt-privacy[aria-pressed=true]:enabled').waitFor()
+    assert.equal(await page.evaluate(()=>feedback.playState),'idle')
+    assert(!await page.locator('.nt-wrap').evaluate(el=>/¥|1\.00/.test(el.outerHTML)))
+    await page.locator('.nt-privacy').click()
+    await amount.waitFor()
+    assert.equal(await page.evaluate(()=>flashes.length),1)
+  },{salary:530,mode:'mini'})
+}))
+
+test('A04 a short foreground recheck masks the chip before the next frame and skips the crossing',()=>harness(async(browser,url)=>{
+  await scenario(browser,url,async page=>{
+    await mountGlance(page,'zh','09:00:04')
+    await page.evaluate(()=>{
+      const get=IDBObjectStore.prototype.get
+      IDBObjectStore.prototype.get=function(...args){
+        const req=get.apply(this,args)
+        if(this.name==='config' && this.transaction.mode==='readwrite'){
+          IDBObjectStore.prototype.get=get
+          req.addEventListener('success',()=>{
+            const done=this.transaction.oncomplete
+            this.transaction.oncomplete=()=>{window.resumeRead=done}
+          })
+        }
+        return req
+      }
+      Object.defineProperty(document,'hidden',{configurable:true,value:true})
+      document.dispatchEvent(new Event('visibilitychange'))
+      at+=1000
+      delete document.hidden
+      document.dispatchEvent(new Event('visibilitychange'))
+    })
+    await page.waitForFunction(()=>window.resumeRead)
+    assert(!await page.locator('.nt-wrap').evaluate(el=>/¥|0\.80|1\.00/.test(el.outerHTML)))
+    await page.evaluate(()=>resumeRead())
+    await page.locator('.nt-chip-visible .nt-chip-int').waitFor()
+    assert.deepEqual(await page.evaluate(()=>flashes),[])
+  },{salary:132480,mode:'fun'})
+}))
+
+test('B05 full status moves to the next boundary without revealing pay or changing the other modes',()=>harness(async(browser,url)=>{
+  for(const lang of ['zh','en']) for(const theme of ['light','dark']) await scenario(browser,url,async page=>{
+    await mountGlance(page,lang,'11:59:01')
+    const chip=page.locator('.nt-wrap .nt-chip')
+    const badge=chip.locator('[data-field=status]')
+    const zh=lang==='zh'
+    assert.equal(await badge.textContent(),zh?'距午休 <1分':'Lunch in <1m')
+    assert((await chip.getAttribute('title')).includes(zh?'不到 1 分钟':'less than 1 minute'))
+    await advanceChip(page,59000)
+    assert.equal(await badge.textContent(),zh?'休息中 · 1小时后复工':'Back in 1h')
+    await advanceChip(page,3541000)
+    await chip.press('Enter')
+    await page.locator('[data-section=display]').click()
+    await page.locator('.nt-preview-chip').waitFor()
+    await page.emulateMedia({reducedMotion:'reduce'})
+    for(const [width,height] of [[310,390],[320,410],[360,780],[1366,768],[1920,1080]]) {
+      await page.setViewportSize({width,height})
+      await advanceChip(page,0)
+      const badges=page.locator('.nt-chip [data-field=status]')
+      assert.deepEqual(await badges.allTextContents(),Array(2).fill(zh?'休息中 · <1分后复工':'Back in <1m'))
+      assert(await badges.evaluateAll(nodes=>nodes.every(el=>el.scrollWidth<=el.clientWidth+1)))
+      assert(await page.locator('.nt-chip').evaluateAll(nodes=>nodes.every(el=>
+        !el.outerHTML.includes('¥') && el.getBoundingClientRect().right<=innerWidth+1 && scrollY===0)))
+    }
+    await advanceChip(page,59000)
+    assert.equal(await badge.textContent(),zh?'距下班 5小时':'End in 5h')
+    await advanceChip(page,18000000)
+    assert.equal(await badge.count(),0)
+    await chip.locator('[data-field=end]').waitFor()
+  },{hideMoney:true,theme})
+  for(const config of [{mode:'mini'},{mode:'fun'},{fields:{status:false}},{salary:'',onboard:'skipped'}]){
+    await scenario(browser,url,async page=>{
+      await mountGlance(page,'zh','12:30:00')
+      const chip=page.locator('.nt-wrap .nt-chip')
+      assert.equal(await chip.locator('[data-field=status]').count(),0)
+      assert(!/复工|距午休/.test(await chip.evaluate(el=>el.outerHTML)))
+      if(config.mode==='fun') assert.match(await chip.textContent(),/距离解放还有 5 小时 30 分/)
+      if(config.salary==='') {
+        assert.equal(await chip.locator('[data-field=setup]').count(),1)
+        assert(!/¥/.test(await chip.evaluate(el=>el.outerHTML)))
+      }
+    },config)
+  }
+}))
+
+test('B03 a narrow overnight badge keeps the service date and break time together',()=>harness(async(browser,url)=>{
+  await scenario(browser,url,async page=>{
+    await page.setViewportSize({width:310,height:390})
+    await page.evaluate(async()=>{
+      document.documentElement.lang='en'
+      const base=await timer.loadConfig(true)
+      const day={kind:'custom',intervals:[{start:'22:00',end:'01:00',endDayOffset:1},
+        {start:'01:30',end:'06:00',startDayOffset:1,endDayOffset:1}]}
+      await timer.commitPatch({overrides:{'2026-12-11':day}},base.revision,base)
+      at=Date.parse('2026-12-12T00:30:00+08:00')
+      mountTimer()
+    })
+    await page.locator('[data-field=serviceDate]').waitFor()
+    const badge=page.locator('[data-field=status]')
+    assert.equal(await badge.textContent(),'Break in 30m')
+    assert(await badge.evaluate(el=>el.scrollWidth<=el.clientWidth+1))
+  },{hideMoney:true})
+}))

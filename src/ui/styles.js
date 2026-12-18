@@ -28,6 +28,7 @@ export var CSS = [
   '.nt-chip-visible{overflow:hidden}',
   '.nt-chip-item{min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}',
   '.nt-chip-value{font-family:var(--nt-font-mono);font-weight:700;font-size:14px;font-variant-numeric:tabular-nums;color:var(--nt-ink)}',
+  '.nt-chip-dec{font-weight:500;color:var(--nt-ink-2)}',
   '.nt-chip--fun{background-color:var(--nt-paper-3);border-color:rgba(var(--nt-gold-rgb),.75);box-shadow:var(--nt-shadow-chip),inset 0 0 0 1px rgba(var(--nt-gold-rgb),.28);background-image:var(--nt-dot-grid);background-size:10px 10px}',
   '.nt-chip--fun .nt-chip-value{font-size:16px;font-weight:800;line-height:1.25}',
   '.nt-chip[data-density="compact"]{padding:2px 10px;min-height:26px;gap:7px;font-size:11.5px}',

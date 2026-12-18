@@ -17,9 +17,10 @@ import { nextClockTime } from '../core/reminder.js'
 import { timelineOf } from '../core/schedule.js'
 import { resolveTheme, systemPrefersDark } from '../host/theme.js'
 import { HISTORY_SIGNAL } from '../services/history-db.js'
-import { progressText, describeConflict, durTxt, estimateLabelKey, money } from './format.js'
+import { progressText, describeConflict, durTxt, estimateLabelKey, currency, money } from './format.js'
 import { overlayBottom, watchAnchor } from './layout.js'
 import { createLatestCallback } from './hooks/latest-callback.js'
+import { chipPhase } from './chip-phase.js'
 import { chipFields, createChip } from './components/chip.js'
 import { createDiagnostics } from './components/diagnostics.js'
 import { createEstimate } from './components/estimate.js'
@@ -79,6 +80,7 @@ export function createTimer(host, services) {
     const [historyError,setHistoryError] = React.useState(false)
     const historySchedule = React.useRef({ next:Infinity })
     const historyTick = React.useRef(() => {})
+    const feedbackEpoch = React.useRef(0)
     const clockSample = React.useRef(null)
     var bannerState = React.useState(null)
     var banner = bannerState[0]
@@ -217,6 +219,7 @@ export function createTimer(host, services) {
             visible && policy.expanded ? Math.floor(at/1000)*1000+1000 : Infinity, historySchedule.current.next, nextClockTime(at, policy.cfg, visible, policy.live, policy.trusted, localReminders, policy.channels()))
         },
         refresh: function (at, event) {
+          if (event || document.hidden) feedbackEpoch.current++
           if (document.visibilityState === 'visible') { setTick(at) }
           // A resume starts a new authoritative read. Its completion runs the first foreground check.
           if (!event || document.hidden) {
@@ -785,17 +788,23 @@ export function createTimer(host, services) {
 
     const estimateKey = estimateLabelKey(tl)
     const estimateTitle = estimateKey === 'chipShiftLabel' ? estimateKey : 'title'
+    const todayText = !moneyHidden && cfg.fields.amount ? currency(r.todayEarn) : undefined
+    const phase = trusted && !activity.key ? chipPhase(tl,r.status,tick) : null
+    const run = phase?.run != null && todayText ? serviceDate+'/'+phase.run : null
+    const phaseKind = cfg.mode === 'full' && cfg.fields.status ? phase?.kind : undefined
+    const phaseMinutes = phaseKind && phase.minutes
     var chipModel = React.useMemo(function () {
-      return chipFields(moneyHidden ? {...cfg,hideMoney:true} : cfg, r, statusKey, isSample, T, h, estimateKey)
+      return chipFields(moneyHidden ? {...cfg,hideMoney:true} : cfg, r, statusKey, isSample, T, h, estimateKey, { todayText, phaseKind, phaseMinutes })
     }, [cfg, moneyHidden, T, statusKey, isSample, estimateKey, r.status, r.netSec, r.incomeIssue,
       progressText(r), Math.floor(r.untilEnd / 60),
-      money(r.todayEarn), money(r.monthEarn), r.secPay])
+      phaseKind, phaseMinutes, todayText, money(r.monthEarn), r.secPay])
     const carried = tl.serviceDate && tl.start <= tick && tick < tl.end &&
       dateKey(new Date(tl.end)) !== tl.serviceDate
     if (carried && !activity.key) chipModel = { fixedCount: chipModel.fixedCount + 1, items: [
       { id: 'serviceDate', label: T('scheduleServiceDate', { date: tl.serviceDate }), className: 'nt-chip-progress',
         content: tl.serviceDate }, ...chipModel.items] }
     var chip = h(Chip, {
+      tick, run, epoch:feedbackEpoch.current,
       cfg: cfg, model: chipModel, T: T, anchorRef: chipRef, open: open,
       onClick: toggle, onKeyDown: onKeyDown
     })

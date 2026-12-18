@@ -172,7 +172,7 @@ var niumaClient = (() => {
       chipName: "\u725B\u9A6C\u8D39",
       chipPreview: "\u80F6\u56CA\u9884\u89C8",
       fieldPrivacyHint: "\u5173\u95ED\u9690\u85CF\u91D1\u989D\u540E\u53EF\u8C03\u6574\u91D1\u989D\u5B57\u6BB5\u3002",
-      statusHint: "\u5230\u70B9\u548C\u52A0\u73ED\u72B6\u6001\u59CB\u7EC8\u663E\u793A\u3002",
+      statusHint: "\u5DE5\u4F5C\u65F6\u5012\u6570\u81F3\u4F11\u606F\u6216\u4E0B\u73ED\uFF0C\u4F11\u606F\u65F6\u5012\u6570\u81F3\u590D\u5DE5\u3002\u5230\u70B9\u548C\u52A0\u73ED\u72B6\u6001\u59CB\u7EC8\u663E\u793A\u3002",
       remainHint: "\u4EC5\u8BA1\u5212\u4E0B\u73ED\u524D\u663E\u793A\u3002",
       rateHint: "\u4EC5\u5728\u5DE5\u4F5C\u65F6\u6BB5\u4E14\u53EF\u8BA1\u7B97\u65F6\u663E\u793A\u3002",
       panelReminder: "\u9762\u677F\u63D0\u9192\uFF1A{state}",
@@ -221,6 +221,11 @@ var niumaClient = (() => {
       chipToday: "\u4ECA\u65E5 {p}%",
       chipMonth: "\u672C\u6708\u7D2F\u8BA1\u9884\u4F30 {v}",
       title: "\u4ECA\u65E5\u6536\u5165\u9884\u4F30",
+      phaseLunch: "\u8DDD\u5348\u4F11 {t}",
+      phaseBreak: "\u8DDD\u4F11\u606F {t}",
+      phaseResume: "\u4F11\u606F\u4E2D \xB7 {t}\u540E\u590D\u5DE5",
+      phaseResumeLabel: "\u4F11\u606F\u4E2D\uFF0C{t}\u540E\u7EE7\u7EED\u5DE5\u4F5C",
+      phaseEnd: "\u8DDD\u4E0B\u73ED {t}",
       stWorking: "\u6253\u5DE5\u4E2D",
       stBreak: "\u5348\u4F11\u4E2D",
       stOff: "\u5DF2\u5230\u8BA1\u5212\u4E0B\u73ED\u65F6\u95F4",
@@ -552,7 +557,7 @@ var niumaClient = (() => {
       chipName: "Niuma Timer",
       chipPreview: "Capsule preview",
       fieldPrivacyHint: "Turn off Hide amounts to edit amount fields.",
-      statusHint: "Planned end and overtime status always appear.",
+      statusHint: "Counts down to a break, return or end. End and overtime status always appear.",
       remainHint: "Shown before the planned end time.",
       rateHint: "Shown during work hours when an estimate is available.",
       panelReminder: "In-app reminders: {state}",
@@ -601,6 +606,11 @@ var niumaClient = (() => {
       chipToday: "today {p}%",
       chipMonth: "Month-to-date est. {v}",
       title: "Estimated income today",
+      phaseLunch: "Lunch in {t}",
+      phaseBreak: "Break in {t}",
+      phaseResume: "Back in {t}",
+      phaseResumeLabel: "On break, back in {t}",
+      phaseEnd: "End in {t}",
       stWorking: "on the clock",
       stBreak: "lunch break",
       stOff: "Past planned end",
@@ -805,12 +815,12 @@ var niumaClient = (() => {
   function notificationPermission(environment = globalThis) {
     try {
       if (typeof environment.Notification === "function") {
-        var keys = {
+        var keys2 = {
           granted: "permissionGranted",
           default: "permissionDefault",
           denied: "permissionDenied"
         };
-        return keys[environment.Notification.permission] || "permissionUnavailable";
+        return keys2[environment.Notification.permission] || "permissionUnavailable";
       }
     } catch (e) {
     }
@@ -3029,8 +3039,8 @@ var niumaClient = (() => {
       receipts.set(key, receipt);
       return receipt;
     }
-    function settled(keys) {
-      for (const key of keys) {
+    function settled(keys2) {
+      for (const key of keys2) {
         pendingLedgerSync.delete(key);
         receipts.delete(key);
         leaseTokens.delete(key);
@@ -3119,9 +3129,9 @@ var niumaClient = (() => {
       if (ongoing.has(key)) return "busy";
       ongoing.add(key);
       const token = environment.crypto?.randomUUID?.() || Math.random().toString(36);
-      const keys = system ? [key] : [key, memoryKey(day, "system:" + kind)];
+      const keys2 = system ? [key] : [key, memoryKey(day, "system:" + kind)];
       const defer = () => {
-        for (const k of keys) if (receipts.has(k)) pendingLedgerSync.add(k);
+        for (const k of keys2) if (receipts.has(k)) pendingLedgerSync.add(k);
       };
       const validate = (latest) => !options.validate || options.validate(latest);
       let claim, delivered = false;
@@ -3135,7 +3145,7 @@ var niumaClient = (() => {
           const latest2 = await readCandidate();
           if (live() && sameReminder(candidate, latest2) && validate(latest2) && present(latest2)) {
             remember(day, kind, "queued");
-            if (!localReminders.has(keys[1])) remember(day, "system:" + kind, "notRequested");
+            if (!localReminders.has(keys2[1])) remember(day, "system:" + kind, "notRequested");
             defer();
           }
           return;
@@ -3159,14 +3169,14 @@ var niumaClient = (() => {
           delivered = system || Boolean(present(latest));
           return delivered;
         }, { live, granted: options.granted, notify: () => options.notify(latest) });
-        if (accepted === true) settled(keys.filter((k) => !pendingLedgerSync.has(k)));
+        if (accepted === true) settled(keys2.filter((k) => !pendingLedgerSync.has(k)));
         if (accepted === "presented") localReminders.add(key);
       } catch {
         defer();
         status(false);
         if (claim === true && epoch === db.generation()) {
           if (delivered) {
-            for (const k of keys) if (pendingLedgerSync.has(k)) leaseTokens.set(k, token);
+            for (const k of keys2) if (pendingLedgerSync.has(k)) leaseTokens.set(k, token);
             await syncPendingLedger(day, status, token);
           } else await updateLedger(day, channel, token, "release").catch(() => {
           });
@@ -4269,7 +4279,7 @@ var niumaClient = (() => {
   }
 
   // src/version.js
-  var CLIENT_VERSION = "1.13.4";
+  var CLIENT_VERSION = "1.14.0";
 
   // src/host/theme.js
   function systemPrefersDark() {
@@ -4435,11 +4445,89 @@ var niumaClient = (() => {
     };
   }
 
+  // src/ui/chip-phase.js
+  function chipPhase(tl, status, tick) {
+    if (tl.scheduleIssue || status !== "working" && status !== "break") return null;
+    const roster = Boolean(tl.serviceDate);
+    const now = roster ? tick : tl.nowSec;
+    const end = roster ? tl.end : tl.endSec;
+    let target;
+    if (status === "break") {
+      target = roster ? tl.segments.find((s) => s.start > now)?.start : tl.beSec;
+      if (!(target < end)) return null;
+    } else if (roster) {
+      let i = tl.segments.findIndex((s) => s.start <= now && now < s.end);
+      if (i < 0) return null;
+      while (tl.segments[i + 1]?.start === tl.segments[i].end) i++;
+      target = tl.segments[i].end;
+    } else {
+      target = tl.hasBreak && now < tl.bsSec ? tl.bsSec : end;
+    }
+    const seconds = (target - now) / (roster ? 1e3 : 1);
+    if (!Number.isFinite(seconds) || seconds <= 0 || !(target <= end)) return null;
+    const kind = status === "break" ? "resume" : target === end ? "end" : !roster || tl.simple ? "lunch" : "break";
+    return { kind, minutes: Math.floor(seconds / 60), run: status === "working" ? target : null };
+  }
+  var keys = { lunch: "phaseLunch", break: "phaseBreak", resume: "phaseResume", end: "phaseEnd" };
+  function phaseBadge(kind, minutes, T) {
+    const hours = Math.floor(minutes / 60);
+    const rest = minutes % 60;
+    const compact = minutes === 0 ? "<1" + T("unitM") : [
+      hours && hours + T("unitH"),
+      rest && rest + T("unitM")
+    ].filter(Boolean).join(" ");
+    const content = T(keys[kind], { t: compact });
+    const label = T(
+      kind === "resume" ? "phaseResumeLabel" : kind === "end" ? "remain" : keys[kind],
+      { t: countdownTxt(minutes * 60, T) }
+    );
+    return { content, label };
+  }
+
   // src/ui/components/chip.js
-  function chipFields(cfg, result, statusKey, isSample, T, h, estimateKey = "chipLabel") {
+  function splitAmount(text) {
+    const point = text.lastIndexOf(".");
+    if (point < 0) return null;
+    const integer = text.slice(0, point);
+    return { integer, decimal: text.slice(point), whole: BigInt(integer.slice(1).replace(/,/g, "")) };
+  }
+  function useAmountFeedback(React, row, whole, { tick, run, epoch, cfg }) {
+    const last = React.useRef(null);
+    React.useLayoutEffect(() => {
+      const prev = last.current;
+      if (run == null || whole == null || document.hidden) {
+        last.current = null;
+        return;
+      }
+      last.current = { tick, whole, run, epoch, cfg };
+      if (!prev || prev.epoch !== epoch || prev.cfg !== cfg || prev.run !== run || tick <= prev.tick || tick - prev.tick > 2e3 || whole <= prev.whole) return;
+      const node = row.current?.querySelector(".nt-chip-int");
+      if (!node?.animate || !window.matchMedia) return;
+      const reduced = window.matchMedia("(prefers-reduced-motion: reduce)");
+      if (reduced.matches) return;
+      let animation;
+      try {
+        animation = node.animate([
+          { backgroundColor: "var(--nt-hl-bg)" },
+          { backgroundColor: "transparent" }
+        ], { duration: 180, easing: "ease-out" });
+      } catch {
+        return;
+      }
+      const stop = () => animation.cancel();
+      reduced.addEventListener?.("change", stop);
+      document.addEventListener("visibilitychange", stop);
+      return () => {
+        reduced.removeEventListener?.("change", stop);
+        document.removeEventListener("visibilitychange", stop);
+        stop();
+      };
+    }, [tick, whole, run, epoch, cfg, row]);
+  }
+  function chipFields(cfg, result, statusKey, isSample, T, h, estimateKey = "chipLabel", { todayText, phaseKind, phaseMinutes } = {}) {
     var items = [];
-    function add(id, label, className, content) {
-      items.push({ id, label, className, content: content || label });
+    function add(id, label, className, content, whole) {
+      items.push({ id, label, className, content: content || label, whole });
     }
     const activity = ["otActive", "otReview"].includes(statusKey);
     if (activity) add("activity", T(statusKey), "nt-chip-badge nt-activity");
@@ -4464,14 +4552,23 @@ var niumaClient = (() => {
         return;
       }
       if (id === "amount") {
+        const text = todayText ?? currency(result.todayEarn);
+        const parts = splitAmount(text);
+        const value = parts ? [
+          h("span", { key: "integer", className: "nt-chip-int" }, parts.integer),
+          h("span", { key: "decimal", className: "nt-chip-dec" }, parts.decimal)
+        ] : text;
         add(
           id,
-          T(estimateKey) + " " + currency(result.todayEarn),
+          T(estimateKey) + " " + text,
           "",
-          [T(estimateKey) + " ", h("b", { key: "value", className: "nt-chip-value" }, currency(result.todayEarn))]
+          [T(estimateKey) + " ", h("b", { key: "value", className: "nt-chip-value" }, value)],
+          parts?.whole
         );
       } else if (!activity && id === "status" && result.status !== "off") {
-        add(id, T(statusKey), "nt-chip-badge" + (result.status === "break" ? " red" : result.status === "working" ? "" : " grey"));
+        const badge = phaseKind ? phaseBadge(phaseKind, phaseMinutes, T) : null;
+        const tone = result.status === "break" ? " red" : result.status === "working" ? "" : " grey";
+        add(id, badge?.label ?? T(statusKey), "nt-chip-badge" + tone, badge?.content);
       } else if (id === "progress" && progressText(result) !== null) {
         var pct = progressText(result);
         add(
@@ -4507,7 +4604,7 @@ var niumaClient = (() => {
       var widthState = React.useState(Infinity);
       var count = widthState[0];
       var setCount = widthState[1];
-      var keys = items.map(function(item) {
+      var keys2 = items.map(function(item) {
         return item.id;
       }).join(",");
       React.useLayoutEffect(function() {
@@ -4603,8 +4700,9 @@ var niumaClient = (() => {
         return function() {
           window.removeEventListener("resize", onResize);
         };
-      }, [keys, fixedCount, props.preview, report]);
+      }, [keys2, fixedCount, props.preview, report]);
       var visible = items.slice(0, count);
+      useAmountFeedback(React, visibleRef, visible.find((item) => item.id === "amount")?.whole, props);
       var labels = [props.T("chipName")].concat(visible.map(function(item) {
         return item.label;
       }).filter(function(label2) {
@@ -6058,8 +6156,8 @@ var niumaClient = (() => {
         setView(value);
         resetSelection();
       }
-      async function apply(keys, kind2) {
-        if (!await props.onSet(keys, kind2)) {
+      async function apply(keys2, kind2) {
+        if (!await props.onSet(keys2, kind2)) {
           return false;
         }
         resetSelection();
@@ -6880,6 +6978,7 @@ var niumaClient = (() => {
       const historySchedule = React.useRef({ next: Infinity });
       const historyTick = React.useRef(() => {
       });
+      const feedbackEpoch = React.useRef(0);
       const clockSample = React.useRef(null);
       var bannerState = React.useState(null);
       var banner = bannerState[0];
@@ -7047,6 +7146,7 @@ var niumaClient = (() => {
             );
           },
           refresh: function(at, event) {
+            if (event || document.hidden) feedbackEpoch.current++;
             if (document.visibilityState === "visible") {
               setTick(at);
             }
@@ -7500,11 +7600,11 @@ var niumaClient = (() => {
         setErr("");
         setSavedFlag(false);
       }, [setErr, setSavedFlag]);
-      const setDayTypes = useLatestCallback(function(keys, kind, typing = false) {
-        const affected = keys.filter((key) => Object.hasOwn(draftRef.current.dates || {}, key));
+      const setDayTypes = useLatestCallback(function(keys2, kind, typing = false) {
+        const affected = keys2.filter((key) => Object.hasOwn(draftRef.current.dates || {}, key));
         if (!typing && affected.length && !window.confirm(T("draftReplace", { dates: affected.join(", ") }))) return false;
         const value = typeof kind === "string" ? { kind } : kind;
-        setDraft((old) => ({ ...old, dates: { ...old.dates, ...Object.fromEntries(keys.map((key) => [key, value])) } }));
+        setDraft((old) => ({ ...old, dates: { ...old.dates, ...Object.fromEntries(keys2.map((key) => [key, value])) } }));
         onEdit();
         return true;
       });
@@ -7750,8 +7850,13 @@ var niumaClient = (() => {
       }
       const estimateKey = estimateLabelKey(tl);
       const estimateTitle = estimateKey === "chipShiftLabel" ? estimateKey : "title";
+      const todayText = !moneyHidden && cfg.fields.amount ? currency(r.todayEarn) : void 0;
+      const phase = trusted && !activity.key ? chipPhase(tl, r.status, tick) : null;
+      const run = phase?.run != null && todayText ? serviceDate + "/" + phase.run : null;
+      const phaseKind = cfg.mode === "full" && cfg.fields.status ? phase?.kind : void 0;
+      const phaseMinutes = phaseKind && phase.minutes;
       var chipModel = React.useMemo(function() {
-        return chipFields(moneyHidden ? { ...cfg, hideMoney: true } : cfg, r, statusKey, isSample, T, h, estimateKey);
+        return chipFields(moneyHidden ? { ...cfg, hideMoney: true } : cfg, r, statusKey, isSample, T, h, estimateKey, { todayText, phaseKind, phaseMinutes });
       }, [
         cfg,
         moneyHidden,
@@ -7764,7 +7869,9 @@ var niumaClient = (() => {
         r.incomeIssue,
         progressText(r),
         Math.floor(r.untilEnd / 60),
-        money(r.todayEarn),
+        phaseKind,
+        phaseMinutes,
+        todayText,
         money(r.monthEarn),
         r.secPay
       ]);
@@ -7779,6 +7886,9 @@ var niumaClient = (() => {
         ...chipModel.items
       ] };
       var chip = h(Chip, {
+        tick,
+        run,
+        epoch: feedbackEpoch.current,
         cfg,
         model: chipModel,
         T,
@@ -8081,6 +8191,7 @@ var niumaClient = (() => {
     ".nt-chip-visible{overflow:hidden}",
     ".nt-chip-item{min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}",
     ".nt-chip-value{font-family:var(--nt-font-mono);font-weight:700;font-size:14px;font-variant-numeric:tabular-nums;color:var(--nt-ink)}",
+    ".nt-chip-dec{font-weight:500;color:var(--nt-ink-2)}",
     ".nt-chip--fun{background-color:var(--nt-paper-3);border-color:rgba(var(--nt-gold-rgb),.75);box-shadow:var(--nt-shadow-chip),inset 0 0 0 1px rgba(var(--nt-gold-rgb),.28);background-image:var(--nt-dot-grid);background-size:10px 10px}",
     ".nt-chip--fun .nt-chip-value{font-size:16px;font-weight:800;line-height:1.25}",
     '.nt-chip[data-density="compact"]{padding:2px 10px;min-height:26px;gap:7px;font-size:11.5px}',

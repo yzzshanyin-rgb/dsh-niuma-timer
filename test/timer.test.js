@@ -556,6 +556,14 @@ test('medium stationery: paper texture preserves stamp, highlight, day and progr
       check(color+' stamp',rgb(color+'-ink'),mix(rgb(color),rgb('paper'),tint),4.5)
     }
     const white = [255,255,255]
+    assert.match(CSS,/\.nt-chip-dec\{[^}]*color:var\(--nt-ink-2\)/)
+    for (const bg of [rgb('paper-2'),rgb('paper-3'),rgb('hover'),panel(white),panel([0,0,0])]) {
+      for (const surface of [bg,dots(bg)]) {
+        check('chip decimals',rgb('ink-2'),surface,4.5)
+        check('chip integer',rgb('ink'),surface,4.5)
+        check('chip integer feedback',rgb('ink'),highlight(surface),4.5)
+      }
+    }
     const edgeAlpha = Number(theme.match(/--nt-timeline-edge:rgba\(var\(--nt-line-rgb\),([.0-9]+)/)[1])
     const edge = mix(rgb('line'),rgb('timeline-bg'),edgeAlpha)
     check('timeline edge',rgb('green'),edge,3)

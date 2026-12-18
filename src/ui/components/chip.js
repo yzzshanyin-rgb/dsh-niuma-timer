@@ -1,11 +1,53 @@
 import { CHIP_FIELDS, MONEY_FIELDS } from '../../core/config.js'
+import { phaseBadge } from '../chip-phase.js'
 import { countdownTxt, currency, money, progressText } from '../format.js'
 import { guardLayout, layoutContainer, layoutItems, observeLayout } from '../layout.js'
 
-export function chipFields(cfg, result, statusKey, isSample, T, h, estimateKey = 'chipLabel') {
+export function splitAmount(text) {
+  const point = text.lastIndexOf('.')
+  if (point < 0) return null
+  const integer = text.slice(0,point)
+  return { integer, decimal:text.slice(point), whole:BigInt(integer.slice(1).replace(/,/g,'')) }
+}
+
+// Sample even when rounded text did not change. Never animate a hidden or preview row.
+function useAmountFeedback(React, row, whole, { tick, run, epoch, cfg }) {
+  const last = React.useRef(null)
+  React.useLayoutEffect(() => {
+    const prev = last.current
+    if (run == null || whole == null || document.hidden) {
+      last.current = null
+      return
+    }
+    last.current = { tick, whole, run, epoch, cfg }
+    if (!prev || prev.epoch !== epoch || prev.cfg !== cfg || prev.run !== run ||
+        tick <= prev.tick || tick - prev.tick > 2000 || whole <= prev.whole) return
+
+    const node = row.current?.querySelector('.nt-chip-int')
+    if (!node?.animate || !window.matchMedia) return
+    const reduced = window.matchMedia('(prefers-reduced-motion: reduce)')
+    if (reduced.matches) return
+    let animation
+    try {
+      animation = node.animate([
+        { backgroundColor:'var(--nt-hl-bg)' }, { backgroundColor:'transparent' }
+      ], { duration:180, easing:'ease-out' })
+    } catch { return } // Optional Web Animations support.
+    const stop = () => animation.cancel()
+    reduced.addEventListener?.('change',stop)
+    document.addEventListener('visibilitychange',stop)
+    return () => {
+      reduced.removeEventListener?.('change',stop)
+      document.removeEventListener('visibilitychange',stop)
+      stop()
+    }
+  }, [tick, whole, run, epoch, cfg, row])
+}
+
+export function chipFields(cfg, result, statusKey, isSample, T, h, estimateKey = 'chipLabel', { todayText, phaseKind, phaseMinutes } = {}) {
   var items = []
-  function add(id, label, className, content) {
-    items.push({ id: id, label: label, className: className, content: content || label })
+  function add(id, label, className, content, whole) {
+    items.push({ id, label, className, content: content || label, whole })
   }
   const activity = ['otActive','otReview'].includes(statusKey)
   if (activity) add('activity',T(statusKey),'nt-chip-badge nt-activity')
@@ -26,10 +68,18 @@ export function chipFields(cfg, result, statusKey, isSample, T, h, estimateKey =
   priority.forEach(function (id) {
     if (enabled.indexOf(id) < 0) { return }
     if (id === 'amount') {
-      add(id, T(estimateKey) + ' ' + currency(result.todayEarn), '',
-        [T(estimateKey) + ' ', h('b', { key: 'value', className: 'nt-chip-value' }, currency(result.todayEarn))])
+      const text = todayText ?? currency(result.todayEarn)
+      const parts = splitAmount(text)
+      const value = parts ? [
+        h('span',{key:'integer',className:'nt-chip-int'},parts.integer),
+        h('span',{key:'decimal',className:'nt-chip-dec'},parts.decimal)
+      ] : text
+      add(id, T(estimateKey) + ' ' + text, '',
+        [T(estimateKey) + ' ', h('b', { key:'value', className:'nt-chip-value' }, value)], parts?.whole)
     } else if (!activity && id === 'status' && result.status !== 'off') {
-      add(id, T(statusKey), 'nt-chip-badge' + (result.status === 'break' ? ' red' : result.status === 'working' ? '' : ' grey'))
+      const badge = phaseKind ? phaseBadge(phaseKind,phaseMinutes,T) : null
+      const tone = result.status === 'break' ? ' red' : result.status === 'working' ? '' : ' grey'
+      add(id, badge?.label ?? T(statusKey), 'nt-chip-badge' + tone, badge?.content)
     } else if (id === 'progress' && progressText(result) !== null) {
       var pct = progressText(result)
       add(id, T('chipToday', { p: pct }), 'nt-chip-progress',
@@ -138,6 +188,7 @@ export function createChip({ React, h }, layoutDiagnostics) {
     }, [keys, fixedCount, props.preview, report])
 
     var visible = items.slice(0, count)
+    useAmountFeedback(React,visibleRef,visible.find(item=>item.id==='amount')?.whole,props)
     var labels = [props.T('chipName')].concat(visible.map(function (item) { return item.label })
       .filter(function (label) { return label && label !== props.T('chipName') }))
     var label = labels.join(' · ')
