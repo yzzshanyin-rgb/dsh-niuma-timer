@@ -18,7 +18,7 @@ var DEFAULTS = {
   hidden: false,       // 一键隐藏胶囊（留一个极小的恢复点）
   place: 'center',     // 'left' | 'center' | 'right'
   density: 'cozy',     // 'compact' | 'cozy'
-  // ---- 外观主题：'auto'（跟随系统）| 'light' | 'dark' ----
+  // ---- 外观主题：'auto'（跟随系统）| 'light' | 'dark' | 'mecha' ----
   theme: 'auto',
   fields: {
     amount: true,
@@ -52,7 +52,7 @@ export var FIELD_HINTS = { status: 'statusHint', remain: 'remainHint', rate: 'ra
 export var MONEY_FIELDS = ['amount', 'month', 'rate']
 export var PLACES = ['left', 'center', 'right']
 export var DENSITIES = ['compact', 'cozy']
-export var THEMES = ['auto', 'light', 'dark']
+export var THEMES = ['auto', 'light', 'dark', 'mecha']
 export var LEADS = [5, 10, 15, 30]
 var ONBOARD = ['none', 'done', 'skipped']
 var OV_KINDS = ['work', 'rest']

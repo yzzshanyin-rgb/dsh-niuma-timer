@@ -660,7 +660,7 @@ export function createTimer(host, services) {
       if (patch.hidden === true) { return changeChipVisibility(true) }
       return saveChange(patch, snapshot, null, function () {
         if ('theme' in patch) {
-          showToast(T(patch.theme === 'dark' ? 'fbThemeDark' : patch.theme === 'light' ? 'fbThemeLight' : 'fbThemeAuto'))
+          showToast(T(patch.theme === 'mecha' ? 'fbThemeMecha' : patch.theme === 'dark' ? 'fbThemeDark' : patch.theme === 'light' ? 'fbThemeLight' : 'fbThemeAuto'))
         } else if ('mode' in patch) {
           showToast(T(patch.mode === 'mini' ? 'fbModeMini' : patch.mode === 'fun' ? 'fbModeFun' : 'fbModeFull'))
         }

@@ -3,7 +3,8 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import vm from 'node:vm'
 
-import { cloneDefaults, validateDraft as validate } from '../src/core/config.js'
+import { cloneDefaults, configSnapshot, mergeCfg, THEMES, validateDraft as validate } from '../src/core/config.js'
+import { resolveTheme } from '../src/host/theme.js'
 import { dateKey, validDateKey } from '../src/core/date.js'
 import { compute } from '../src/core/income.js'
 import { overtimeIsValid, scheduleSignature } from '../src/core/overtime.js'
@@ -439,7 +440,7 @@ function luminance(color) {
 
 test('text and boundary tokens meet audited contrast thresholds', () => {
   const themes = CSS.split('\n').filter(line => line.includes('--nt-paper:'))
-  assert.equal(themes.length, 2)
+  assert.equal(themes.length, 3)
   for (const theme of themes) {
     const tokens = Object.fromEntries([...theme.matchAll(/--nt-([\w-]+):#([a-f\d]{6})/gi)].map(match => [match[1], match[2]]))
     for (const bg of ['paper','paper-2','paper-3']) {
@@ -476,9 +477,9 @@ test('badges and secondary text meet contrast on composited backgrounds', () => 
   }
 })
 
-test('UI-T01–03 solid actions, progress and focus contrast in both themes', () => {
+test('UI-T01–03 solid actions, progress and focus contrast in all themes', () => {
   const themes = CSS.split('\n').filter(line => line.includes('--nt-paper:'))
-  assert.equal(themes.length, 2)
+  assert.equal(themes.length, 3)
   for (const theme of themes) {
     const tokens = Object.fromEntries([...theme.matchAll(/--nt-([\w-]+):#([A-F\d]{6})/g)].map(m => [m[1],m[2]]))
     for (const [front,back,minimum] of [['gold-ink','gold',8],['green','progress-bg',3],['focus','paper',3]]) {
@@ -488,6 +489,7 @@ test('UI-T01–03 solid actions, progress and focus contrast in both themes', ()
     }
   }
   assert(!CSS.includes('\n[data-nt="dark"]{'))
+  assert(!CSS.includes('\n[data-nt="mecha"]{'))
   assert.match(CSS,/\.nt-chip-track\{[^}]*background:var\(--nt-progress-bg\)/)
 })
 
@@ -536,7 +538,8 @@ test('medium stationery: paper texture preserves stamp, highlight, day and progr
     assert(ratio >= minimum, label+' contrast '+ratio.toFixed(2))
   }
   const themes = CSS.split('\n').filter(line => line.includes('--nt-paper:'))
-  assert.equal(themes.flatMap(line => line.match(/#[A-F0-9]{6}/g)).length,65)
+  assert.equal(themes.length, 3)
+  assert.equal(themes.slice(0,2).flatMap(line => line.match(/#[A-F0-9]{6}/g)).length,65)
   const cardAlpha = Number(CSS.match(/\.nt-card,\.nt-tl,[^}]+background:rgba\(var\(--nt-card-rgb\),([.0-9]+)/)[1])
   const stripe = selector => Number(CSS.split('\n').find(line => line.startsWith(selector+'{'))
     .match(/rgba\(255,255,255,([.0-9]+)\)/)[1])
@@ -606,4 +609,31 @@ test('stationery audit: preview, sample and feedback text stay legible over dott
     check('.nt-sample',mix('orange',tint('.nt-sample','orange')))
     for (const text of ['.nt-hint','.nt-err']) check(text,rgb('paper'))
   }
+})
+
+test('mecha theme: config, theme resolver, locales and scoped cockpit contrast', () => {
+  assert.deepEqual(THEMES, ['auto', 'light', 'dark', 'mecha'])
+  assert.equal(resolveTheme('mecha', false), 'mecha')
+  assert.equal(resolveTheme('mecha', true), 'mecha')
+  assert.equal(resolveTheme('auto', false), 'light')
+  assert.equal(resolveTheme('auto', true), 'dark')
+  const merged = mergeCfg(cloneDefaults(), { theme: 'mecha' })
+  assert.equal(merged.theme, 'mecha')
+  const snap = configSnapshot({ ...cloneDefaults(), onboard: 'done', theme: 'mecha' }, 2, null, new Date(2026, 11, 2))
+  assert.equal(snap.state, 'valid')
+  assert.equal(snap.cfg.theme, 'mecha')
+  for (const lang of ['zh', 'en']) {
+    assert(tr(lang, 'themeMecha'))
+    assert(tr(lang, 'fbThemeMecha'))
+  }
+  const mecha = CSS.split('\n').find(line => line.includes('[data-nt="mecha"]{color-scheme:dark;'))
+  assert(mecha, 'mecha theme token line missing')
+  assert.match(CSS, /\[data-nt="mecha"\] \.nt-hero::before\{/)
+  assert.match(CSS, /\[data-nt="mecha"\] \.nt-hero-top\{/)
+  assert.match(CSS, /\[data-nt="mecha"\] \.nt-fill\{[^}]*#FF7A2F/)
+  // Active mecha section button text (#FFF3E6) on dark warm-orange glass tint must remain >= 4.5:1.
+  const mix = (fg, bg, a) => fg.map((v,i) => v*a + bg[i]*(1-a))
+  const tabBg = mix([255,107,26], [23,27,34], 0.28)
+  const [lo, hi] = [[255,243,230], tabBg].map(luminance).sort((a,b) => a - b)
+  assert((hi + 0.05) / (lo + 0.05) >= 4.5, 'mecha active tab contrast')
 })

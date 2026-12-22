@@ -195,7 +195,7 @@ export function createSettings({ React, h, notificationPermission, systemNotify 
             T: T,
             label: T('themeLabel'),
             value: cfg.theme,
-            options: [['auto', 'themeAuto'], ['light', 'themeLight'], ['dark', 'themeDark']],
+            options: [['auto', 'themeAuto'], ['light', 'themeLight'], ['dark', 'themeDark'], ['mecha', 'themeMecha']],
             onChange: function (v) { onChange({ theme: v }) }
           })
         ),
