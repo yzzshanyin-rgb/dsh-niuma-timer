@@ -630,10 +630,11 @@ test('mecha theme: config, theme resolver, locales and scoped cockpit contrast',
   assert(mecha, 'mecha theme token line missing')
   assert.match(CSS, /\[data-nt="mecha"\] \.nt-hero::before\{/)
   assert.match(CSS, /\[data-nt="mecha"\] \.nt-hero-top\{/)
-  assert.match(CSS, /\[data-nt="mecha"\] \.nt-fill\{[^}]*#FF7A2F/)
-  // Active mecha section button text (#FFF3E6) on dark warm-orange glass tint must remain >= 4.5:1.
+  assert.match(CSS, /\[data-nt="mecha"\] \.nt-fill\{[^}]*#FF731F/)
+  assert.match(CSS, /\[data-nt="mecha"\] :is\(\.nt-card,\.nt-tl,\.nt-meta,\.nt-sect,[^}]*clip-path:polygon\(12px 0/)
+  // Active mecha section button text (#FFF4E8) on dark warm-orange glass tint must remain >= 4.5:1.
   const mix = (fg, bg, a) => fg.map((v,i) => v*a + bg[i]*(1-a))
-  const tabBg = mix([255,107,26], [23,27,34], 0.28)
-  const [lo, hi] = [[255,243,230], tabBg].map(luminance).sort((a,b) => a - b)
+  const tabBg = mix([255,96,20], [28,33,42], 0.32)
+  const [lo, hi] = [[255,244,232], tabBg].map(luminance).sort((a,b) => a - b)
   assert((hi + 0.05) / (lo + 0.05) >= 4.5, 'mecha active tab contrast')
 })
