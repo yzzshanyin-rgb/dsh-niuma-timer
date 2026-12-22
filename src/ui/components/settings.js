@@ -285,17 +285,18 @@ export function createSettings({ React, h, notificationPermission, systemNotify 
     var permission = notificationPermission()
 
     function testReminder() {
+      props.onTestBanner?.(T('testMessage'))
       var current = notificationPermission()
       if (current !== 'permissionGranted') {
-        setTest({ key: 'testUnavailable', permission: current })
+        setTest({ title: 'testTitlePanelOnly', key: 'testUnavailable', permission: current })
         return
       }
-      var result = { key: 'testRequested' }
+      var result = { title: 'testTitleRequested', key: 'testRequested' }
       setTest(result)
       var sent = systemNotify(T('notifyTitle'), T('testMessage'), 'test', function () {
-        setTest(function (previous) { return previous === result ? { key: 'testFailed' } : previous })
+        setTest(function (previous) { return previous === result ? { title: 'testTitleFailed', key: 'testFailed' } : previous })
       })
-      if (!sent) { setTest({ key: 'testFailed' }) }
+      if (!sent) { setTest({ title: 'testTitleFailed', key: 'testFailed' }) }
     }
 
     function patch(part) { props.onChange({ notify: part }) }
@@ -356,7 +357,7 @@ export function createSettings({ React, h, notificationPermission, systemNotify 
           h('button', { className: 'nt-btn', type: 'button', onClick: testReminder }, T('testReminder'))),
         h('p', { className: 'nt-note', style: { marginBottom: '0' } }, T('notifyNote'), ' ', T('reminderAvailability')),
         h('div', { role: 'status', 'aria-atomic': 'true' }, test ? h('div', { className: 'nt-pv' },
-          h('strong', null, T('testMessage')),
+          h('strong', null, T(test.title)),
           h('p', { className: 'nt-note' }, T(test.key, { state: test.permission ? T(test.permission) : '' }))) : null))
     )
   })

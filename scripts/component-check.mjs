@@ -1794,3 +1794,109 @@ test('mecha theme: selection, persistence, 320x410 bilingual layout, privacy and
     assert.equal(await page.evaluate(()=>flashes.length),1)
   },{salary:132480,theme:'mecha',density:'compact'})
 }))
+
+test('P1-1 switching to and from mecha theme re-fits visible chip fields without clipping',()=>harness(async(browser,url)=>{
+  await scenario(browser,url,async page=>{
+    const errors=[]
+    page.on('pageerror',err=>errors.push(err.message))
+    await page.setViewportSize({width:568,height:780})
+    await mountGlance(page,'zh','10:00:00')
+    const measure=()=>page.evaluate(()=>{
+      const chip=document.querySelector('.nt-wrap .nt-chip')
+      const visible=[...document.querySelectorAll('.nt-wrap .nt-chip-visible > *')]
+      return {
+        nt:document.querySelector('.nt-wrap').dataset.nt,
+        shown:visible.length,
+        chipW:chip.getBoundingClientRect().width,
+        clipped:visible.filter(el=>el.scrollWidth>el.clientWidth+0.5).map(el=>[el.className,el.clientWidth,el.scrollWidth])
+      }
+    })
+    const before=await measure()
+    assert.equal(before.nt,'dark')
+    assert.equal(before.shown,6)
+    assert.deepEqual(before.clipped,[])
+    await page.locator('.nt-wrap .nt-chip').click()
+    await page.locator('[data-section=display]').click()
+    const themeSeg=page.locator('.nt-seg').first()
+    await themeSeg.locator('button').nth(3).click()
+    await page.locator('.nt-wrap[data-nt=mecha]').waitFor()
+    await page.waitForFunction(()=>document.querySelectorAll('.nt-wrap .nt-chip-visible > *').length===5)
+    const mecha=await measure()
+    assert.equal(mecha.nt,'mecha')
+    assert.equal(mecha.shown,5)
+    assert(mecha.chipW<before.chipW,`expected shrunk chip width (${mecha.chipW} < ${before.chipW})`)
+    assert.deepEqual(mecha.clipped,[])
+    await themeSeg.locator('button').nth(2).click()
+    await page.locator('.nt-wrap[data-nt=dark]').waitFor()
+    await page.waitForFunction(()=>document.querySelectorAll('.nt-wrap .nt-chip-visible > *').length===6)
+    const restored=await measure()
+    assert.equal(restored.nt,'dark')
+    assert.equal(restored.shown,6)
+    assert.deepEqual(restored.clipped,[])
+    assert.deepEqual(errors,[])
+  },{salary:12000,theme:'dark',fields:{amount:true,month:true,rate:true,status:true,progress:true}})
+}))
+
+test('P1-2 test reminder renders an isolated in-app test banner and accurate failure feedback',()=>harness(async(browser,url)=>{
+  // Denied permission: displays real test .nt-reminder without overwriting a formal due reminder or writing ledger.
+  await scenario(browser,url,async page=>{
+    await page.evaluate(()=>{
+      window.Notification=class MockNotification{ static permission='denied' }
+      document.documentElement.lang='zh'
+      at=Date.parse('2026-12-11T18:01:00+08:00')
+      mountTimer()
+    })
+    const reminder=page.locator('.nt-reminder')
+    await reminder.waitFor({timeout:2000})
+    assert.match(await reminder.innerText(),/到计划下班时间了/)
+    await page.locator('.nt-wrap .nt-chip').click()
+    await page.locator('[data-section=notify]').click()
+    await page.locator('.nt-notify-state button').click()
+    await page.waitForFunction(()=>document.querySelector('.nt-reminder')?.textContent?.includes('测试提醒'))
+    assert.match(await reminder.innerText(),/测试提醒 · 面板测试横幅/)
+    const statusText=await page.locator('.nt-notify-state [role=status]').innerText()
+    assert.match(statusText,/测试结果 · 已显示面板测试横幅/)
+    assert.match(statusText,/本次仅显示面板测试横幅。系统通知：已阻止。/)
+    assert(!statusText.includes('下班提醒显示正常'))
+    const ledgerKeys=await page.evaluate(()=>transact(s=>{
+      const req=s('fired').getAllKeys()
+      return ()=>req.result
+    },'dsh-niuma-timer.reminders'))
+    assert(!ledgerKeys.some(key=>String(key).includes('test')))
+    await page.locator('.nt-reminder-x').click()
+    await page.waitForFunction(()=>document.querySelector('.nt-reminder')?.textContent?.includes('到计划下班时间了'))
+    assert.match(await reminder.innerText(),/到计划下班时间了/)
+  },{salary:12000,notify:{atEnd:true}})
+
+  // Granted permission + onerror: displays real test banner and updates heading to failure without contradiction.
+  await scenario(browser,url,async page=>{
+    await page.evaluate(()=>{
+      window.Notification=class MockNotification{
+        static permission='granted'
+        constructor(){ setTimeout(()=>{ if(this.onerror) this.onerror(new Event('error')) },20) }
+      }
+      document.documentElement.lang='zh'
+      at=Date.parse('2026-12-11T10:00:00+08:00')
+      mountTimer()
+    })
+    await page.locator('.nt-wrap .nt-chip').waitFor()
+    await page.locator('.nt-wrap .nt-chip').click()
+    await page.locator('[data-section=notify]').click()
+    await page.locator('.nt-notify-state button').click()
+    const reminder=page.locator('.nt-reminder')
+    await reminder.waitFor({timeout:2000})
+    assert.match(await reminder.innerText(),/测试提醒 · 面板测试横幅/)
+    await page.waitForFunction(()=>document.querySelector('.nt-notify-state [role=status] strong')?.textContent?.includes('系统通知发送失败'))
+    const statusText=await page.locator('.nt-notify-state [role=status]').innerText()
+    assert.match(statusText,/测试结果 · 系统通知发送失败/)
+    assert.match(statusText,/系统通知发送失败，面板测试横幅已显示。/)
+    assert(!statusText.includes('下班提醒显示正常'))
+    const ledgerCount=await page.evaluate(()=>transact(s=>{
+      const req=s('fired').count()
+      return ()=>req.result
+    },'dsh-niuma-timer.reminders'))
+    assert.equal(ledgerCount,0)
+    await page.locator('.nt-reminder-x').click()
+    assert.equal(await reminder.count(),0)
+  },{salary:12000})
+}))

@@ -85,6 +85,9 @@ export function createTimer(host, services) {
     var bannerState = React.useState(null)
     var banner = bannerState[0]
     var setBanner = bannerState[1]
+    const [testBanner, setTestBanner] = React.useState(null)
+    const testBannerTimer = React.useRef(null)
+    const activeBanner = testBanner || banner
     var tickState = React.useState(function () { return clock.now() })
     var tick = tickState[0]
     var setTick = tickState[1]
@@ -131,11 +134,11 @@ export function createTimer(host, services) {
     var reminderH = remHState[0]
     var setReminderH = remHState[1]
     var toastHeight = React.useState(0)
-    var overlayGap = banner && toast ? 12 : 0
-    var toastExtra = banner ? reminderH + overlayGap : 0
-    var overlayHeight = (banner ? reminderH : 0) + (toast ? toastHeight[0] : 0) + overlayGap
+    var overlayGap = activeBanner && toast ? 12 : 0
+    var toastExtra = activeBanner ? reminderH + overlayGap : 0
+    var overlayHeight = (activeBanner ? reminderH : 0) + (toast ? toastHeight[0] : 0) + overlayGap
     var overlayOffset = React.useState(12)
-    var overlayVisible = Boolean(banner || toast)
+    var overlayVisible = Boolean(activeBanner || toast)
     React.useLayoutEffect(function () {
       if (!overlayVisible) { return }
       var anchor = chipRef.current
@@ -155,6 +158,16 @@ export function createTimer(host, services) {
       }, 2400)
     }
 
+    const showTestBanner = useLatestCallback(function (text) {
+      if (!text) { return }
+      if (testBannerTimer.current) { clearTimeout(testBannerTimer.current) }
+      setTestBanner({ kind: 'test', text: text })
+      testBannerTimer.current = setTimeout(function () {
+        setTestBanner(null)
+        testBannerTimer.current = null
+      }, 6000)
+    })
+
     React.useEffect(function () {
       try {
         if (typeof window === 'undefined' || !window.matchMedia) { return undefined }
@@ -171,7 +184,10 @@ export function createTimer(host, services) {
     }, [])
 
     React.useEffect(function () {
-      return function () { if (toastTimer.current) { clearTimeout(toastTimer.current) } }
+      return function () {
+        if (toastTimer.current) { clearTimeout(toastTimer.current) }
+        if (testBannerTimer.current) { clearTimeout(testBannerTimer.current) }
+      }
     }, [])
 
     var mounted = React.useRef(false)
@@ -889,7 +905,8 @@ export function createTimer(host, services) {
         (access.business && showNotify && !showForm) ? h(NotifySettings, {
           cfg: cfg,
           T: T,
-          onChange: applyNotify
+          onChange: applyNotify,
+          onTestBanner: showTestBanner
         }) : null,
         showHistory && access.business ? h(HistoryPanel,{ T,now:clock.now,today:todayKey,hideMoney:!access.money,checking:checking || localMask,view:historyView,configRevision:snapshot.revision,
           refresh:historyRevision,planKey,notify:historyChanged,onStale:refreshConfig }) : null,
@@ -907,14 +924,23 @@ export function createTimer(host, services) {
     )
 
     // 提醒条：独立浮层，胶囊隐藏时也照常出现（否则「下班保护」会被胶囊一起关掉）。
-    var reminder = banner
+    var reminder = activeBanner
       ? h(Reminder, {
         T: T,
-        text: banner.text,
+        text: activeBanner.text,
         nt: nt,
         bottom: overlayOffset[0],
         onMeasure: setReminderH,
-        onClose: function () { setBanner(null); setReminderH(0) }
+        onClose: function () {
+          if (testBanner) {
+            if (testBannerTimer.current) { clearTimeout(testBannerTimer.current); testBannerTimer.current = null }
+            setTestBanner(null)
+            if (!banner) { setReminderH(0) }
+          } else {
+            setBanner(null)
+            setReminderH(0)
+          }
+        }
       })
       : null
 

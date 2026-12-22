@@ -185,10 +185,13 @@ var niumaClient = (() => {
       permissionUnavailable: "\u5F53\u524D\u73AF\u5883\u4E0D\u652F\u6301",
       reminderAvailability: "\u63D2\u4EF6\u9875\u9762\u8FD0\u884C\u65F6\u624D\u80FD\u68C0\u67E5\u63D0\u9192\u3002\u540E\u53F0\u6807\u7B7E\u9875\u53EF\u80FD\u5EF6\u8FDF\u3002\u7CFB\u7EDF\u901A\u77E5\u8FD8\u53D6\u51B3\u4E8E\u6D4F\u89C8\u5668\u548C\u64CD\u4F5C\u7CFB\u7EDF\u8BBE\u7F6E\u3002",
       testReminder: "\u53D1\u9001\u6D4B\u8BD5\u63D0\u9192",
-      testMessage: "\u6D4B\u8BD5\u63D0\u9192 \xB7 \u4E0B\u73ED\u63D0\u9192\u663E\u793A\u6B63\u5E38",
-      testRequested: "\u5DF2\u8BF7\u6C42\u7CFB\u7EDF\u901A\u77E5\uFF0C\u8BF7\u67E5\u770B\u7CFB\u7EDF\u901A\u77E5\u4E2D\u5FC3\u3002",
-      testUnavailable: "\u672C\u6B21\u4EC5\u663E\u793A\u9762\u677F\u63D0\u9192\u3002\u7CFB\u7EDF\u901A\u77E5\uFF1A{state}\u3002",
-      testFailed: "\u7CFB\u7EDF\u901A\u77E5\u53D1\u9001\u5931\u8D25\uFF0C\u9762\u677F\u63D0\u9192\u5DF2\u663E\u793A\u3002",
+      testMessage: "\u6D4B\u8BD5\u63D0\u9192 \xB7 \u9762\u677F\u6D4B\u8BD5\u6A2A\u5E45\uFF08\u975E\u6B63\u5F0F\u4E0B\u73ED\u63D0\u9192\uFF09",
+      testTitlePanelOnly: "\u6D4B\u8BD5\u7ED3\u679C \xB7 \u5DF2\u663E\u793A\u9762\u677F\u6D4B\u8BD5\u6A2A\u5E45",
+      testTitleRequested: "\u6D4B\u8BD5\u7ED3\u679C \xB7 \u5DF2\u663E\u793A\u9762\u677F\u6D4B\u8BD5\u6A2A\u5E45\u5E76\u8BF7\u6C42\u7CFB\u7EDF\u901A\u77E5",
+      testTitleFailed: "\u6D4B\u8BD5\u7ED3\u679C \xB7 \u7CFB\u7EDF\u901A\u77E5\u53D1\u9001\u5931\u8D25",
+      testRequested: "\u5DF2\u663E\u793A\u9762\u677F\u6D4B\u8BD5\u6A2A\u5E45\uFF0C\u5E76\u5DF2\u8BF7\u6C42\u7CFB\u7EDF\u901A\u77E5\uFF0C\u8BF7\u67E5\u770B\u7CFB\u7EDF\u901A\u77E5\u4E2D\u5FC3\u3002",
+      testUnavailable: "\u672C\u6B21\u4EC5\u663E\u793A\u9762\u677F\u6D4B\u8BD5\u6A2A\u5E45\u3002\u7CFB\u7EDF\u901A\u77E5\uFF1A{state}\u3002",
+      testFailed: "\u7CFB\u7EDF\u901A\u77E5\u53D1\u9001\u5931\u8D25\uFF0C\u9762\u677F\u6D4B\u8BD5\u6A2A\u5E45\u5DF2\u663E\u793A\u3002",
       estimateBasis: "\u8BA1\u7B97\u4F9D\u636E",
       basisSalary: "\u5F53\u524D\u6708\u85AA",
       basisDaysElapsed: "\u5DF2\u8FC7\u53BB\u7684\u5DE5\u4F5C\u65E5",
@@ -572,10 +575,13 @@ var niumaClient = (() => {
       permissionUnavailable: "Unsupported here",
       reminderAvailability: "Reminders are checked while the plugin page is running. Background tabs may delay them. System notifications also depend on browser and OS settings.",
       testReminder: "Send test reminder",
-      testMessage: "Test reminder \xB7 In-app reminder displayed",
-      testRequested: "System notification requested. Check your notification center.",
-      testUnavailable: "Only the in-app reminder was shown. System notifications: {state}.",
-      testFailed: "System notification failed. The in-app reminder was shown.",
+      testMessage: "Test reminder \xB7 In-app test banner (not a scheduled reminder)",
+      testTitlePanelOnly: "Test result \xB7 In-app test banner shown",
+      testTitleRequested: "Test result \xB7 In-app test banner shown & system notification requested",
+      testTitleFailed: "Test result \xB7 System notification failed",
+      testRequested: "In-app test banner shown and system notification requested. Check your notification center.",
+      testUnavailable: "Only the in-app test banner was shown. System notifications: {state}.",
+      testFailed: "System notification failed; the in-app test banner was shown.",
       estimateBasis: "How it\u2019s calculated",
       basisSalary: "Current monthly pay",
       basisDaysElapsed: "Elapsed workdays",
@@ -4283,7 +4289,7 @@ var niumaClient = (() => {
   }
 
   // src/version.js
-  var CLIENT_VERSION = "1.15.1";
+  var CLIENT_VERSION = "1.15.2";
 
   // src/host/theme.js
   function systemPrefersDark() {
@@ -4704,7 +4710,7 @@ var niumaClient = (() => {
         return function() {
           window.removeEventListener("resize", onResize);
         };
-      }, [keys2, fixedCount, props.preview, report]);
+      }, [keys2, fixedCount, props.preview, report, props.cfg?.theme, props.cfg?.density, props.cfg?.mode]);
       var visible = items.slice(0, count);
       useAmountFeedback(React, visibleRef, visible.find((item) => item.id === "amount")?.whole, props);
       var labels = [props.T("chipName")].concat(visible.map(function(item) {
@@ -5973,20 +5979,21 @@ var niumaClient = (() => {
       var setTest = state[1];
       var permission = notificationPermission2();
       function testReminder() {
+        props.onTestBanner?.(T("testMessage"));
         var current = notificationPermission2();
         if (current !== "permissionGranted") {
-          setTest({ key: "testUnavailable", permission: current });
+          setTest({ title: "testTitlePanelOnly", key: "testUnavailable", permission: current });
           return;
         }
-        var result = { key: "testRequested" };
+        var result = { title: "testTitleRequested", key: "testRequested" };
         setTest(result);
         var sent = systemNotify2(T("notifyTitle"), T("testMessage"), "test", function() {
           setTest(function(previous) {
-            return previous === result ? { key: "testFailed" } : previous;
+            return previous === result ? { title: "testTitleFailed", key: "testFailed" } : previous;
           });
         });
         if (!sent) {
-          setTest({ key: "testFailed" });
+          setTest({ title: "testTitleFailed", key: "testFailed" });
         }
       }
       function patch(part) {
@@ -6075,7 +6082,7 @@ var niumaClient = (() => {
           h("div", { role: "status", "aria-atomic": "true" }, test ? h(
             "div",
             { className: "nt-pv" },
-            h("strong", null, T("testMessage")),
+            h("strong", null, T(test.title)),
             h("p", { className: "nt-note" }, T(test.key, { state: test.permission ? T(test.permission) : "" }))
           ) : null)
         )
@@ -6987,6 +6994,9 @@ var niumaClient = (() => {
       var bannerState = React.useState(null);
       var banner = bannerState[0];
       var setBanner = bannerState[1];
+      const [testBanner, setTestBanner] = React.useState(null);
+      const testBannerTimer = React.useRef(null);
+      const activeBanner = testBanner || banner;
       var tickState = React.useState(function() {
         return clock.now();
       });
@@ -7033,11 +7043,11 @@ var niumaClient = (() => {
       var reminderH = remHState[0];
       var setReminderH = remHState[1];
       var toastHeight = React.useState(0);
-      var overlayGap = banner && toast ? 12 : 0;
-      var toastExtra = banner ? reminderH + overlayGap : 0;
-      var overlayHeight = (banner ? reminderH : 0) + (toast ? toastHeight[0] : 0) + overlayGap;
+      var overlayGap = activeBanner && toast ? 12 : 0;
+      var toastExtra = activeBanner ? reminderH + overlayGap : 0;
+      var overlayHeight = (activeBanner ? reminderH : 0) + (toast ? toastHeight[0] : 0) + overlayGap;
       var overlayOffset = React.useState(12);
-      var overlayVisible = Boolean(banner || toast);
+      var overlayVisible = Boolean(activeBanner || toast);
       React.useLayoutEffect(function() {
         if (!overlayVisible) {
           return;
@@ -7061,6 +7071,19 @@ var niumaClient = (() => {
           toastTimer.current = null;
         }, 2400);
       }
+      const showTestBanner = useLatestCallback(function(text) {
+        if (!text) {
+          return;
+        }
+        if (testBannerTimer.current) {
+          clearTimeout(testBannerTimer.current);
+        }
+        setTestBanner({ kind: "test", text });
+        testBannerTimer.current = setTimeout(function() {
+          setTestBanner(null);
+          testBannerTimer.current = null;
+        }, 6e3);
+      });
       React.useEffect(function() {
         try {
           if (typeof window === "undefined" || !window.matchMedia) {
@@ -7091,6 +7114,9 @@ var niumaClient = (() => {
         return function() {
           if (toastTimer.current) {
             clearTimeout(toastTimer.current);
+          }
+          if (testBannerTimer.current) {
+            clearTimeout(testBannerTimer.current);
           }
         };
       }, []);
@@ -8034,7 +8060,8 @@ var niumaClient = (() => {
           access.business && showNotify && !showForm ? h(NotifySettings, {
             cfg,
             T,
-            onChange: applyNotify
+            onChange: applyNotify,
+            onTestBanner: showTestBanner
           }) : null,
           showHistory && access.business ? h(HistoryPanel, {
             T,
@@ -8076,15 +8103,26 @@ var niumaClient = (() => {
           )
         ) : null
       );
-      var reminder = banner ? h(Reminder, {
+      var reminder = activeBanner ? h(Reminder, {
         T,
-        text: banner.text,
+        text: activeBanner.text,
         nt,
         bottom: overlayOffset[0],
         onMeasure: setReminderH,
         onClose: function() {
-          setBanner(null);
-          setReminderH(0);
+          if (testBanner) {
+            if (testBannerTimer.current) {
+              clearTimeout(testBannerTimer.current);
+              testBannerTimer.current = null;
+            }
+            setTestBanner(null);
+            if (!banner) {
+              setReminderH(0);
+            }
+          } else {
+            setBanner(null);
+            setReminderH(0);
+          }
         }
       }) : null;
       var toastNode = toast ? h(Toast, {

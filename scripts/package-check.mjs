@@ -15,6 +15,14 @@ test('packed client, docs, patch and assets match the declared package allowlist
   assert.equal(pkg.dependencies, undefined)
   assert(!pack.files.some(file => file.path.startsWith('src/')))
   assert.deepEqual(pack.files.map(file => file.path).sort(), [...allowed, 'package.json'].sort())
+  const packed = new Set(pack.files.map(file => file.path))
+  const readme = readFileSync(new URL('README.md', cwd), 'utf8')
+  for (const match of readme.matchAll(/!?\[[^\]]*\]\(([^)]+)\)/g)) {
+    const raw = match[1].trim().replace(/^<|>$/g, '').split(/\s+/)[0]
+    if (!raw || raw.startsWith('#') || /^https?:\/\//i.test(raw)) continue
+    const rel = raw.split(/[?#]/)[0].replace(/^\.\//, '')
+    assert(packed.has(rel), `README relative link missing from npm pack: ${rel}`)
+  }
   for (const entry of ['./client', './icon', '.']) {
     assert(allowed.includes(pkg.exports[entry].slice(2)))
   }

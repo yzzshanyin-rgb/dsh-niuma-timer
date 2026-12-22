@@ -185,7 +185,7 @@ export function createChip({ React, h }, layoutDiagnostics) {
       var onResize = guardLayout(fit, report)
       window.addEventListener('resize', onResize)
       return function () { window.removeEventListener('resize', onResize) }
-    }, [keys, fixedCount, props.preview, report])
+    }, [keys, fixedCount, props.preview, report, props.cfg?.theme, props.cfg?.density, props.cfg?.mode])
 
     var visible = items.slice(0, count)
     useAmountFeedback(React,visibleRef,visible.find(item=>item.id==='amount')?.whole,props)

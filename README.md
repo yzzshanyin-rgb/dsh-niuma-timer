@@ -2,7 +2,7 @@
 
 DeepSeek Harness（DSH）插件，在会话输入框上方显示基于计划工时的收入预估，并提供工作日日历、今日时间轴、下班提醒与主动加班计时。
 
-当前版本 `1.15.1`
+当前版本 `1.15.2`
 
 [安装与排查](#安装)
 
@@ -12,7 +12,7 @@ DeepSeek Harness（DSH）插件，在会话输入框上方显示基于计划工�
 
 截图来自隔离的 DSH Web 0.3.0-rc.3，使用示例薪资和模拟时间。
 
-历史版本见 [更新记录](CHANGELOG.md)。[查看 1.15.1 机甲重工版验证记录](docs/qa/1.15.1-mecha-m2.md) · [查看 1.15.0 机甲主题验证记录](docs/qa/1.15.0-mecha.md) · [查看 1.14.0 胶囊验证记录](docs/qa/1.14.0-chip.md) · [查看 1.13.4 版本范围验证记录](docs/qa/1.13.4-dsh-range.md) · [查看 1.13.2 手帐主题验证记录](docs/qa/1.13.2-stationery.md) · [查看 1.13.1 样式验证记录](docs/qa/1.13.1-stationery.md) · [查看 1.13.0 界面验证记录](docs/qa/1.13.0-ui.md) · [查看 1.12.6 交互验证记录](docs/qa/1.12.6-ux.md) · [查看 1.12.5 宿主验证记录](docs/qa/1.12.5-dsh-compatibility.md) · [查看 1.12.4 开发验证记录](docs/qa/1.12.4-nt.md)。
+历史版本见 [更新记录](CHANGELOG.md)。[查看 1.15.1 机甲重工版验证记录](https://github.com/yzzshanyin-rgb/dsh-niuma-timer/blob/main/docs/qa/1.15.1-mecha-m2.md) · [查看 1.15.0 机甲主题验证记录](https://github.com/yzzshanyin-rgb/dsh-niuma-timer/blob/main/docs/qa/1.15.0-mecha.md) · [查看 1.14.0 胶囊验证记录](https://github.com/yzzshanyin-rgb/dsh-niuma-timer/blob/main/docs/qa/1.14.0-chip.md) · [查看 1.13.4 版本范围验证记录](https://github.com/yzzshanyin-rgb/dsh-niuma-timer/blob/main/docs/qa/1.13.4-dsh-range.md) · [查看 1.13.2 手帐主题验证记录](https://github.com/yzzshanyin-rgb/dsh-niuma-timer/blob/main/docs/qa/1.13.2-stationery.md) · [查看 1.13.1 样式验证记录](https://github.com/yzzshanyin-rgb/dsh-niuma-timer/blob/main/docs/qa/1.13.1-stationery.md) · [查看 1.13.0 界面验证记录](https://github.com/yzzshanyin-rgb/dsh-niuma-timer/blob/main/docs/qa/1.13.0-ui.md) · [查看 1.12.6 交互验证记录](https://github.com/yzzshanyin-rgb/dsh-niuma-timer/blob/main/docs/qa/1.12.6-ux.md) · [查看 1.12.5 宿主验证记录](https://github.com/yzzshanyin-rgb/dsh-niuma-timer/blob/main/docs/qa/1.12.5-dsh-compatibility.md) · [查看 1.12.4 开发验证记录](https://github.com/yzzshanyin-rgb/dsh-niuma-timer/blob/main/docs/qa/1.12.4-nt.md)。
 
 ## 界面
 
@@ -147,7 +147,7 @@ DeepSeek Harness（DSH）插件，在会话输入框上方显示基于计划工�
 
 共享本地存储的同一 DSH profile 内，按归属日、提醒类型和渠道去重，正常情况下每个渠道只尝试一次。休息日或无效排班会暂停正式提醒。页面恢复运行时检查提醒窗口。下班前提醒仅在设定的提前区间内触发，到点提醒可以在下班后一小时内补发。后台标签页可能延迟，宿主退出期间暂停检查。共享提醒账本暂不可用时，仅在可见窗口显示横幅，去重范围限于当前页面。恢复后补写回执，重试间隔至少 15 秒。
 
-正式提醒条按胶囊的位置显示在上方，输入框高度变化时会重新定位，短窗口内会向下调整以保持可见。下班保护中可查看面板提醒和系统通知状态。点击「发送测试提醒」可检查面板显示，系统已授权时同时尝试系统通知。
+正式提醒条按胶囊的位置显示在上方，输入框高度变化时会重新定位，短窗口内会向下调整以保持可见。下班保护中可查看面板提醒和系统通知状态。点击「发送测试提醒」会显示一条可关闭的临时面板测试横幅（不写入正式提醒账本，也不覆盖已有的正式提醒），系统已授权时同时尝试系统通知并在当前区域反馈结果。
 
 计划班次结束后，可在展开面板开启主动加班计时。计时从点击时刻开始，可跨日、跨月并在重启后恢复。结束时请确认起止和持续时间。遇到时钟异常、跨过下一班开始或持续达到 24 小时，活动进入待确认，可核对结束时间或丢弃。写入失败时保留活动供重试。主动加班与计划时间超时各自独立，均不会增加收入预估。
 
@@ -235,7 +235,7 @@ DeepSeek Harness（DSH）插件，在会话输入框上方显示基于计划工�
 
 ## 安装
 
-插件声明的 DSH 版本范围为 `>=0.2.2-rc.5 <0.3.0-0 || >=0.3.0-rc.1 <0.4.0-0`。保留原有 0.2 系列范围，从 0.3.0-rc.1 起允许后续 0.3 系列预发布版和正式版。0.4.0 的预发布版及更高版本需要重新评估。版本匹配只代表通过宿主的安装检查，已实测的环境见[验证记录](docs/qa/1.13.4-dsh-range.md)。
+插件声明的 DSH 版本范围为 `>=0.2.2-rc.5 <0.3.0-0 || >=0.3.0-rc.1 <0.4.0-0`。保留原有 0.2 系列范围，从 0.3.0-rc.1 起允许后续 0.3 系列预发布版和正式版。0.4.0 的预发布版及更高版本需要重新评估。版本匹配只代表通过宿主的安装检查，已实测的环境见[验证记录](https://github.com/yzzshanyin-rgb/dsh-niuma-timer/blob/main/docs/qa/1.13.4-dsh-range.md)。
 
 更新时请选择已有安装对应的 profile，以继续读取其中的本地设置和历史。以下 npm 命令安装注册表已发布的版本，本地开发可使用目录或 tarball。
 
@@ -244,7 +244,7 @@ DeepSeek Harness（DSH）插件，在会话输入框上方显示基于计划工�
 | DSH Desktop | `dsh plugin --profile desktop add dsh-niuma-timer` |
 | DSH Web | `dsh plugin --profile web add dsh-niuma-timer` |
 
-如果市场还在提供旧版，或 DSH 0.3 系列提示旧版插件不兼容，请将上表命令中的包名换成 `dsh-niuma-timer@1.15.1`，在原 profile 中更新，无需放行旧版或删除配置。
+如果市场还在提供旧版，或 DSH 0.3 系列提示旧版插件不兼容，请将上表命令中的包名换成 `dsh-niuma-timer@1.15.2`，在原 profile 中更新，无需放行旧版或删除配置。
 
 macOS Desktop 的内置 CLI 位于 `/Applications/DeepSeek Harness.app/Contents/Resources/runtime/cli/bin/dsh`。Web 使用自定义 profile 时，将命令中的 `web` 替换为实际名称。
 
@@ -269,7 +269,7 @@ tarball="$(npm pack --silent)" &&
 
 ## 开发与打包
 
-开发源码位于 `src/`。构建生成仓库中的 `client.js`，供 DSH 和发布包直接使用。安装插件无需另外构建。打包前会检查产物及 `package.json`、README、CHANGELOG 的版本一致性。开发时修改源码后请同步提交生成的 `client.js`。 [架构与构建说明](docs/architecture.md)
+开发源码位于 `src/`。构建生成仓库中的 `client.js`，供 DSH 和发布包直接使用。安装插件无需另外构建。打包前会检查产物及 `package.json`、README、CHANGELOG 的版本一致性。开发时修改源码后请同步提交生成的 `client.js`。 [架构与构建说明](https://github.com/yzzshanyin-rgb/dsh-niuma-timer/blob/main/docs/architecture.md)
 
 `assets/icon-180.png` 是供插件市场从 GitHub 读取的卡片图标。安装包使用 `icon.svg`。
 
@@ -283,7 +283,7 @@ npm pack --dry-run
 ```
 
 
-正式发布前，以候选提交建立与包版本一致的 Git 标签。例如 1.15.1 使用 `v1.15.1`。`npm run check:release` 校验标签准确指向当前提交，`npm publish` 的目录发布入口和标签 CI 都会执行此检查。本地开发、测试和预打包仍可在未打标签时运行。发布后使用 `npm run check:published` 确认 npm 的 `latest` 与当前版本一致。
+正式发布前，以候选提交建立与包版本一致的 Git 标签。例如 1.15.2 使用 `v1.15.2`。`npm run check:release` 校验标签准确指向当前提交，`npm publish` 的目录发布入口和标签 CI 都会执行此检查。本地开发、测试和预打包仍可在未打标签时运行。发布后使用 `npm run check:published` 确认 npm 的 `latest` 与当前版本一致。
 
 
 `npm run test:unit` 运行单测和包内容检查，无需下载 Chromium。完整回归和 GitHub CI 还会运行 Chromium 的真实存储测试。
