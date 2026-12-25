@@ -4,7 +4,7 @@ import { mergeConfigPatch } from '../../services/roster-config-store.js'
 import { ERR_KEY, mergeCfg, validSalary } from '../../core/config.js'
 import { compute } from '../../core/income.js'
 import { timelineOf } from '../../core/schedule.js'
-import { progressText, clockTxt, currency, describeConflict, durTxt, estimateLabelKey, hmTxt, money } from '../format.js'
+import { progressText, clockTxt, currency, describeConflict, durTxt, estimateLabelKey, hmTxt, money, monthWorkdayProgress } from '../format.js'
 
 export function createEstimate({ React, h }) {
   function RosterTimeline({ T, tl }) {
@@ -202,10 +202,21 @@ export function createEstimate({ React, h }) {
           T(r.incomeIssue === 'pvZeroDays' ? 'fixWorkdays' : 'fixSettings'))) : null)
   }
 
-  function Dashboard({ T, cfg, tl, r, estimateTitle, salary, moneyHidden, onRepair, subLine, carried, serviceDate, otLine, dots }) {
+  function Dashboard({ T, cfg, tl, r, estimateTitle, salary, moneyHidden, onRepair, subLine, carried, serviceDate, otLine, dots, nextShift }) {
     const capped = r.status === 'off' || r.status === 'rest'
     const progress = progressText(r, 1)
+    const monthProgress = monthWorkdayProgress(r, tl)
     const kinds = ['done', 'today', 'pending', 'rest']
+    let nextShiftText = ''
+    if (nextShift) {
+      const time = nextShift.nextDay ? T('scheduleNextTime', { time: nextShift.startTime }) : nextShift.startTime
+      const wd = T('wdShort').split('|')[nextShift.weekday - 1] || ''
+      const dateLabel = nextShift.date.slice(0, 4) === serviceDate.slice(0, 4) ? nextShift.date.slice(5) : nextShift.date
+      const base = nextShift.daysFromToday === 1 && !nextShift.nextDay
+        ? T('nextWorkTomorrow', { time })
+        : T('nextWorkDate', { date: dateLabel, wd, time })
+      nextShiftText = nextShift.makeup ? base + T('nextWorkMakeup') : base
+    }
     function metric(key, value) {
       return h('div', { className:'cell' },
         h('span', { className:'k' }, T(key)),
@@ -224,6 +235,7 @@ export function createEstimate({ React, h }) {
             ? h('div', { className:'nt-rate' }, capped ? T('capped') : T('perSec', { v:money(r.secPay,4) }))
             : null),
         h('div', { className:'nt-sub' }, subLine),
+        nextShiftText ? h('p', { className:'nt-note nt-next-shift' }, nextShiftText) : null,
         carried ? h('p', { className:'nt-note' }, T('scheduleServiceDate', { date:tl.serviceDate })) : null,
         tl.previous ? h('p', { className:'nt-note' }, T('schedulePrevious', { date:tl.previous.serviceDate })) : null,
         r.missingHolidayYear ? h('p', { className:'nt-note' }, T('scheduleMissingYear', { year:serviceDate.slice(0,4) })) : null,
@@ -249,6 +261,10 @@ export function createEstimate({ React, h }) {
           h('div', { className:'nt-day-key' }, kinds.map(kind =>
             h('span', { key:kind }, h('i', { className:'nt-day '+kind, 'aria-hidden':true }), T('dot_'+kind))))),
         h('div', { className:'nt-dots' }, dots),
+        monthProgress ? h('p', { className:'nt-month-meta' },
+          monthProgress.left > 0
+            ? T('monthWorkProgress', { done: monthProgress.done, total: monthProgress.total, left: monthProgress.left })
+            : T('monthWorkComplete', { total: monthProgress.total })) : null,
         !moneyHidden ? h('div', { className:'nt-foot' },
           h('span', null, T('monthTotal'), ' ', h('strong', null, currency(r.monthEarn))),
           r.incomeIssue ? null : T('monthRatio', { p:(r.monthEarn / r.salary * 100).toFixed(1) })) : null))

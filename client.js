@@ -105,6 +105,14 @@ var niumaClient = (() => {
       hisDraft: "\u8BB0\u5F55\u4E2D\uFF0C\u4EE5\u5F53\u524D\u6709\u6548\u8BA1\u5212\u4F30\u7B97",
       hisFinalized: "\u5DF2\u5F52\u6863\uFF0C\u6309\u5F53\u65F6\u8BA1\u5212\u4F30\u7B97",
       hisClear: "\u6E05\u9664\u5168\u90E8\u5386\u53F2\u8BB0\u5F55",
+      hisExportCsv: "\u5BFC\u51FA\u672C\u6708 CSV",
+      csvDate: "\u65E5\u671F",
+      csvStatus: "\u72B6\u6001",
+      csvDayType: "\u7C7B\u578B",
+      csvPlannedMin: "\u8BA1\u5212\u5DE5\u65F6(\u5206\u949F)",
+      csvEstimate: "\u4F30\u7B97\u6536\u5165(\u5143)",
+      csvOvertimeCount: "\u786E\u8BA4\u52A0\u73ED\u6B21\u6570",
+      csvOvertimeMin: "\u786E\u8BA4\u52A0\u73ED(\u5206\u949F)",
       hisDeleteDay: "\u5220\u9664\u65E5\u5FEB\u7167",
       hisDeleteOvertime: "\u5220\u9664\u8FD9\u6761\u52A0\u73ED",
       hisCorrect: "\u7EA0\u6B63\u65F6\u95F4",
@@ -249,6 +257,12 @@ var niumaClient = (() => {
       secPay: "\u9884\u4F30\u79D2\u85AA",
       monthTotal: "\u672C\u6708\u7D2F\u8BA1\u9884\u4F30",
       monthRatio: "\u672C\u6708\u9884\u4F30\u4E3A\u6708\u85AA\u7684 {p}%",
+      monthWorkProgress: "\u672C\u6708\u5DF2\u8FC7 {done} / \u5171 {total} \u4E2A\u8BA1\u5212\u5DE5\u4F5C\u65E5 \xB7 \u5269\u4F59 {left} \u5929",
+      monthWorkComplete: "\u672C\u6708 {total} \u4E2A\u8BA1\u5212\u5DE5\u4F5C\u65E5\u5DF2\u8FC7\u5B8C",
+      wdShort: "\u5468\u4E00|\u5468\u4E8C|\u5468\u4E09|\u5468\u56DB|\u5468\u4E94|\u5468\u516D|\u5468\u65E5",
+      nextWorkTomorrow: "\u4E0B\u6B21\u8BA1\u5212\u4E0A\u73ED\uFF1A\u660E\u5929 {time}",
+      nextWorkDate: "\u4E0B\u6B21\u8BA1\u5212\u4E0A\u73ED\uFF1A{date}\uFF08{wd}\uFF09{time}",
+      nextWorkMakeup: "\uFF08\u8C03\u4F11\u8865\u73ED\uFF09",
       dots: "\u672C\u6708\u6392\u73ED",
       dot_done: "\u5DF2\u8FC7",
       dot_today: "\u4ECA\u5929",
@@ -342,6 +356,7 @@ var niumaClient = (() => {
       fieldRate: "\u6BCF\u79D2\u9884\u4F30",
       hideMoneyLabel: "\u9690\u85CF\u91D1\u989D",
       showMoneyLabel: "\u6062\u590D\u91D1\u989D",
+      hideMoneyShortcutHint: "\u6309\u4F4F Shift \u70B9\u51FB\u80F6\u56CA\uFF0C\u6216\u805A\u7126\u80F6\u56CA\u6309 H \u952E\uFF0C\u53EF\u4E0D\u5C55\u5F00\u9762\u677F\u76F4\u63A5\u5207\u6362\u3002",
       hideFailed: "\u672C\u7A97\u53E3\u5DF2\u9690\u85CF\uFF0C\u504F\u597D\u672A\u4FDD\u5B58",
       showFailed: "\u6062\u590D\u5931\u8D25\uFF0C\u91D1\u989D\u4ECD\u9690\u85CF",
       panelBack: "\u8FD4\u56DE",
@@ -495,6 +510,14 @@ var niumaClient = (() => {
       hisDraft: "In progress, based on the current valid plan",
       hisFinalized: "Finalized, based on the plan at that time",
       hisClear: "Clear all history",
+      hisExportCsv: "Export CSV",
+      csvDate: "Date",
+      csvStatus: "Status",
+      csvDayType: "Day Type",
+      csvPlannedMin: "Planned (min)",
+      csvEstimate: "Est. Income (CNY)",
+      csvOvertimeCount: "Overtime Sessions",
+      csvOvertimeMin: "Overtime (min)",
       hisDeleteDay: "Delete daily snapshot",
       hisDeleteOvertime: "Delete overtime",
       hisCorrect: "Edit times",
@@ -639,6 +662,12 @@ var niumaClient = (() => {
       secPay: "Est. pay per second",
       monthTotal: "Month-to-date estimate",
       monthRatio: "Estimated {p}% of monthly pay",
+      monthWorkProgress: "{done} / {total} planned workdays passed \xB7 {left} left",
+      monthWorkComplete: "All {total} planned workdays this month have passed",
+      wdShort: "Mon|Tue|Wed|Thu|Fri|Sat|Sun",
+      nextWorkTomorrow: "Next planned shift: Tomorrow {time}",
+      nextWorkDate: "Next planned shift: {date} ({wd}) {time}",
+      nextWorkMakeup: " (Makeup workday)",
       dots: "Monthly schedule",
       dot_done: "Past",
       dot_today: "Today",
@@ -732,6 +761,7 @@ var niumaClient = (() => {
       fieldRate: "Estimate per second",
       hideMoneyLabel: "Hide amounts",
       showMoneyLabel: "Show amounts",
+      hideMoneyShortcutHint: "Shift+click the capsule, or press H while focused, to toggle without opening.",
       hideFailed: "Hidden in this window. Preference not saved.",
       showFailed: "Could not restore amounts. Still hidden.",
       panelBack: "Back",
@@ -3798,6 +3828,14 @@ var niumaClient = (() => {
     const stamp = (time, offset) => offset ? T("scheduleNextTime", { time }) : time;
     return details.days.map((day, i) => day + ": " + details.intervals[i].map((item) => stamp(item.start, item.startDayOffset) + "\u2013" + stamp(item.end, item.endDayOffset)).join(" / ")).join(" \xB7 ");
   }
+  function monthWorkdayProgress(result, timeline) {
+    if (!result || !timeline || timeline.scheduleIssue || result.incomeIssue === "scheduleUnavailable") return null;
+    if (!Number.isFinite(result.totalWorkdays) || result.totalWorkdays <= 0) return null;
+    const elapsed = Number.isFinite(result.doneDays) ? result.doneDays : 0;
+    const todayDone = result.status === "off" ? 1 : 0;
+    const done = Math.min(result.totalWorkdays, Math.max(0, elapsed + todayDone));
+    return { done, total: result.totalWorkdays, left: Math.max(0, result.totalWorkdays - done) };
+  }
 
   // src/ui/hooks/reminders.js
   function useReminders({
@@ -4289,7 +4327,7 @@ var niumaClient = (() => {
   }
 
   // src/version.js
-  var CLIENT_VERSION = "1.15.2";
+  var CLIENT_VERSION = "1.16.0";
 
   // src/host/theme.js
   function systemPrefersDark() {
@@ -4308,6 +4346,51 @@ var niumaClient = (() => {
       return sysDark === true ? "dark" : "light";
     }
     return t;
+  }
+
+  // src/ui/next-workday.js
+  var NEXT_WORKDAY_MAX_DAYS = 31;
+  function findNextWorkday(cfg, baseDate, todayKey = baseDate) {
+    if (!cfg || !validDateKey(baseDate) || !validDateKey(todayKey)) return null;
+    if (cfg.schedule) {
+      for (let offset = 1; offset <= NEXT_WORKDAY_MAX_DAYS; offset++) {
+        const key = addDays(baseDate, offset);
+        const day = checkedDay(cfg.schedule, key);
+        if (day.missingHolidayYear) return null;
+        if (day.kind !== "work") continue;
+        if (day.scheduleIssue || !day.segments.length || !Number.isFinite(day.start)) return null;
+        const boundary = formatBoundary(day.start, day.serviceDate);
+        return {
+          date: key,
+          offset,
+          daysFromToday: civilDaysBetween(todayKey, key),
+          weekday: isoWeekday(key),
+          startTime: boundary.time,
+          nextDay: boundary.nextDay,
+          makeup: day.source === "makeupWorkday"
+        };
+      }
+      return null;
+    }
+    const base = parseLocalDate(baseDate);
+    if (!base || timelineOf(cfg, base).scheduleIssue) return null;
+    for (let offset = 1; offset <= NEXT_WORKDAY_MAX_DAYS; offset++) {
+      const key = addDays(baseDate, offset);
+      const date = parseLocalDate(key);
+      if (!date) return null;
+      if (getDayType(cfg.overrides, date) === "work") {
+        return {
+          date: key,
+          offset,
+          daysFromToday: civilDaysBetween(todayKey, key),
+          weekday: isoWeekday(key),
+          startTime: cfg.start,
+          nextDay: false,
+          makeup: false
+        };
+      }
+    }
+    return null;
   }
 
   // src/ui/layout.js
@@ -4739,6 +4822,7 @@ var niumaClient = (() => {
         role: props.preview ? "img" : "button",
         tabIndex: props.preview ? void 0 : 0,
         "aria-expanded": props.preview ? void 0 : props.open,
+        "aria-keyshortcuts": props.preview ? void 0 : "H",
         "aria-label": props.preview ? props.T("chipPreview") + " \xB7 " + label : label,
         title: props.preview ? void 0 : label,
         onClick: props.onClick,
@@ -5086,10 +5170,19 @@ var niumaClient = (() => {
         ) : null
       );
     }
-    function Dashboard({ T, cfg, tl, r, estimateTitle, salary, moneyHidden, onRepair, subLine, carried, serviceDate, otLine, dots }) {
+    function Dashboard({ T, cfg, tl, r, estimateTitle, salary, moneyHidden, onRepair, subLine, carried, serviceDate, otLine, dots, nextShift }) {
       const capped = r.status === "off" || r.status === "rest";
       const progress = progressText(r, 1);
+      const monthProgress = monthWorkdayProgress(r, tl);
       const kinds = ["done", "today", "pending", "rest"];
+      let nextShiftText = "";
+      if (nextShift) {
+        const time = nextShift.nextDay ? T("scheduleNextTime", { time: nextShift.startTime }) : nextShift.startTime;
+        const wd = T("wdShort").split("|")[nextShift.weekday - 1] || "";
+        const dateLabel = nextShift.date.slice(0, 4) === serviceDate.slice(0, 4) ? nextShift.date.slice(5) : nextShift.date;
+        const base = nextShift.daysFromToday === 1 && !nextShift.nextDay ? T("nextWorkTomorrow", { time }) : T("nextWorkDate", { date: dateLabel, wd, time });
+        nextShiftText = nextShift.makeup ? base + T("nextWorkMakeup") : base;
+      }
       function metric(key, value) {
         return h(
           "div",
@@ -5116,6 +5209,7 @@ var niumaClient = (() => {
             !moneyHidden && !r.incomeIssue ? h("div", { className: "nt-rate" }, capped ? T("capped") : T("perSec", { v: money(r.secPay, 4) })) : null
           ),
           h("div", { className: "nt-sub" }, subLine),
+          nextShiftText ? h("p", { className: "nt-note nt-next-shift" }, nextShiftText) : null,
           carried ? h("p", { className: "nt-note" }, T("scheduleServiceDate", { date: tl.serviceDate })) : null,
           tl.previous ? h("p", { className: "nt-note" }, T("schedulePrevious", { date: tl.previous.serviceDate })) : null,
           r.missingHolidayYear ? h("p", { className: "nt-note" }, T("scheduleMissingYear", { year: serviceDate.slice(0, 4) })) : null,
@@ -5156,6 +5250,11 @@ var niumaClient = (() => {
             h("div", { className: "nt-day-key" }, kinds.map((kind) => h("span", { key: kind }, h("i", { className: "nt-day " + kind, "aria-hidden": true }), T("dot_" + kind))))
           ),
           h("div", { className: "nt-dots" }, dots),
+          monthProgress ? h(
+            "p",
+            { className: "nt-month-meta" },
+            monthProgress.left > 0 ? T("monthWorkProgress", { done: monthProgress.done, total: monthProgress.total, left: monthProgress.left }) : T("monthWorkComplete", { total: monthProgress.total })
+          ) : null,
           !moneyHidden ? h(
             "div",
             { className: "nt-foot" },
@@ -5955,6 +6054,7 @@ var niumaClient = (() => {
             }),
             h("span", null, T("hideMoneyLabel"))
           ),
+          h("p", { className: "nt-hint", style: { margin: "-2px 0 4px" } }, T("hideMoneyShortcutHint")),
           h(
             "label",
             { className: "nt-switch" },
@@ -6410,6 +6510,64 @@ var niumaClient = (() => {
     return { Settings, ScheduleFields, DisplaySettings, NotifySettings, Day };
   }
 
+  // src/ui/history-export.js
+  var FORMULA_PREFIX = /^[=+\-@\t\r]/;
+  function csvCell(value, literal = false) {
+    let text = value == null ? "" : String(value);
+    if (!literal && FORMULA_PREFIX.test(text)) text = "'" + text;
+    return /[",\r\n]/.test(text) ? '"' + text.replace(/"/g, '""') + '"' : text;
+  }
+  function formatMinutes(seconds) {
+    if (!Number.isFinite(seconds) || seconds <= 0) return "0";
+    return seconds % 60 === 0 ? String(seconds / 60) : Math.max(0.01, seconds / 60).toFixed(2);
+  }
+  function rowStatusKey(row) {
+    if (row.state === "draft") return "rowDraft";
+    if (row.state === "finalized") return row.finalizationReason === "manualKeep" ? "rowManual" : "rowArchived";
+    return "hisMissing";
+  }
+  function buildHistoryCsv(monthData, { hideMoney = false, checking = false, T } = {}) {
+    const redact = Boolean(hideMoney || checking || !monthData?.moneyAllowed);
+    const headers = [
+      T("csvDate"),
+      T("csvStatus"),
+      T("csvDayType"),
+      T("csvPlannedMin"),
+      T("csvEstimate"),
+      T("csvOvertimeCount"),
+      T("csvOvertimeMin")
+    ];
+    const lines = [headers.map((label) => csvCell(label)).join(",")];
+    const rows = Array.isArray(monthData?.rows) ? monthData.rows : [];
+    for (const row of rows) {
+      if (!row.state && !row.overtimeCount) continue;
+      const dayType = !row.state ? "" : row.dayType === "rest" ? T("calRest") : T("calWork");
+      const plannedMin = !row.state ? "" : row.dayType === "rest" ? "0" : formatMinutes(row.plannedSeconds);
+      let estimate = "";
+      let estimateLiteral = true;
+      if (row.state) {
+        if (redact) {
+          estimate = T("hisHidden");
+          estimateLiteral = false;
+        } else if (Number.isSafeInteger(row.estimatedIncomeMinor)) {
+          estimate = (row.estimatedIncomeMinor / 100).toFixed(2);
+        }
+      }
+      const overtimeCount = String(row.overtimeCount || 0);
+      const overtimeMin = row.overtimeCount ? formatMinutes(row.overtimeSeconds) : "0";
+      lines.push([
+        csvCell(row.date, true),
+        csvCell(T(rowStatusKey(row)), false),
+        csvCell(dayType, false),
+        csvCell(plannedMin, true),
+        csvCell(estimate, estimateLiteral),
+        csvCell(overtimeCount, true),
+        csvCell(overtimeMin, true)
+      ].join(","));
+    }
+    return "\uFEFF" + lines.join("\r\n") + "\r\n";
+  }
+
   // src/ui/components/history.js
   function shiftMonth(month, delta) {
     const [y, m] = month.split("-").map(Number);
@@ -6667,9 +6825,8 @@ var niumaClient = (() => {
           if (detailLoad.current === token) detailLoad.current = null;
         };
       }, [selected, refresh, reload, detailRetry, hideMoney, monthData, configRevision]);
-      function changeMonth(delta) {
-        const value = shiftMonth(month, delta);
-        if (!validDateKey(value + "-01")) return;
+      function jumpMonth(value) {
+        if (!validDateKey(value + "-01") || value === month) return;
         request.current++;
         reveal.current = null;
         view.current = { month: value, drafts };
@@ -6678,6 +6835,9 @@ var niumaClient = (() => {
         detailLoad.current = null;
         setDetail(null);
         setMonthData(null);
+      }
+      function changeMonth(delta) {
+        jumpMonth(shiftMonth(month, delta));
       }
       function select(date, button) {
         if (date === selected) {
@@ -6747,6 +6907,24 @@ var niumaClient = (() => {
           setPending(false);
         }
       }
+      const currentMonth = today.slice(0, 7);
+      const hasRows = Boolean(monthData && monthData.rows.some((row) => row.state || row.overtimeCount));
+      const canExport = Boolean(monthData && monthData.configRevision === configRevision && !pending && !loading && hasRows);
+      function exportCsv() {
+        if (!canExport) return;
+        const csv = buildHistoryCsv(monthData, { hideMoney, checking, T });
+        const url = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8" }));
+        const link = document.createElement("a");
+        try {
+          link.href = url;
+          link.download = "niuma-history-" + month + ".csv";
+          document.body.appendChild(link);
+          link.click();
+        } finally {
+          link.remove();
+          setTimeout(() => URL.revokeObjectURL(url), 0);
+        }
+      }
       const visual = (kind, value, state) => !state ? "\u2014" : kind === "rest" ? T("calRest") : h("span", null, T("calWork"), " ", durTxt(value, T));
       const status = (row) => row.state === "draft" ? "rowDraft" : row.state === "finalized" ? row.finalizationReason === "manualKeep" ? "rowManual" : "rowArchived" : row.date > today ? "rowFuture" : "hisMissing";
       const daily = detail?.daily;
@@ -6807,7 +6985,8 @@ var niumaClient = (() => {
             { className: "nt-cal-bar" },
             h("button", { className: "nt-cal-btn", type: "button", "aria-label": T("calendarPrev"), onClick: () => changeMonth(-1) }, "\u2039"),
             h("strong", { "aria-live": "polite" }, month),
-            h("button", { className: "nt-cal-btn", type: "button", "aria-label": T("calendarNext"), onClick: () => changeMonth(1) }, "\u203A")
+            h("button", { className: "nt-cal-btn", type: "button", "aria-label": T("calendarNext"), onClick: () => changeMonth(1) }, "\u203A"),
+            month !== currentMonth ? h("button", { className: "nt-cal-btn nt-his-current", type: "button", onClick: () => jumpMonth(currentMonth) }, T("calendarCurrent")) : null
           )
         ),
         monthData ? h("p", { className: "nt-note", "aria-live": "polite" }, T(monthData.enabled ? "hisEnabled" : "hisDisabled")) : null,
@@ -6829,7 +7008,7 @@ var niumaClient = (() => {
           h("button", { type: "button", className: "nt-btn", onClick: () => setReload((n) => n + 1) }, T("retry"))
         ) : loading && !monthData ? h("p", { role: "status" }, T("monthLoading")) : null,
         monthData ? h(MonthSummary, { T, data: monthData, hideMoney: hideMoney || checking }) : null,
-        monthData && !monthData.rows.some((row) => row.state || row.overtimeCount) ? h("p", { className: "nt-note" }, T("hisEmpty")) : null,
+        monthData && !hasRows ? h("p", { className: "nt-note" }, T("hisEmpty")) : null,
         monthData ? h(
           "table",
           { className: "nt-his-table" },
@@ -6856,7 +7035,12 @@ var niumaClient = (() => {
             row.date === selected ? h("tr", null, h("td", { colSpan: 4 }, day)) : null
           )))
         ) : null,
-        h("button", { className: "nt-btn", type: "button", disabled: !monthData || monthData.configRevision !== configRevision || pending, onClick: () => write("clear") }, T("hisClear"))
+        h(
+          "div",
+          { className: "nt-his-actions" },
+          h("button", { className: "nt-btn nt-his-export", type: "button", disabled: !canExport, onClick: exportCsv }, T("hisExportCsv")),
+          h("button", { className: "nt-btn", type: "button", disabled: !monthData || monthData.configRevision !== configRevision || pending, onClick: () => write("clear") }, T("hisClear"))
+        )
       );
     });
     return HistoryPanel;
@@ -6972,6 +7156,8 @@ var niumaClient = (() => {
       var openState = React.useState(false);
       var open = openState[0];
       var setOpen = openState[1];
+      var openRef = React.useRef(open);
+      openRef.current = open;
       var formState = React.useState(false);
       var showForm = formState[0];
       var setShowForm = formState[1];
@@ -7243,6 +7429,10 @@ var niumaClient = (() => {
         cfg.historyEnabled,
         cfg.schedule || [cfg.start, cfg.end, cfg.breakStart, cfg.breakMin, cfg.overrides]
       ]), [cfg]);
+      const nextShift = React.useMemo(() => {
+        if (!trusted || tl.scheduleIssue || r.status !== "rest" && r.status !== "off") return null;
+        return findNextWorkday(estimateConfig, serviceDate, todayKey);
+      }, [trusted, planKey, serviceDate, todayKey, tl.scheduleIssue, r.status, timeZone2]);
       React.useEffect(function() {
         if (ready && access.business) {
           refreshOvertime();
@@ -7654,8 +7844,12 @@ var niumaClient = (() => {
       async function changePrivacy(hide) {
         if (privacyWrite.current || !access.business || checking) return;
         const failure = hide ? "hideFailed" : "showFailed";
-        if (busy.current) {
+        function failPrivacy() {
           setPrivacy(failure);
+          if (!openRef.current) showToast(T(failure), "err");
+        }
+        if (busy.current) {
+          failPrivacy();
           return;
         }
         const base = snapshotRef.current;
@@ -7667,7 +7861,7 @@ var niumaClient = (() => {
           if (!mounted.current) return;
           const saved = result.current;
           if (epoch !== writeEpoch.current || result.status !== "saved" || saved.state !== base.state || !saved.authoritative || saved.cfg.hideMoney !== hide || saved.revision < snapshotRef.current.revision) {
-            setPrivacy(failure);
+            failPrivacy();
             refreshConfig();
             return;
           }
@@ -7680,7 +7874,7 @@ var niumaClient = (() => {
           setPrivacy("idle");
           showToast(T(hide ? "fbMoneyHidden" : "fbMoneyShown"));
         } catch {
-          if (mounted.current) setPrivacy(failure);
+          if (mounted.current) failPrivacy();
         } finally {
           privacyWrite.current = busy.current = false;
         }
@@ -7872,10 +8066,26 @@ var niumaClient = (() => {
       const close = useLatestCallback(function() {
         goto("close");
       });
+      function onChipClick(e) {
+        if (e?.shiftKey) {
+          e.preventDefault();
+          if (access.valid && !privacyPending && !checking && (!moneyHidden || e.detail < 2)) {
+            changePrivacy(!moneyHidden);
+          }
+          return;
+        }
+        toggle();
+      }
       function onKeyDown(e) {
         if (e.key === "Enter" || e.key === " ") {
           e.preventDefault();
           toggle();
+          return;
+        }
+        if (!e.defaultPrevented && !e.isComposing && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey && (e.key === "h" || e.key === "H")) {
+          if (access.valid && !privacyPending && !checking) {
+            changePrivacy(!moneyHidden);
+          }
         }
       }
       const estimateKey = estimateLabelKey(tl);
@@ -7924,7 +8134,7 @@ var niumaClient = (() => {
         T,
         anchorRef: chipRef,
         open,
-        onClick: toggle,
+        onClick: onChipClick,
         onKeyDown
       });
       function secBtn(label, name, on) {
@@ -8018,7 +8228,8 @@ var niumaClient = (() => {
               carried,
               serviceDate,
               otLine,
-              dots
+              dots,
+              nextShift
             })
           ) : null,
           showForm ? h(Settings, {
@@ -8224,7 +8435,7 @@ var niumaClient = (() => {
     ".nt-chip.nt-chip--mini{font-size:12px}.nt-chip-item{font-variant-numeric:tabular-nums}",
     ".nt-placeholder{display:inline-flex;align-items:center;min-height:32px;padding-inline:13px}",
     ".nt-month-summary{overflow-wrap:anywhere;font-variant-numeric:tabular-nums}",
-    ".nt-chip{position:relative;display:grid;grid-template-columns:minmax(0,max-content);align-items:center;gap:8px;max-width:100%;min-width:0;overflow:hidden;padding:4px 12px;min-height:32px;background:var(--nt-paper-2);border:1px solid rgba(var(--nt-line-rgb),.52);border-radius:var(--nt-r-pill);box-shadow:0 1px 0 rgba(var(--nt-line-rgb),.22),var(--nt-shadow-chip);cursor:pointer;color:var(--nt-ink);font-size:12.5px;line-height:1.45;transition:background-color .12s ease}",
+    ".nt-chip{position:relative;display:grid;grid-template-columns:minmax(0,max-content);align-items:center;gap:8px;max-width:100%;min-width:0;overflow:hidden;padding:4px 12px;min-height:32px;background:var(--nt-paper-2);border:1px solid rgba(var(--nt-line-rgb),.52);border-radius:var(--nt-r-pill);box-shadow:0 1px 0 rgba(var(--nt-line-rgb),.22),var(--nt-shadow-chip);cursor:pointer;user-select:none;color:var(--nt-ink);font-size:12.5px;line-height:1.45;transition:background-color .12s ease}",
     ".nt-chip:hover{background-color:var(--nt-hover)}",
     ".nt-chip:focus-visible{outline:2px solid var(--nt-focus);outline-offset:2px}",
     '.nt-chip[aria-expanded="true"]{background-color:var(--nt-panel-bg);border-color:var(--nt-line)}',
@@ -8347,6 +8558,7 @@ var niumaClient = (() => {
     ".nt-day.done{background-color:var(--nt-green);background-image:repeating-linear-gradient(135deg,transparent 0 2px,rgba(255,255,255,.22) 2px 3.5px);border-color:var(--nt-green)}",
     ".nt-day.today{background:var(--nt-gold);border:1.5px solid var(--nt-brown);box-shadow:inset 0 0 0 2px var(--nt-paper),0 0 0 2px rgba(var(--nt-gold-rgb),.42)}",
     ".nt-day.rest{background:rgba(var(--nt-paper-2-rgb),.6);border-style:dashed}",
+    ".nt-month-meta{margin:8px 0 0;font-size:11.5px;line-height:1.45;color:var(--nt-ink-3);font-variant-numeric:tabular-nums}",
     ".nt-foot{margin-top:8px;padding-top:8px;border-top:1px dashed rgba(var(--nt-line-rgb),.42);font-size:12px;color:var(--nt-ink-3)}",
     ".nt-foot strong{font:700 14px/1.4 var(--nt-font-mono);color:var(--nt-ink)}",
     ".nt-his-activity{align-items:center}",
@@ -8490,6 +8702,7 @@ var niumaClient = (() => {
     ".nt-roster-day-mark{display:block;font-size:11px;line-height:1;pointer-events:none}",
     ".nt-row2[hidden]{display:none}",
     ".nt-his,.nt-his-fields{display:grid;gap:8px;min-width:0;grid-template-columns:minmax(0,1fr)}",
+    ".nt-his-actions{display:flex;flex-wrap:wrap;gap:8px;align-items:center}",
     ".nt-his button,.nt-his-fields button{justify-self:start}",
     ".nt-his-table{width:100%;border-collapse:collapse;table-layout:fixed;font-size:11px;overflow-wrap:anywhere}",
     ".nt-his-table th,.nt-his-table td{padding:4px 3px;text-align:left;border-bottom:1px solid rgba(var(--nt-line-rgb),.35);vertical-align:top}",

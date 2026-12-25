@@ -2,7 +2,7 @@
 
 DeepSeek Harness（DSH）插件，在会话输入框上方显示基于计划工时的收入预估，并提供工作日日历、今日时间轴、下班提醒与主动加班计时。
 
-当前版本 `1.15.2`
+当前版本 `1.16.0`
 
 [安装与排查](#安装)
 
@@ -12,7 +12,7 @@ DeepSeek Harness（DSH）插件，在会话输入框上方显示基于计划工�
 
 截图来自隔离的 DSH Web 0.3.0-rc.3，使用示例薪资和模拟时间。
 
-历史版本见 [更新记录](CHANGELOG.md)。[查看 1.15.1 机甲重工版验证记录](https://github.com/yzzshanyin-rgb/dsh-niuma-timer/blob/main/docs/qa/1.15.1-mecha-m2.md) · [查看 1.15.0 机甲主题验证记录](https://github.com/yzzshanyin-rgb/dsh-niuma-timer/blob/main/docs/qa/1.15.0-mecha.md) · [查看 1.14.0 胶囊验证记录](https://github.com/yzzshanyin-rgb/dsh-niuma-timer/blob/main/docs/qa/1.14.0-chip.md) · [查看 1.13.4 版本范围验证记录](https://github.com/yzzshanyin-rgb/dsh-niuma-timer/blob/main/docs/qa/1.13.4-dsh-range.md) · [查看 1.13.2 手帐主题验证记录](https://github.com/yzzshanyin-rgb/dsh-niuma-timer/blob/main/docs/qa/1.13.2-stationery.md) · [查看 1.13.1 样式验证记录](https://github.com/yzzshanyin-rgb/dsh-niuma-timer/blob/main/docs/qa/1.13.1-stationery.md) · [查看 1.13.0 界面验证记录](https://github.com/yzzshanyin-rgb/dsh-niuma-timer/blob/main/docs/qa/1.13.0-ui.md) · [查看 1.12.6 交互验证记录](https://github.com/yzzshanyin-rgb/dsh-niuma-timer/blob/main/docs/qa/1.12.6-ux.md) · [查看 1.12.5 宿主验证记录](https://github.com/yzzshanyin-rgb/dsh-niuma-timer/blob/main/docs/qa/1.12.5-dsh-compatibility.md) · [查看 1.12.4 开发验证记录](https://github.com/yzzshanyin-rgb/dsh-niuma-timer/blob/main/docs/qa/1.12.4-nt.md)。
+历史版本见 [更新记录](CHANGELOG.md)。[查看 1.16.0 体验优化验证记录](https://github.com/yzzshanyin-rgb/dsh-niuma-timer/blob/main/docs/qa/1.16.0-ux.md) · [查看 1.15.1 机甲重工版验证记录](https://github.com/yzzshanyin-rgb/dsh-niuma-timer/blob/main/docs/qa/1.15.1-mecha-m2.md) · [查看 1.15.0 机甲主题验证记录](https://github.com/yzzshanyin-rgb/dsh-niuma-timer/blob/main/docs/qa/1.15.0-mecha.md) · [查看 1.14.0 胶囊验证记录](https://github.com/yzzshanyin-rgb/dsh-niuma-timer/blob/main/docs/qa/1.14.0-chip.md) · [查看 1.13.4 版本范围验证记录](https://github.com/yzzshanyin-rgb/dsh-niuma-timer/blob/main/docs/qa/1.13.4-dsh-range.md) · [查看 1.13.2 手帐主题验证记录](https://github.com/yzzshanyin-rgb/dsh-niuma-timer/blob/main/docs/qa/1.13.2-stationery.md) · [查看 1.13.1 样式验证记录](https://github.com/yzzshanyin-rgb/dsh-niuma-timer/blob/main/docs/qa/1.13.1-stationery.md) · [查看 1.13.0 界面验证记录](https://github.com/yzzshanyin-rgb/dsh-niuma-timer/blob/main/docs/qa/1.13.0-ui.md) · [查看 1.12.6 交互验证记录](https://github.com/yzzshanyin-rgb/dsh-niuma-timer/blob/main/docs/qa/1.12.6-ux.md) · [查看 1.12.5 宿主验证记录](https://github.com/yzzshanyin-rgb/dsh-niuma-timer/blob/main/docs/qa/1.12.5-dsh-compatibility.md) · [查看 1.12.4 开发验证记录](https://github.com/yzzshanyin-rgb/dsh-niuma-timer/blob/main/docs/qa/1.12.4-nt.md)。
 
 ## 界面
 
@@ -32,7 +32,7 @@ DeepSeek Harness（DSH）插件，在会话输入框上方显示基于计划工�
 
 胶囊在输入框上方独占一行，按内容占宽。宿主的活动和用量统计继续使用各自的位置。
 
-点击胶囊，或用键盘聚焦后按 Enter，打开收入预估面板。第一张卡显示今日或跨夜班次收入、净工时进度和距计划下班时间。展开「计算依据」可核对估算口径。向下滚动可查看时间轴、单价、本月排班和累计预估。排班图用绿色斜纹标出已过的计划工作日，今天是工作日时用金色双环标出，休息日使用虚线框。排班图不代表实际出勤。
+点击胶囊，或用键盘聚焦后按 Enter，打开收入预估面板。第一张卡显示今日或跨夜班次收入、净工时进度和距计划下班时间；休息日或计划下班后还会预告未来 31 天内的下一次计划上班时间（支持官方调休补班标注）。展开「计算依据」可核对估算口径。向下滚动可查看时间轴、单价、本月排班与计划工作日进度摘要（隐藏金额时仍可查看已过与剩余工作日数）以及累计预估。排班图用绿色斜纹标出已过的计划工作日，今天是工作日时用金色双环标出，休息日使用虚线框。排班图不代表实际出勤。
 
 面板在胶囊上方展开。只滚动面板正文，输入框与对话列保持原位。按 Esc 可关闭面板，未保存的修改会触发确认。
 
@@ -51,7 +51,7 @@ DeepSeek Harness（DSH）插件，在会话输入框上方显示基于计划工�
 
 ## 显示设置
 
-展开胶囊，点顶部「隐藏金额」即可遮住本窗口的金额。「显示偏好」中的开关与它同步。只保存显示偏好，不会提交正在编辑的月薪或日历草稿。保存失败时本窗口继续遮蔽，可在顶部重试。如果其他窗口已成功保存隐藏偏好，本窗口核对后自动撤下提示。此时其他窗口和重启后的显示仍以已保存的偏好为准。点「恢复金额」并保存成功后才重新显示。
+展开胶囊，点顶部「隐藏金额」即可遮住本窗口的金额，也可以在不展开面板的情况下**按住 `Shift` 点击主胶囊**，或**键盘聚焦主胶囊后按 `H` 键**直接切换。「显示偏好」中的开关与它同步。只保存显示偏好，不会提交正在编辑的月薪或日历草稿。保存失败时本窗口继续遮蔽，面板关闭态会弹出错误轻提示，展开后仍可在顶部重试。如果其他窗口已成功保存隐藏偏好，本窗口核对后自动撤下提示。此时其他窗口和重启后的显示仍以已保存的偏好为准。点「恢复金额」并保存成功后才重新显示。
 
 展开卡片里点「显示偏好」，可以改这些（成功写入后立即生效）：
 
@@ -155,7 +155,7 @@ DeepSeek Harness（DSH）插件，在会话输入框上方显示基于计划工�
 
 ## 历史记录
 
-打开「历史记录」可按月浏览。点日期在该行下查看详情，点同一日期或「收起详情」可返回日期按钮。仅有加班的日期也能查看，展开与收起不影响月合计。详情读取失败可在原日期下重试或收起，无需重新加载整个月。采集默认关闭，开启后只保存当前有效配置下实际观察到的计划日。工作日到计划班次结束时归档，休息日到本地自然日结束时归档。离线回来时只补归档已有草稿，缺少记录的日期显示「未记录」。关闭采集会移除未到期的草稿，已归档历史仍可查看和删除。
+打开「历史记录」可按月浏览，翻到其他月份时可点击「回到本月」快速返回。当月有计划快照或已确认加班时，可点击「导出本月 CSV」在本地生成日级聚合表格（UTF-8 BOM，仅导出当前内存已加载的日汇总字段；隐藏金额或隐私核对期间绝不写入估算金额，字符串单元格防公式注入）。点日期在该行下查看详情，点同一日期或「收起详情」可返回日期按钮。仅有加班的日期也能查看，展开与收起不影响月合计。详情读取失败可在原日期下重试或收起，无需重新加载整个月。采集默认关闭，开启后只保存当前有效配置下实际观察到的计划日。工作日到计划班次结束时归档，休息日到本地自然日结束时归档。离线回来时只补归档已有草稿，缺少记录的日期显示「未记录」。关闭采集会移除未到期的草稿，已归档历史仍可查看和删除。
 
 切换窗口后，未保存的排班和薪资输入会保留。保存排班时，如果新计划在当月没有工作日且已有待归档记录，请选择封存原计划或取消编辑。跨时区编辑无关月份不会要求提前封存今天的记录。
 
@@ -244,7 +244,7 @@ DeepSeek Harness（DSH）插件，在会话输入框上方显示基于计划工�
 | DSH Desktop | `dsh plugin --profile desktop add dsh-niuma-timer` |
 | DSH Web | `dsh plugin --profile web add dsh-niuma-timer` |
 
-如果市场还在提供旧版，或 DSH 0.3 系列提示旧版插件不兼容，请将上表命令中的包名换成 `dsh-niuma-timer@1.15.2`，在原 profile 中更新，无需放行旧版或删除配置。
+如果市场还在提供旧版，或 DSH 0.3 系列提示旧版插件不兼容，请将上表命令中的包名换成 `dsh-niuma-timer@1.16.0`，在原 profile 中更新，无需放行旧版或删除配置。
 
 macOS Desktop 的内置 CLI 位于 `/Applications/DeepSeek Harness.app/Contents/Resources/runtime/cli/bin/dsh`。Web 使用自定义 profile 时，将命令中的 `web` 替换为实际名称。
 
@@ -283,7 +283,7 @@ npm pack --dry-run
 ```
 
 
-正式发布前，以候选提交建立与包版本一致的 Git 标签。例如 1.15.2 使用 `v1.15.2`。`npm run check:release` 校验标签准确指向当前提交，`npm publish` 的目录发布入口和标签 CI 都会执行此检查。本地开发、测试和预打包仍可在未打标签时运行。发布后使用 `npm run check:published` 确认 npm 的 `latest` 与当前版本一致。
+正式发布前，以候选提交建立与包版本一致的 Git 标签。例如 1.16.0 使用 `v1.16.0`。`npm run check:release` 校验标签准确指向当前提交，`npm publish` 的目录发布入口和标签 CI 都会执行此检查。本地开发、测试和预打包仍可在未打标签时运行。发布后使用 `npm run check:published` 确认 npm 的 `latest` 与当前版本一致。
 
 
 `npm run test:unit` 运行单测和包内容检查，无需下载 Chromium。完整回归和 GitHub CI 还会运行 Chromium 的真实存储测试。

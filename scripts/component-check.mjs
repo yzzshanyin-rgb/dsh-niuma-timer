@@ -1900,3 +1900,197 @@ test('P1-2 test reminder renders an isolated in-app test banner and accurate fai
     assert.equal(await reminder.count(),0)
   },{salary:12000})
 }))
+
+test('U01 capsule quick privacy toggle via Shift+click and H key without opening panel',()=>harness(async(browser,url)=>{
+  await scenario(browser,url,async page=>{
+    await page.evaluate(()=>{
+      document.documentElement.lang='zh'
+      at=Date.parse('2026-12-11T10:30:00+08:00')
+      mountTimer()
+    })
+    const chip=page.locator('.nt-wrap .nt-chip')
+    await chip.waitFor()
+    assert.equal(await chip.getAttribute('aria-keyshortcuts'),'H')
+    assert.equal(await chip.evaluate(el=>getComputedStyle(el).userSelect),'none')
+    assert.match(await chip.innerText(),/¥/)
+
+    // Shift+click hides amounts without opening the panel and leaves zero money leak
+    await chip.click({modifiers:['Shift']})
+    await page.waitForFunction(()=>!document.querySelector('.nt-wrap').outerHTML.includes('¥'))
+    assert.equal(await page.locator('.nt-panel').count(),0)
+    assert.equal(await chip.getAttribute('aria-expanded'),'false')
+    assert(!/¥|12000|\d+\.\d\d/.test(await page.locator('.nt-wrap').evaluate(el=>el.outerHTML)))
+
+    // Double Shift+click (detail>=2) does not accidentally restore amounts
+    await chip.evaluate(el=>el.dispatchEvent(new MouseEvent('click',{bubbles:true,cancelable:true,shiftKey:true,detail:2})))
+    await page.waitForTimeout(80)
+    assert(!/¥/.test(await page.locator('.nt-wrap').evaluate(el=>el.outerHTML)))
+
+    // Single Shift+click restores amounts without opening the panel
+    await chip.click({modifiers:['Shift']})
+    await page.waitForFunction(()=>document.querySelector('.nt-wrap').outerHTML.includes('¥'))
+    assert.equal(await page.locator('.nt-panel').count(),0)
+
+    // Keyboard H toggles privacy without opening panel; repeat is ignored; Enter still opens
+    await chip.focus()
+    await page.keyboard.press('h')
+    await page.waitForFunction(()=>!document.querySelector('.nt-wrap').outerHTML.includes('¥'))
+    assert.equal(await page.locator('.nt-panel').count(),0)
+    await chip.evaluate(el=>el.dispatchEvent(new KeyboardEvent('keydown',{key:'h',repeat:true,bubbles:true,cancelable:true})))
+    await page.waitForTimeout(80)
+    assert(!/¥/.test(await page.locator('.nt-wrap').evaluate(el=>el.outerHTML)))
+    await page.keyboard.press('H')
+    await page.waitForFunction(()=>document.querySelector('.nt-wrap').outerHTML.includes('¥'))
+    await page.keyboard.press('Enter')
+    await page.locator('.nt-panel').waitFor()
+    await page.locator('[data-section=display]').click()
+    assert.match(await page.locator('.nt-display').innerText(),/按住 Shift 点击胶囊/)
+    await page.locator('.nt-close').click()
+
+    // Closed-panel write failure keeps local mask, shows error toast, and shows header retry on open
+    await page.evaluate(()=>{
+      const original=IDBObjectStore.prototype.put
+      IDBObjectStore.prototype.put=function(...args){
+        if(this.name==='config'){
+          IDBObjectStore.prototype.put=original
+          throw new Error('simulated write failure')
+        }
+        return original.apply(this,args)
+      }
+    })
+    await chip.click({modifiers:['Shift']})
+    await page.locator('.nt-toast.err').waitFor()
+    assert.match(await page.locator('.nt-toast.err').innerText(),/本窗口已隐藏，偏好未保存/)
+    assert(!/¥/.test(await page.locator('.nt-wrap').evaluate(el=>el.outerHTML)))
+    await chip.click()
+    await page.locator('.nt-privacy-error').waitFor()
+  },{salary:12000})
+
+  // Empty/unconfigured state safely ignores Shift+click and H key
+  await scenario(browser,url,async page=>{
+    await page.evaluate(()=>{ document.documentElement.lang='zh'; mountTimer() })
+    await page.locator('.nt-mask').waitFor()
+    await page.getByRole('button',{name:'稍后设置'}).click()
+    const chip=page.locator('.nt-wrap .nt-chip')
+    await chip.waitFor()
+    await chip.click({modifiers:['Shift']})
+    await chip.focus()
+    await page.keyboard.press('h')
+    await page.waitForTimeout(80)
+    assert.equal(await page.locator('.nt-panel').count(),0)
+    assert.equal(await page.locator('.nt-toast.err').count(),0)
+  },null)
+}))
+
+test('U02 & U03 monthly workday progress and next planned shift across themes and privacy',()=>harness(async(browser,url)=>{
+  // Working day: shows .nt-month-meta, does not show .nt-next-shift
+  await scenario(browser,url,async page=>{
+    await page.evaluate(()=>{
+      document.documentElement.lang='zh'
+      at=Date.parse('2026-12-11T10:30:00+08:00')
+      mountTimer()
+    })
+    await page.locator('.nt-wrap .nt-chip').click()
+    await page.locator('.nt-month-meta').waitFor()
+    assert.match(await page.locator('.nt-month-meta').innerText(),/本月已过 8 \/ 共 23 个计划工作日 · 剩余 15 天/)
+    assert.equal(await page.locator('.nt-next-shift').count(),0)
+  },{salary:12000})
+
+  // Off day + rest day with official makeup workday + hidden amounts across all 3 themes at 320x410
+  for (const theme of ['light','dark','mecha']) await scenario(browser,url,async page=>{
+    await page.setViewportSize({width:320,height:410})
+    await page.evaluate(async()=>{
+      document.documentElement.lang='zh'
+      at=Date.parse('2026-09-18T19:00:00+08:00')
+      const snap=await timer.loadConfig(true)
+      await timer.commitPatch({ schedule:{ ...snap.cfg.schedule, holiday:{ region:'CN', enabled:true } } }, snap.revision, snap)
+      mountTimer()
+    })
+    await page.locator('.nt-wrap .nt-chip').click()
+    await page.locator('.nt-month-meta').waitFor()
+    await page.locator('.nt-next-shift').waitFor()
+    assert.match(await page.locator('.nt-next-shift').innerText(),/下次计划上班：09-20（周日）09:00（调休补班）/)
+    assert.equal(await page.locator('.nt-rate,.nt-meta,.nt-foot').count(),0)
+    assert(!/¥|12000/.test(await page.locator('.nt-panel,.nt-wrap').evaluateAll(nodes=>nodes.map(n=>n.outerHTML).join(''))))
+    const overflow=await page.locator('.nt-panel,.nt-body').evaluateAll(nodes=>nodes.filter(n=>n.scrollWidth>n.clientWidth+1).length)
+    assert.equal(overflow,0,'overflow in '+theme)
+  },{salary:12000,theme,hideMoney:true})
+}))
+
+test('U04 history back-to-current-month and privacy-safe local CSV export',()=>harness(async(browser,url)=>{
+  await scenario(browser,url,async page=>{
+    await page.evaluate(async()=>{
+      document.documentElement.lang='zh'
+      at=Date.parse('2026-12-11T10:30:00+08:00')
+      window.downloads=[]
+      const origCreate=URL.createObjectURL
+      const origClick=HTMLAnchorElement.prototype.click
+      URL.createObjectURL=blob=>{
+        const id='blob:test-'+window.downloads.length
+        window.downloads.push({id,blob,filename:''})
+        return id
+      }
+      HTMLAnchorElement.prototype.click=function(){
+        const hit=window.downloads.find(item=>item.id===this.href)
+        if(hit) hit.filename=this.download
+        else origClick.call(this)
+      }
+      window._origCreate=origCreate
+      mountTimer()
+    })
+    await page.locator('.nt-wrap .nt-chip').click()
+    await page.locator('[data-section=history]').click()
+    await page.locator('.nt-month-summary').waitFor()
+    // Empty month: export disabled, no "back to current month" button on current month
+    assert.equal(await page.locator('.nt-his-export').isDisabled(),true)
+    assert.equal(await page.locator('.nt-his-current').count(),0)
+
+    // Enable history recording so current day draft exists
+    await page.locator('.nt-his [role=switch]').click()
+    await page.waitForFunction(()=>!document.querySelector('.nt-his-export')?.disabled)
+
+    // Navigate to previous month -> "back to current month" appears AFTER prev/next (index 2)
+    await page.locator('.nt-his .nt-cal-bar button').nth(0).click()
+    await page.waitForFunction(()=>document.querySelector('.nt-his .nt-cal-bar strong')?.textContent==='2026-11')
+    assert.equal(await page.locator('.nt-his .nt-cal-bar button').count(),3)
+    assert.equal(await page.locator('.nt-his .nt-cal-bar button').nth(2).textContent(),'回到本月')
+    await page.locator('.nt-his-current').click()
+    await page.waitForFunction(()=>document.querySelector('.nt-his .nt-cal-bar strong')?.textContent==='2026-12')
+    assert.equal(await page.locator('.nt-his-current').count(),0)
+
+    // Visible export contains BOM, 7 columns, and numeric estimate
+    await page.waitForFunction(()=>!document.querySelector('.nt-his-export')?.disabled)
+    await page.locator('.nt-his-export').click()
+    const visibleExport=await page.evaluate(async()=>{
+      const item=window.downloads.at(-1)
+      const bytes=[...new Uint8Array(await item.blob.arrayBuffer()).slice(0,3)]
+      return { filename:item.filename, bom:bytes, text:await item.blob.text() }
+    })
+    assert.equal(visibleExport.filename,'niuma-history-2026-12.csv')
+    assert.deepEqual(visibleExport.bom,[0xef,0xbb,0xbf])
+    assert(visibleExport.text.startsWith('日期,状态,类型,计划工时(分钟),估算收入(元),确认加班次数,确认加班(分钟)\r\n'))
+    assert.match(visibleExport.text,/2026-12-11,暂存,工作日,480,\d+\.\d\d,0,0/)
+
+    // Privacy check during active local mask (simulated write failure keeps checking/localMask)
+    await page.evaluate(()=>{
+      const original=IDBObjectStore.prototype.put
+      IDBObjectStore.prototype.put=function(...args){
+        if(this.name==='config'){
+          IDBObjectStore.prototype.put=original
+          throw new Error('mask-window')
+        }
+        return original.apply(this,args)
+      }
+    })
+    await page.locator('.nt-privacy').click()
+    await page.locator('.nt-privacy-error').waitFor()
+    await page.locator('.nt-his-export').click()
+    const maskedExport=await page.evaluate(async()=>{
+      const item=window.downloads.at(-1)
+      return { filename:item.filename, text:await item.blob.text() }
+    })
+    assert.equal(maskedExport.filename,'niuma-history-2026-12.csv')
+    assert(maskedExport.text.includes('2026-12-11,暂存,工作日,480,已隐藏,0,0'))
+    assert(!/\d+\.\d\d/.test(maskedExport.text))
+  },{salary:12000})
+}))

@@ -57,3 +57,12 @@ export function describeConflict(details, T) {
   return details.days.map((day, i) => day + ': ' +
     details.intervals[i].map(item => stamp(item.start, item.startDayOffset) + '–' + stamp(item.end, item.endDayOffset)).join(' / ')).join(' · ')
 }
+
+export function monthWorkdayProgress(result, timeline) {
+  if (!result || !timeline || timeline.scheduleIssue || result.incomeIssue === 'scheduleUnavailable') return null
+  if (!Number.isFinite(result.totalWorkdays) || result.totalWorkdays <= 0) return null
+  const elapsed = Number.isFinite(result.doneDays) ? result.doneDays : 0
+  const todayDone = result.status === 'off' ? 1 : 0
+  const done = Math.min(result.totalWorkdays, Math.max(0, elapsed + todayDone))
+  return { done, total: result.totalWorkdays, left: Math.max(0, result.totalWorkdays - done) }
+}

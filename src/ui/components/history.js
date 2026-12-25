@@ -2,6 +2,7 @@ import { summarizeMonth } from '../../core/history.js'
 import { validDateKey } from '../../core/date.js'
 import { overtimeLimit, recordDuration } from '../../core/overtime-history.js'
 import { currency, durTxt } from '../format.js'
+import { buildHistoryCsv } from '../history-export.js'
 import { historyZone, wallTime, zonedInput } from '../history-time.js'
 
 function shiftMonth(month, delta) {
@@ -185,9 +186,8 @@ export function createHistoryPanel({React,h}, history, overtime) {
       }
     },[selected,refresh,reload,detailRetry,hideMoney,monthData,configRevision])
 
-    function changeMonth(delta) {
-      const value=shiftMonth(month,delta)
-      if (!validDateKey(value+'-01')) return
+    function jumpMonth(value) {
+      if (!validDateKey(value+'-01') || value===month) return
       request.current++
       reveal.current=null
       view.current={month:value,drafts}
@@ -196,6 +196,9 @@ export function createHistoryPanel({React,h}, history, overtime) {
       detailLoad.current=null
       setDetail(null)
       setMonthData(null)
+    }
+    function changeMonth(delta) {
+      jumpMonth(shiftMonth(month,delta))
     }
     function select(date,button) {
       if (date===selected) {
@@ -256,6 +259,24 @@ export function createHistoryPanel({React,h}, history, overtime) {
       } catch { setError('hisStorage') }
       finally { setPending(false) }
     }
+    const currentMonth = today.slice(0,7)
+    const hasRows = Boolean(monthData && monthData.rows.some(row=>row.state||row.overtimeCount))
+    const canExport = Boolean(monthData && monthData.configRevision===configRevision && !pending && !loading && hasRows)
+    function exportCsv() {
+      if (!canExport) return
+      const csv = buildHistoryCsv(monthData, { hideMoney, checking, T })
+      const url = URL.createObjectURL(new Blob([csv], { type:'text/csv;charset=utf-8' }))
+      const link = document.createElement('a')
+      try {
+        link.href = url
+        link.download = 'niuma-history-' + month + '.csv'
+        document.body.appendChild(link)
+        link.click()
+      } finally {
+        link.remove()
+        setTimeout(() => URL.revokeObjectURL(url), 0)
+      }
+    }
     const visual = (kind,value,state) => !state ? '—' : kind==='rest' ? T('calRest') : h('span',null,T('calWork'),' ',durTxt(value,T))
     const status = row => row.state==='draft' ? 'rowDraft' : row.state==='finalized' ?
       row.finalizationReason==='manualKeep'?'rowManual':'rowArchived' : row.date>today?'rowFuture':'hisMissing'
@@ -284,7 +305,10 @@ export function createHistoryPanel({React,h}, history, overtime) {
         h('div',{className:'nt-cal-bar'},
           h('button',{className:'nt-cal-btn',type:'button','aria-label':T('calendarPrev'),onClick:()=>changeMonth(-1)},'‹'),
           h('strong',{'aria-live':'polite'},month),
-          h('button',{className:'nt-cal-btn',type:'button','aria-label':T('calendarNext'),onClick:()=>changeMonth(1)},'›'))),
+          h('button',{className:'nt-cal-btn',type:'button','aria-label':T('calendarNext'),onClick:()=>changeMonth(1)},'›'),
+          month !== currentMonth
+            ? h('button',{className:'nt-cal-btn nt-his-current',type:'button',onClick:()=>jumpMonth(currentMonth)},T('calendarCurrent'))
+            : null)),
       monthData ? h('p',{className:'nt-note','aria-live':'polite'},T(monthData.enabled ? 'hisEnabled' : 'hisDisabled')) : null,
       h('p',{className:'nt-note'},T('hisPrivacy')),
       error ? h('div',null,h('p',{className:'nt-err',role:'alert'},T(error)),
@@ -293,7 +317,7 @@ export function createHistoryPanel({React,h}, history, overtime) {
         h('button',{type:'button',className:'nt-btn',onClick:()=>setReload(n=>n+1)},T('retry'))) :
         loading && !monthData ? h('p',{role:'status'},T('monthLoading')) : null,
       monthData ? h(MonthSummary,{ T,data:monthData,hideMoney:hideMoney || checking }) : null,
-      monthData && !monthData.rows.some(row=>row.state||row.overtimeCount) ? h('p',{className:'nt-note'},T('hisEmpty')) : null,
+      monthData && !hasRows ? h('p',{className:'nt-note'},T('hisEmpty')) : null,
       monthData ? h('table',{className:'nt-his-table'},
         h('thead',null,h('tr',null,...['hisDate','hisPlanned','hisEstimate','hisConfirmed'].map(key=>h('th',{scope:'col',key},T(key))))),
         h('tbody',null,monthData.rows.map(row=>h(React.Fragment,{key:row.date},
@@ -306,7 +330,9 @@ export function createHistoryPanel({React,h}, history, overtime) {
           h('td',null,safeMoney(row.estimatedIncomeMinor,row.state)),
           h('td',null,row.overtimeCount ? durTxt(row.overtimeSeconds,T) : '—')),
           row.date===selected ? h('tr',null,h('td',{colSpan:4},day)) : null)))) : null,
-      h('button',{className:'nt-btn',type:'button',disabled:!monthData||monthData.configRevision!==configRevision||pending,onClick:()=>write('clear')},T('hisClear')))
+      h('div',{className:'nt-his-actions'},
+        h('button',{className:'nt-btn nt-his-export',type:'button',disabled:!canExport,onClick:exportCsv},T('hisExportCsv')),
+        h('button',{className:'nt-btn',type:'button',disabled:!monthData||monthData.configRevision!==configRevision||pending,onClick:()=>write('clear')},T('hisClear'))))
   })
   return HistoryPanel
 }

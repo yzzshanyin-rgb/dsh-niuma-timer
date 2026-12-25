@@ -210,6 +210,7 @@ export function createChip({ React, h }, layoutDiagnostics) {
       role: props.preview ? 'img' : 'button',
       tabIndex: props.preview ? undefined : 0,
       'aria-expanded': props.preview ? undefined : props.open,
+      'aria-keyshortcuts': props.preview ? undefined : 'H',
       'aria-label': props.preview ? props.T('chipPreview') + ' · ' + label : label,
       title: props.preview ? undefined : label,
       onClick: props.onClick,

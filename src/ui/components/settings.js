@@ -263,6 +263,7 @@ export function createSettings({ React, h, notificationPermission, systemNotify 
           }),
           h('span', null, T('hideMoneyLabel'))
         ),
+        h('p', { className: 'nt-hint', style: { margin: '-2px 0 4px' } }, T('hideMoneyShortcutHint')),
         h('label', { className: 'nt-switch' },
           h('input', {
             type: 'checkbox',

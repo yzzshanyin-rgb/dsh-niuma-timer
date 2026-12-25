@@ -18,6 +18,7 @@ import { timelineOf } from '../core/schedule.js'
 import { resolveTheme, systemPrefersDark } from '../host/theme.js'
 import { HISTORY_SIGNAL } from '../services/history-db.js'
 import { progressText, describeConflict, durTxt, estimateLabelKey, currency, money } from './format.js'
+import { findNextWorkday } from './next-workday.js'
 import { overlayBottom, watchAnchor } from './layout.js'
 import { createLatestCallback } from './hooks/latest-callback.js'
 import { chipPhase } from './chip-phase.js'
@@ -64,6 +65,8 @@ export function createTimer(host, services) {
     var openState = React.useState(false)
     var open = openState[0]
     var setOpen = openState[1]
+    var openRef = React.useRef(open)
+    openRef.current = open
     var formState = React.useState(false)
     var showForm = formState[0]
     var setShowForm = formState[1]
@@ -303,6 +306,10 @@ export function createTimer(host, services) {
     // values, not references, while still reconciling explicitly on resume.
     const planKey=React.useMemo(()=>JSON.stringify([cfg.salary,cfg.historyEnabled,
       cfg.schedule || [cfg.start,cfg.end,cfg.breakStart,cfg.breakMin,cfg.overrides]]),[cfg])
+    const nextShift=React.useMemo(()=>{
+      if (!trusted || tl.scheduleIssue || (r.status!=='rest' && r.status!=='off')) return null
+      return findNextWorkday(estimateConfig,serviceDate,todayKey)
+    },[trusted,planKey,serviceDate,todayKey,tl.scheduleIssue,r.status,timeZone])
     React.useEffect(function () {
       if (ready && access.business) {
         refreshOvertime()
@@ -638,7 +645,11 @@ export function createTimer(host, services) {
     async function changePrivacy(hide) {
       if (privacyWrite.current || !access.business || checking) return
       const failure=hide ? 'hideFailed' : 'showFailed'
-      if (busy.current) { setPrivacy(failure); return }
+      function failPrivacy() {
+        setPrivacy(failure)
+        if (!openRef.current) showToast(T(failure), 'err')
+      }
+      if (busy.current) { failPrivacy(); return }
       const base=snapshotRef.current
       const epoch=writeEpoch.current
       privacyWrite.current=busy.current=true
@@ -649,7 +660,7 @@ export function createTimer(host, services) {
         const saved=result.current
         if (epoch!==writeEpoch.current || result.status!=='saved' || saved.state!==base.state ||
             !saved.authoritative || saved.cfg.hideMoney!==hide || saved.revision<snapshotRef.current.revision) {
-          setPrivacy(failure)
+          failPrivacy()
           refreshConfig()
           return
         }
@@ -665,7 +676,7 @@ export function createTimer(host, services) {
         setPrivacy('idle')
         showToast(T(hide ? 'fbMoneyHidden' : 'fbMoneyShown'))
       } catch {
-        if (mounted.current) setPrivacy(failure)
+        if (mounted.current) failPrivacy()
       } finally {
         privacyWrite.current=busy.current=false
       }
@@ -795,10 +806,28 @@ export function createTimer(host, services) {
     function toggle() { if (open) { close() } else { openedRef.current = true; setOpen(true) } }
     const close = useLatestCallback(function () { goto('close') })
 
+    function onChipClick(e) {
+      if (e?.shiftKey) {
+        e.preventDefault()
+        if (access.valid && !privacyPending && !checking && (!moneyHidden || e.detail < 2)) {
+          changePrivacy(!moneyHidden)
+        }
+        return
+      }
+      toggle()
+    }
+
     function onKeyDown(e) {
       if (e.key === 'Enter' || e.key === ' ') {
         e.preventDefault()
         toggle()
+        return
+      }
+      if (!e.defaultPrevented && !e.isComposing && !e.repeat &&
+          !e.ctrlKey && !e.metaKey && !e.altKey && (e.key === 'h' || e.key === 'H')) {
+        if (access.valid && !privacyPending && !checking) {
+          changePrivacy(!moneyHidden)
+        }
       }
     }
 
@@ -822,7 +851,7 @@ export function createTimer(host, services) {
     var chip = h(Chip, {
       tick, run, epoch:feedbackEpoch.current,
       cfg: cfg, model: chipModel, T: T, anchorRef: chipRef, open: open,
-      onClick: toggle, onKeyDown: onKeyDown
+      onClick: onChipClick, onKeyDown: onKeyDown
     })
 
     function secBtn(label, name, on) {
@@ -870,7 +899,7 @@ export function createTimer(host, services) {
             h(Preview, { T: T, cfg: cloneDefaults(), draft: draftOf(cloneDefaults()), now: now, hideMoney: moneyHidden, isSample: true }))
             : null,
           h(Dashboard, { T, cfg, tl, r, estimateTitle, salary:trusted && !moneyHidden ? cfg.salary : '',
-            moneyHidden, onRepair:repairEstimate, subLine, carried, serviceDate, otLine, dots })
+            moneyHidden, onRepair:repairEstimate, subLine, carried, serviceDate, otLine, dots, nextShift })
         ) : null,
 
         showForm ? h(Settings, {
