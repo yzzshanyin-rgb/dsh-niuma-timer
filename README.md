@@ -2,7 +2,7 @@
 
 DeepSeek Harness（DSH）插件，在会话输入框上方显示基于计划工时的收入预估，并提供工作日日历、今日时间轴、下班提醒与主动加班计时。
 
-当前版本 `1.17.0`
+当前版本 `1.17.1`
 
 [安装与排查](#安装)
 
@@ -12,7 +12,7 @@ DeepSeek Harness（DSH）插件，在会话输入框上方显示基于计划工�
 
 截图来自隔离的 DSH Web 0.3.0-rc.3，使用示例薪资和模拟时间。
 
-历史版本见 [更新记录](CHANGELOG.md)。[查看 1.17.0 液态玻璃主题验证记录](https://github.com/yzzshanyin-rgb/dsh-niuma-timer/blob/main/docs/qa/1.17.0-glass.md) · [查看 1.16.0 体验优化验证记录](https://github.com/yzzshanyin-rgb/dsh-niuma-timer/blob/main/docs/qa/1.16.0-ux.md) · [查看 1.15.1 机甲重工版验证记录](https://github.com/yzzshanyin-rgb/dsh-niuma-timer/blob/main/docs/qa/1.15.1-mecha-m2.md) · [查看 1.15.0 机甲主题验证记录](https://github.com/yzzshanyin-rgb/dsh-niuma-timer/blob/main/docs/qa/1.15.0-mecha.md) · [查看 1.14.0 胶囊验证记录](https://github.com/yzzshanyin-rgb/dsh-niuma-timer/blob/main/docs/qa/1.14.0-chip.md) · [查看 1.13.4 版本范围验证记录](https://github.com/yzzshanyin-rgb/dsh-niuma-timer/blob/main/docs/qa/1.13.4-dsh-range.md) · [查看 1.13.2 手帐主题验证记录](https://github.com/yzzshanyin-rgb/dsh-niuma-timer/blob/main/docs/qa/1.13.2-stationery.md) · [查看 1.13.1 样式验证记录](https://github.com/yzzshanyin-rgb/dsh-niuma-timer/blob/main/docs/qa/1.13.1-stationery.md) · [查看 1.13.0 界面验证记录](https://github.com/yzzshanyin-rgb/dsh-niuma-timer/blob/main/docs/qa/1.13.0-ui.md) · [查看 1.12.6 交互验证记录](https://github.com/yzzshanyin-rgb/dsh-niuma-timer/blob/main/docs/qa/1.12.6-ux.md) · [查看 1.12.5 宿主验证记录](https://github.com/yzzshanyin-rgb/dsh-niuma-timer/blob/main/docs/qa/1.12.5-dsh-compatibility.md) · [查看 1.12.4 开发验证记录](https://github.com/yzzshanyin-rgb/dsh-niuma-timer/blob/main/docs/qa/1.12.4-nt.md)。
+历史版本见 [更新记录](CHANGELOG.md)。[查看 1.17.1 液态玻璃实底调优记录](https://github.com/yzzshanyin-rgb/dsh-niuma-timer/blob/main/docs/qa/1.17.1-glass.md) · [查看 1.17.0 液态玻璃主题验证记录](https://github.com/yzzshanyin-rgb/dsh-niuma-timer/blob/main/docs/qa/1.17.0-glass.md) · [查看 1.16.0 体验优化验证记录](https://github.com/yzzshanyin-rgb/dsh-niuma-timer/blob/main/docs/qa/1.16.0-ux.md) · [查看 1.15.1 机甲重工版验证记录](https://github.com/yzzshanyin-rgb/dsh-niuma-timer/blob/main/docs/qa/1.15.1-mecha-m2.md) · [查看 1.15.0 机甲主题验证记录](https://github.com/yzzshanyin-rgb/dsh-niuma-timer/blob/main/docs/qa/1.15.0-mecha.md) · [查看 1.14.0 胶囊验证记录](https://github.com/yzzshanyin-rgb/dsh-niuma-timer/blob/main/docs/qa/1.14.0-chip.md) · [查看 1.13.4 版本范围验证记录](https://github.com/yzzshanyin-rgb/dsh-niuma-timer/blob/main/docs/qa/1.13.4-dsh-range.md) · [查看 1.13.2 手帐主题验证记录](https://github.com/yzzshanyin-rgb/dsh-niuma-timer/blob/main/docs/qa/1.13.2-stationery.md) · [查看 1.13.1 样式验证记录](https://github.com/yzzshanyin-rgb/dsh-niuma-timer/blob/main/docs/qa/1.13.1-stationery.md) · [查看 1.13.0 界面验证记录](https://github.com/yzzshanyin-rgb/dsh-niuma-timer/blob/main/docs/qa/1.13.0-ui.md) · [查看 1.12.6 交互验证记录](https://github.com/yzzshanyin-rgb/dsh-niuma-timer/blob/main/docs/qa/1.12.6-ux.md) · [查看 1.12.5 宿主验证记录](https://github.com/yzzshanyin-rgb/dsh-niuma-timer/blob/main/docs/qa/1.12.5-dsh-compatibility.md) · [查看 1.12.4 开发验证记录](https://github.com/yzzshanyin-rgb/dsh-niuma-timer/blob/main/docs/qa/1.12.4-nt.md)。
 
 ## 界面
 
@@ -245,7 +245,7 @@ DeepSeek Harness（DSH）插件，在会话输入框上方显示基于计划工�
 | DSH Desktop | `dsh plugin --profile desktop add dsh-niuma-timer` |
 | DSH Web | `dsh plugin --profile web add dsh-niuma-timer` |
 
-如果市场还在提供旧版，或 DSH 0.3 系列提示旧版插件不兼容，请将上表命令中的包名换成 `dsh-niuma-timer@1.17.0`，在原 profile 中更新，无需放行旧版或删除配置。
+如果市场还在提供旧版，或 DSH 0.3 系列提示旧版插件不兼容，请将上表命令中的包名换成 `dsh-niuma-timer@1.17.1`，在原 profile 中更新，无需放行旧版或删除配置。
 
 macOS Desktop 的内置 CLI 位于 `/Applications/DeepSeek Harness.app/Contents/Resources/runtime/cli/bin/dsh`。Web 使用自定义 profile 时，将命令中的 `web` 替换为实际名称。
 
@@ -284,7 +284,7 @@ npm pack --dry-run
 ```
 
 
-正式发布前，以候选提交建立与包版本一致的 Git 标签。例如 1.17.0 使用 `v1.17.0`。`npm run check:release` 校验标签准确指向当前提交，`npm publish` 的目录发布入口和标签 CI 都会执行此检查。本地开发、测试和预打包仍可在未打标签时运行。发布后使用 `npm run check:published` 确认 npm 的 `latest` 与当前版本一致。
+正式发布前，以候选提交建立与包版本一致的 Git 标签。例如 1.17.1 使用 `v1.17.1`。`npm run check:release` 校验标签准确指向当前提交，`npm publish` 的目录发布入口和标签 CI 都会执行此检查。本地开发、测试和预打包仍可在未打标签时运行。发布后使用 `npm run check:published` 确认 npm 的 `latest` 与当前版本一致。
 
 
 `npm run test:unit` 运行单测和包内容检查，无需下载 Chromium。完整回归和 GitHub CI 还会运行 Chromium 的真实存储测试。
