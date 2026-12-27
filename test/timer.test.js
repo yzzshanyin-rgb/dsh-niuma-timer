@@ -440,7 +440,7 @@ function luminance(color) {
 
 test('text and boundary tokens meet audited contrast thresholds', () => {
   const themes = CSS.split('\n').filter(line => line.includes('--nt-paper:'))
-  assert.equal(themes.length, 3)
+  assert.equal(themes.length, 5)
   for (const theme of themes) {
     const tokens = Object.fromEntries([...theme.matchAll(/--nt-([\w-]+):#([a-f\d]{6})/gi)].map(match => [match[1], match[2]]))
     for (const bg of ['paper','paper-2','paper-3']) {
@@ -479,7 +479,7 @@ test('badges and secondary text meet contrast on composited backgrounds', () => 
 
 test('UI-T01–03 solid actions, progress and focus contrast in all themes', () => {
   const themes = CSS.split('\n').filter(line => line.includes('--nt-paper:'))
-  assert.equal(themes.length, 3)
+  assert.equal(themes.length, 5)
   for (const theme of themes) {
     const tokens = Object.fromEntries([...theme.matchAll(/--nt-([\w-]+):#([A-F\d]{6})/g)].map(m => [m[1],m[2]]))
     for (const [front,back,minimum] of [['gold-ink','gold',8],['green','progress-bg',3],['focus','paper',3]]) {
@@ -538,7 +538,7 @@ test('medium stationery: paper texture preserves stamp, highlight, day and progr
     assert(ratio >= minimum, label+' contrast '+ratio.toFixed(2))
   }
   const themes = CSS.split('\n').filter(line => line.includes('--nt-paper:'))
-  assert.equal(themes.length, 3)
+  assert.equal(themes.length, 5)
   assert.equal(themes.slice(0,2).flatMap(line => line.match(/#[A-F0-9]{6}/g)).length,65)
   const cardAlpha = Number(CSS.match(/\.nt-card,\.nt-tl,[^}]+background:rgba\(var\(--nt-card-rgb\),([.0-9]+)/)[1])
   const stripe = selector => Number(CSS.split('\n').find(line => line.startsWith(selector+'{'))
@@ -612,7 +612,7 @@ test('stationery audit: preview, sample and feedback text stay legible over dott
 })
 
 test('mecha theme: config, theme resolver, locales and scoped cockpit contrast', () => {
-  assert.deepEqual(THEMES, ['auto', 'light', 'dark', 'mecha'])
+  assert.deepEqual(THEMES, ['auto', 'light', 'dark', 'mecha', 'glass', 'glass-light', 'glass-dark'])
   assert.equal(resolveTheme('mecha', false), 'mecha')
   assert.equal(resolveTheme('mecha', true), 'mecha')
   assert.equal(resolveTheme('auto', false), 'light')

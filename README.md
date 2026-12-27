@@ -2,7 +2,7 @@
 
 DeepSeek Harness（DSH）插件，在会话输入框上方显示基于计划工时的收入预估，并提供工作日日历、今日时间轴、下班提醒与主动加班计时。
 
-当前版本 `1.16.0`
+当前版本 `1.17.0`
 
 [安装与排查](#安装)
 
@@ -12,7 +12,7 @@ DeepSeek Harness（DSH）插件，在会话输入框上方显示基于计划工�
 
 截图来自隔离的 DSH Web 0.3.0-rc.3，使用示例薪资和模拟时间。
 
-历史版本见 [更新记录](CHANGELOG.md)。[查看 1.16.0 体验优化验证记录](https://github.com/yzzshanyin-rgb/dsh-niuma-timer/blob/main/docs/qa/1.16.0-ux.md) · [查看 1.15.1 机甲重工版验证记录](https://github.com/yzzshanyin-rgb/dsh-niuma-timer/blob/main/docs/qa/1.15.1-mecha-m2.md) · [查看 1.15.0 机甲主题验证记录](https://github.com/yzzshanyin-rgb/dsh-niuma-timer/blob/main/docs/qa/1.15.0-mecha.md) · [查看 1.14.0 胶囊验证记录](https://github.com/yzzshanyin-rgb/dsh-niuma-timer/blob/main/docs/qa/1.14.0-chip.md) · [查看 1.13.4 版本范围验证记录](https://github.com/yzzshanyin-rgb/dsh-niuma-timer/blob/main/docs/qa/1.13.4-dsh-range.md) · [查看 1.13.2 手帐主题验证记录](https://github.com/yzzshanyin-rgb/dsh-niuma-timer/blob/main/docs/qa/1.13.2-stationery.md) · [查看 1.13.1 样式验证记录](https://github.com/yzzshanyin-rgb/dsh-niuma-timer/blob/main/docs/qa/1.13.1-stationery.md) · [查看 1.13.0 界面验证记录](https://github.com/yzzshanyin-rgb/dsh-niuma-timer/blob/main/docs/qa/1.13.0-ui.md) · [查看 1.12.6 交互验证记录](https://github.com/yzzshanyin-rgb/dsh-niuma-timer/blob/main/docs/qa/1.12.6-ux.md) · [查看 1.12.5 宿主验证记录](https://github.com/yzzshanyin-rgb/dsh-niuma-timer/blob/main/docs/qa/1.12.5-dsh-compatibility.md) · [查看 1.12.4 开发验证记录](https://github.com/yzzshanyin-rgb/dsh-niuma-timer/blob/main/docs/qa/1.12.4-nt.md)。
+历史版本见 [更新记录](CHANGELOG.md)。[查看 1.17.0 液态玻璃主题验证记录](https://github.com/yzzshanyin-rgb/dsh-niuma-timer/blob/main/docs/qa/1.17.0-glass.md) · [查看 1.16.0 体验优化验证记录](https://github.com/yzzshanyin-rgb/dsh-niuma-timer/blob/main/docs/qa/1.16.0-ux.md) · [查看 1.15.1 机甲重工版验证记录](https://github.com/yzzshanyin-rgb/dsh-niuma-timer/blob/main/docs/qa/1.15.1-mecha-m2.md) · [查看 1.15.0 机甲主题验证记录](https://github.com/yzzshanyin-rgb/dsh-niuma-timer/blob/main/docs/qa/1.15.0-mecha.md) · [查看 1.14.0 胶囊验证记录](https://github.com/yzzshanyin-rgb/dsh-niuma-timer/blob/main/docs/qa/1.14.0-chip.md) · [查看 1.13.4 版本范围验证记录](https://github.com/yzzshanyin-rgb/dsh-niuma-timer/blob/main/docs/qa/1.13.4-dsh-range.md) · [查看 1.13.2 手帐主题验证记录](https://github.com/yzzshanyin-rgb/dsh-niuma-timer/blob/main/docs/qa/1.13.2-stationery.md) · [查看 1.13.1 样式验证记录](https://github.com/yzzshanyin-rgb/dsh-niuma-timer/blob/main/docs/qa/1.13.1-stationery.md) · [查看 1.13.0 界面验证记录](https://github.com/yzzshanyin-rgb/dsh-niuma-timer/blob/main/docs/qa/1.13.0-ui.md) · [查看 1.12.6 交互验证记录](https://github.com/yzzshanyin-rgb/dsh-niuma-timer/blob/main/docs/qa/1.12.6-ux.md) · [查看 1.12.5 宿主验证记录](https://github.com/yzzshanyin-rgb/dsh-niuma-timer/blob/main/docs/qa/1.12.5-dsh-compatibility.md) · [查看 1.12.4 开发验证记录](https://github.com/yzzshanyin-rgb/dsh-niuma-timer/blob/main/docs/qa/1.12.4-nt.md)。
 
 ## 界面
 
@@ -167,22 +167,23 @@ DeepSeek Harness（DSH）插件，在会话输入框上方显示基于计划工�
 
 ## 外观主题与深色模式
 
-外观支持 **跟随系统 / 浅色 / 深色 / 机甲** 四档，**默认跟随系统**：
+外观采用「**外观风格 × 明暗模式**」双行正交选择（**默认手帐 + 跟随系统**），零新增存储字段，老配置无缝兼容：
 
-| 模式 | 行为 |
-|---|---|
-| **跟随系统**（默认） | 插件读取操作系统的当前外观（`prefers-color-scheme`）自动选择手帐浅色或手帐深色；系统主题变化时**同步更新，无需刷新页面**。 |
-| **浅色** | 固定使用暖白手帐主题，**不受系统主题变化影响**。 |
-| **深色** | 固定使用深炭灰手帐主题，**不受系统主题变化影响**。 |
-| **机甲** | 固定使用重工碳甲座舱深色主题（碳纤维微斜纹底盘、45° 机械切角枪灰装甲、半透烟熏光学玻璃读数舱、警戒橙分段能量条与双轨哑光钛绿时间轴），**不受系统主题变化影响**。 |
+| 外观风格 | 支持明暗模式 | 视觉特点 |
+|---|---|---|
+| **手帐**（默认） | 跟随系统 / 浅色 / 深色 | 暖白点阵纸 / 深炭灰手帐底纹、顶部金色胶带与索引标签卡片；跟随系统时响应 `prefers-color-scheme` 同步切换。 |
+| **液态玻璃** | 跟随系统 / 浅色 / 深色 | Apple iOS 26 轻透液态玻璃风：极低底色通透面板、无内卡极简悬浮布局、菲涅尔水滴高光棱边与 Chromium 端零帧循环静态曲面倒角边缘折射（中心零畸变、Safari 与低动效自动降级为纯 CSS 磨砂高光）；表单与历史表格保留高可读微霜底。 |
+| **机甲** | 固定深色 | 重工碳甲座舱深色主题（碳纤维微斜纹底盘、45° 机械切角枪灰装甲、半透烟熏光学玻璃读数舱、警戒橙分段能量条与双轨哑光钛绿时间轴）。 |
+
+![液态玻璃主题下的收入预估面板与胶囊](assets/screenshots/preview-glass.png)
 
 ![机甲主题下的收入预估面板与胶囊](assets/screenshots/preview-mecha.png)
 
-**设置入口**：显示偏好 → 外观主题（点开输入框上方的胶囊，点正文顶部的「显示偏好」，在实时胶囊预览下方选择「外观主题」），四个选项即 `跟随系统 / 浅色 / 深色 / 机甲`。
+**设置入口**：显示偏好 → 外观风格 / 明暗模式（点开输入框上方的胶囊，点正文顶部的「显示偏好」，在实时胶囊预览下方先选「外观风格」`手帐 / 液态玻璃 / 机甲`，再选「明暗模式」`跟随系统 / 浅色 / 深色`；在手帐与液态玻璃间切换会自动保留当前明暗习惯，切至机甲时明暗行自动置灰提示固定深色）。
 
 **偏好保存**：主题选择保存在本机 IndexedDB，和月薪、上下班时间等配置放在一起；刷新或重新打开 Harness 后保持上次选择。**只在当前浏览器、当前设备生效，不做账号同步，也不跨设备同步**。存储暂不可用时保留上一次成功读取的设置，并提示重试。
 
-深色手帐主题采用深炭灰底色 `#1B1A18` 和浅色正文 `#F2EFE9`；机甲主题采用重工碳黑底盘 `#0B0D11`、暖白正文 `#F7F5F0`、警戒橙强调 `#FF8F33` 与哑光钛绿 `#2EB892`。三套实色方案均保证实心主按钮、状态徽章、进度轨道与说明文字的对比度，键盘操作显示独立焦点环，启用系统的减少动态效果选项时关闭动画和过渡。
+深色手帐主题采用深炭灰底色 `#1B1A18` 和浅色正文 `#F2EFE9`；液态玻璃浅色态采用深墨黑 `#090F1A` 配柔和光晕与微棱镜棱边、深色态采用雪白 `#F8FAFC` 配银白光学高光与极光青 `#5CCCF9`；机甲主题采用重工碳黑底盘 `#0B0D11`、暖白正文 `#F7F5F0`、警戒橙强调 `#FF8F33` 与哑光钛绿 `#2EB892`。五套主题令牌均通过对比度回归测试，键盘操作显示独立焦点环，启用系统的减少动态效果选项时关闭动画、过渡与 SVG 位移滤镜。
 
 **浏览器原生控件**跟着主题一起换：插件的主题根节点上声明了 `color-scheme`，深色和机甲主题下时间/数字输入框的边框、文字与内置图标（时间选择器、数字步进箭头）都按深色原生样式绘制，不会出现白底下陷或反色图标；勾选框的勾选用 `accent-color` 跟随对应调色板。这个声明只作用于插件自己的容器，不改 DSH 页面其他区域。
 
@@ -244,7 +245,7 @@ DeepSeek Harness（DSH）插件，在会话输入框上方显示基于计划工�
 | DSH Desktop | `dsh plugin --profile desktop add dsh-niuma-timer` |
 | DSH Web | `dsh plugin --profile web add dsh-niuma-timer` |
 
-如果市场还在提供旧版，或 DSH 0.3 系列提示旧版插件不兼容，请将上表命令中的包名换成 `dsh-niuma-timer@1.16.0`，在原 profile 中更新，无需放行旧版或删除配置。
+如果市场还在提供旧版，或 DSH 0.3 系列提示旧版插件不兼容，请将上表命令中的包名换成 `dsh-niuma-timer@1.17.0`，在原 profile 中更新，无需放行旧版或删除配置。
 
 macOS Desktop 的内置 CLI 位于 `/Applications/DeepSeek Harness.app/Contents/Resources/runtime/cli/bin/dsh`。Web 使用自定义 profile 时，将命令中的 `web` 替换为实际名称。
 
@@ -283,7 +284,7 @@ npm pack --dry-run
 ```
 
 
-正式发布前，以候选提交建立与包版本一致的 Git 标签。例如 1.16.0 使用 `v1.16.0`。`npm run check:release` 校验标签准确指向当前提交，`npm publish` 的目录发布入口和标签 CI 都会执行此检查。本地开发、测试和预打包仍可在未打标签时运行。发布后使用 `npm run check:published` 确认 npm 的 `latest` 与当前版本一致。
+正式发布前，以候选提交建立与包版本一致的 Git 标签。例如 1.17.0 使用 `v1.17.0`。`npm run check:release` 校验标签准确指向当前提交，`npm publish` 的目录发布入口和标签 CI 都会执行此检查。本地开发、测试和预打包仍可在未打标签时运行。发布后使用 `npm run check:published` 确认 npm 的 `latest` 与当前版本一致。
 
 
 `npm run test:unit` 运行单测和包内容检查，无需下载 Chromium。完整回归和 GitHub CI 还会运行 Chromium 的真实存储测试。

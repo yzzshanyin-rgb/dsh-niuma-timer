@@ -19,6 +19,7 @@ import { resolveTheme, systemPrefersDark } from '../host/theme.js'
 import { HISTORY_SIGNAL } from '../services/history-db.js'
 import { progressText, describeConflict, durTxt, estimateLabelKey, currency, money } from './format.js'
 import { findNextWorkday } from './next-workday.js'
+import { useLiquidLens } from './liquid-lens.js'
 import { overlayBottom, watchAnchor } from './layout.js'
 import { createLatestCallback } from './hooks/latest-callback.js'
 import { chipPhase } from './chip-phase.js'
@@ -291,6 +292,7 @@ export function createTimer(host, services) {
     const localMask = privacy!=='idle'
     const moneyHidden = checking || !access.money || localMask
     var nt = resolveTheme(cfg.theme, sysDark)
+    useLiquidLens(React, nt, chipRef, open)
     var subLine = r.incomeIssue ? T(r.incomeIssue)
       : r.status === 'rest' ? T('restLine')
         : r.status === 'idle' ? T('idleLine', { t: tl.serviceDate ? boundary(tl.start, tl.serviceDate) : cfg.start })
@@ -687,7 +689,11 @@ export function createTimer(host, services) {
       if (patch.hidden === true) { return changeChipVisibility(true) }
       return saveChange(patch, snapshot, null, function () {
         if ('theme' in patch) {
-          showToast(T(patch.theme === 'mecha' ? 'fbThemeMecha' : patch.theme === 'dark' ? 'fbThemeDark' : patch.theme === 'light' ? 'fbThemeLight' : 'fbThemeAuto'))
+          var themeToasts = {
+            auto: 'fbThemeAuto', light: 'fbThemeLight', dark: 'fbThemeDark', mecha: 'fbThemeMecha',
+            glass: 'fbThemeGlass', 'glass-light': 'fbThemeGlassLight', 'glass-dark': 'fbThemeGlassDark'
+          }
+          showToast(T(themeToasts[patch.theme] || 'fbThemeAuto'))
         } else if ('mode' in patch) {
           showToast(T(patch.mode === 'mini' ? 'fbModeMini' : patch.mode === 'fun' ? 'fbModeFun' : 'fbModeFull'))
         }

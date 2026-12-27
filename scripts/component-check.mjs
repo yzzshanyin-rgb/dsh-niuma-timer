@@ -1520,7 +1520,7 @@ test('medium stationery: layered paper, labels, private amounts and pressed cont
     await press('[data-section=display]',false)
     assert.equal(await style('.nt-preview-stage','borderStyle'),'dashed')
     assert.match(await style('.nt-preview-stage','backgroundImage'),/radial-gradient/)
-    await page.locator('.nt-rowseg').nth(1).locator('.nt-seg button').first().click()
+    await page.locator('.nt-rowseg').nth(2).locator('.nt-seg button').first().click()
     await page.locator('.nt-wrap .nt-chip[data-density=compact]').waitFor()
     assert.equal(await style('.nt-wrap .nt-chip','height'),'26px')
     await press('[data-section=form]',true)
@@ -1760,8 +1760,8 @@ test('mecha theme: selection, persistence, 320x410 bilingual layout, privacy and
     await page.locator('[data-section=display]').click()
     const group=page.locator('.nt-seg').first()
     const buttons=group.locator('button')
-    assert.equal(await buttons.count(),4)
-    const mechaBtn=buttons.nth(3)
+    assert.equal(await buttons.count(),3)
+    const mechaBtn=buttons.nth(2)
     assert.equal(await mechaBtn.textContent(),lang==='zh'?'机甲':'Mecha')
     assert(await buttons.evaluateAll(nodes=>nodes.every(el=>el.scrollWidth<=el.clientWidth+1)))
     await mechaBtn.click()
@@ -1769,6 +1769,9 @@ test('mecha theme: selection, persistence, 320x410 bilingual layout, privacy and
     await page.locator('.nt-layer[data-nt=mecha]').waitFor()
     await page.locator('.nt-toast[data-nt=mecha]').waitFor()
     assert.equal(await mechaBtn.getAttribute('aria-pressed'),'true')
+    // Appearance row becomes muted and disabled under mecha style
+    assert.equal(await page.locator('.nt-rowseg').nth(1).getAttribute('data-muted'),'true')
+    assert(await page.locator('.nt-rowseg').nth(1).locator('button').evaluateAll(nodes=>nodes.every(el=>el.disabled)))
     const chipHeight=await chip.evaluate(el=>el.getBoundingClientRect().height)
     assert(chipHeight>=31.5 && chipHeight<=36,'mecha cozy chip height '+chipHeight)
     const heroBg=await page.locator('.nt-layer .nt-panel').evaluate(el=>getComputedStyle(el).backgroundColor)
@@ -1817,8 +1820,9 @@ test('P1-1 switching to and from mecha theme re-fits visible chip fields without
     assert.deepEqual(before.clipped,[])
     await page.locator('.nt-wrap .nt-chip').click()
     await page.locator('[data-section=display]').click()
-    const themeSeg=page.locator('.nt-seg').first()
-    await themeSeg.locator('button').nth(3).click()
+    const styleSeg=page.locator('.nt-seg').first()
+    const toneSeg=page.locator('.nt-seg').nth(1)
+    await styleSeg.locator('button').nth(2).click()
     await page.locator('.nt-wrap[data-nt=mecha]').waitFor()
     await page.waitForFunction(()=>document.querySelectorAll('.nt-wrap .nt-chip-visible > *').length===5)
     const mecha=await measure()
@@ -1826,7 +1830,8 @@ test('P1-1 switching to and from mecha theme re-fits visible chip fields without
     assert.equal(mecha.shown,5)
     assert(mecha.chipW<before.chipW,`expected shrunk chip width (${mecha.chipW} < ${before.chipW})`)
     assert.deepEqual(mecha.clipped,[])
-    await themeSeg.locator('button').nth(2).click()
+    await styleSeg.locator('button').nth(0).click()
+    await toneSeg.locator('button').nth(2).click()
     await page.locator('.nt-wrap[data-nt=dark]').waitFor()
     await page.waitForFunction(()=>document.querySelectorAll('.nt-wrap .nt-chip-visible > *').length===6)
     const restored=await measure()
@@ -2093,4 +2098,69 @@ test('U04 history back-to-current-month and privacy-safe local CSV export',()=>h
     assert(maskedExport.text.includes('2026-12-11,暂存,工作日,480,已隐藏,0,0'))
     assert(!/\d+\.\d\d/.test(maskedExport.text))
   },{salary:12000})
+}))
+
+test('G01-05 liquid glass theme: orthogonal entry, adaptive dark/light, SVG lens lifecycle, reduced motion, privacy and 310px layout',()=>harness(async(browser,url)=>{
+  for (const lang of ['zh','en']) await scenario(browser,url,async page=>{
+    await page.setViewportSize({width:310,height:390})
+    await page.emulateMedia({colorScheme:'light',reducedMotion:'no-preference'})
+    await mountGlance(page,lang,'10:30:00')
+    const chip=page.locator('.nt-wrap .nt-chip')
+    await chip.click()
+    await page.locator('[data-section=display]').click()
+    const styleSeg=page.locator('.nt-seg').nth(0)
+    const toneSeg=page.locator('.nt-seg').nth(1)
+    assert.equal(await styleSeg.locator('button').count(),3)
+    assert.equal(await toneSeg.locator('button').count(),3)
+    assert(await styleSeg.locator('button').evaluateAll(nodes=>nodes.every(el=>el.scrollWidth<=el.clientWidth+1)))
+    assert(await toneSeg.locator('button').evaluateAll(nodes=>nodes.every(el=>el.scrollWidth<=el.clientWidth+1)))
+
+    // Switch to Liquid Glass (inherits 'auto' -> resolves to glass-light on light system)
+    await styleSeg.locator('button').nth(1).click()
+    await page.locator('.nt-wrap[data-nt=glass-light]').waitFor()
+    await page.locator('.nt-layer[data-nt=glass-light]').waitFor()
+    await page.locator('svg[data-dsh-niuma-glass]').waitFor({state:'attached'})
+    assert.equal(await styleSeg.locator('button').nth(1).getAttribute('aria-pressed'),'true')
+    assert.equal(await toneSeg.locator('button').nth(0).getAttribute('aria-pressed'),'true')
+    const cozyH=await chip.evaluate(el=>el.getBoundingClientRect().height)
+    assert(cozyH>=31.5 && cozyH<=36,'glass cozy chip height '+cozyH)
+
+    // System dark switch updates adaptive glass to glass-dark live without reload
+    await page.emulateMedia({colorScheme:'dark'})
+    await page.locator('.nt-wrap[data-nt=glass-dark]').waitFor()
+    await page.locator('.nt-layer[data-nt=glass-dark]').waitFor()
+
+    // Explicit Light override ignores dark system scheme
+    await toneSeg.locator('button').nth(1).click()
+    await page.locator('.nt-wrap[data-nt=glass-light]').waitFor()
+
+    // Reduced motion removes SVG lens filter cleanly without error
+    await page.emulateMedia({reducedMotion:'reduce'})
+    await page.waitForFunction(()=>document.querySelectorAll('svg[data-dsh-niuma-glass]').length===0)
+    await page.emulateMedia({reducedMotion:'no-preference'})
+    await page.locator('svg[data-dsh-niuma-glass]').waitFor({state:'attached'})
+
+    // No horizontal overflow at 310x390 and zero privacy leakage when hidden
+    await page.locator('.nt-back').click()
+    await page.locator('.nt-hero').waitFor()
+    assert.equal(await page.locator('.nt-panel,.nt-body').evaluateAll(nodes=>nodes.filter(n=>n.scrollWidth>n.clientWidth+1).length),0)
+    await page.locator('.nt-privacy').click()
+    await page.locator('.nt-amount-hid').waitFor()
+    assert(!/¥|12000/.test(await page.locator('.nt-panel,.nt-wrap').evaluateAll(nodes=>nodes.map(n=>n.outerHTML).join(''))))
+
+    // Switching back to stationery removes SVG lens completely
+    await page.locator('[data-section=display]').click()
+    await styleSeg.locator('button').nth(0).click()
+    await page.locator('.nt-wrap[data-nt=light]').waitFor()
+    assert.equal(await page.locator('svg[data-dsh-niuma-glass]').count(),0)
+  },{salary:12000})
+
+  // Compact density + persistence on glass-dark
+  await scenario(browser,url,async page=>{
+    await mountGlance(page,'zh','10:30:00')
+    await page.locator('.nt-wrap[data-nt=glass-dark]').waitFor()
+    await page.locator('svg[data-dsh-niuma-glass]').waitFor({state:'attached'})
+    const compactH=await page.locator('.nt-wrap .nt-chip').evaluate(el=>el.getBoundingClientRect().height)
+    assert(compactH<=28,'glass compact chip height '+compactH)
+  },{salary:12000,theme:'glass-dark',density:'compact'})
 }))

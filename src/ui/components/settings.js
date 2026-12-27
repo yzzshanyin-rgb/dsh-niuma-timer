@@ -3,6 +3,7 @@ import { CHIP_FIELDS, DENSITIES, FIELD_HINTS, FIELD_LABELS, LEADS, MODES, MONEY_
 import { dateKey, parseLocalDate } from '../../core/date.js'
 import { monthPlan, checkedDay } from '../../core/roster.js'
 import { normalizeIntervals } from '../../core/roster-config.js'
+import { combineTheme, themeStyle, themeTone } from '../../host/theme.js'
 import { describeOverride } from './impact.js'
 import { durTxt } from '../format.js'
 import { createRosterEditor } from './roster-editor.js'
@@ -158,6 +159,7 @@ export function createSettings({ React, h, notificationPermission, systemNotify 
         return h('button', {
           key: v,
           type: 'button',
+          disabled: props.disabled || undefined,
           'aria-pressed': on,
           onClick: function () { props.onChange(v) }
         }, T(pair[1]))
@@ -172,6 +174,9 @@ export function createSettings({ React, h, notificationPermission, systemNotify 
     var modes = [['mini', 'modeMini'], ['full', 'modeFull'], ['fun', 'modeFun']]
     var modeHints = { mini: 'modeMiniHint', full: 'modeFullHint', fun: 'modeFunHint' }
     var fields = CHIP_FIELDS[cfg.mode]
+    var curStyle = themeStyle(cfg.theme)
+    var curTone = themeTone(cfg.theme)
+    var isMecha = curStyle === 'mecha'
 
     function toggleField(id) {
       var patch = { fields: {} }
@@ -190,15 +195,32 @@ export function createSettings({ React, h, notificationPermission, systemNotify 
           h('p', { className:'nt-note' }, T('chipPreview')),
           h(Chip, { preview:true, cfg, model:props.chipModel, T })),
         h('div', { className: 'nt-rowseg' },
-          h('label', null, T('themeLabel')),
+          h('label', null, T('styleLabel')),
           h(Seg, {
             T: T,
-            label: T('themeLabel'),
-            value: cfg.theme,
-            options: [['auto', 'themeAuto'], ['light', 'themeLight'], ['dark', 'themeDark'], ['mecha', 'themeMecha']],
-            onChange: function (v) { onChange({ theme: v }) }
+            label: T('styleLabel'),
+            value: curStyle,
+            options: [['stationery', 'styleStationery'], ['glass', 'styleGlass'], ['mecha', 'styleMecha']],
+            onChange: function (style) {
+              var nextTone = curStyle === 'mecha' ? 'auto' : curTone
+              onChange({ theme: combineTheme(style, nextTone) })
+            }
           })
         ),
+        h('div', { className: 'nt-rowseg', 'data-muted': isMecha ? 'true' : undefined },
+          h('label', null, T('appearanceLabel')),
+          h(Seg, {
+            T: T,
+            label: T('appearanceLabel'),
+            value: curTone,
+            disabled: isMecha,
+            options: [['auto', 'themeAuto'], ['light', 'themeLight'], ['dark', 'themeDark']],
+            onChange: function (tone) {
+              if (!isMecha) { onChange({ theme: combineTheme(curStyle, tone) }) }
+            }
+          })
+        ),
+        isMecha ? h('p', { className: 'nt-hint', style: { margin: '-4px 0 8px' } }, T('mechaFixedDarkHint')) : null,
         h('span', { className: 'nt-dot-title', style: { margin: '8px 0 6px' } }, T('mode')),
         h('div', { className: 'nt-modes' },
           modes.map(function (pair) {
