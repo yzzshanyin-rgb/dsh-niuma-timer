@@ -2,7 +2,7 @@
 
 DeepSeek Harness（DSH）插件，在会话输入框上方显示基于计划工时的收入预估，并提供工作日日历、今日时间轴、下班提醒与主动加班计时。
 
-当前版本 `1.17.1`
+当前版本 `1.18.0`
 
 [安装与排查](#安装)
 
@@ -10,13 +10,13 @@ DeepSeek Harness（DSH）插件，在会话输入框上方显示基于计划工�
 
 ![隔离 DSH Web 中的完整胶囊与收入预估面板](assets/screenshots/preview-open.png)
 
-截图来自隔离的 DSH Web 0.3.0-rc.3，使用示例薪资和模拟时间。
+截图来自隔离的 DSH Web 0.4.0-rc.1，使用示例薪资和模拟时间。
 
-历史版本见 [更新记录](CHANGELOG.md)。[查看 1.17.1 液态玻璃实底调优记录](https://github.com/yzzshanyin-rgb/dsh-niuma-timer/blob/main/docs/qa/1.17.1-glass.md) · [查看 1.17.0 液态玻璃主题验证记录](https://github.com/yzzshanyin-rgb/dsh-niuma-timer/blob/main/docs/qa/1.17.0-glass.md) · [查看 1.16.0 体验优化验证记录](https://github.com/yzzshanyin-rgb/dsh-niuma-timer/blob/main/docs/qa/1.16.0-ux.md) · [查看 1.15.1 机甲重工版验证记录](https://github.com/yzzshanyin-rgb/dsh-niuma-timer/blob/main/docs/qa/1.15.1-mecha-m2.md) · [查看 1.15.0 机甲主题验证记录](https://github.com/yzzshanyin-rgb/dsh-niuma-timer/blob/main/docs/qa/1.15.0-mecha.md) · [查看 1.14.0 胶囊验证记录](https://github.com/yzzshanyin-rgb/dsh-niuma-timer/blob/main/docs/qa/1.14.0-chip.md) · [查看 1.13.4 版本范围验证记录](https://github.com/yzzshanyin-rgb/dsh-niuma-timer/blob/main/docs/qa/1.13.4-dsh-range.md) · [查看 1.13.2 手帐主题验证记录](https://github.com/yzzshanyin-rgb/dsh-niuma-timer/blob/main/docs/qa/1.13.2-stationery.md) · [查看 1.13.1 样式验证记录](https://github.com/yzzshanyin-rgb/dsh-niuma-timer/blob/main/docs/qa/1.13.1-stationery.md) · [查看 1.13.0 界面验证记录](https://github.com/yzzshanyin-rgb/dsh-niuma-timer/blob/main/docs/qa/1.13.0-ui.md) · [查看 1.12.6 交互验证记录](https://github.com/yzzshanyin-rgb/dsh-niuma-timer/blob/main/docs/qa/1.12.6-ux.md) · [查看 1.12.5 宿主验证记录](https://github.com/yzzshanyin-rgb/dsh-niuma-timer/blob/main/docs/qa/1.12.5-dsh-compatibility.md) · [查看 1.12.4 开发验证记录](https://github.com/yzzshanyin-rgb/dsh-niuma-timer/blob/main/docs/qa/1.12.4-nt.md)。
+历史版本见 [更新记录](CHANGELOG.md)。[查看 1.18.0 排版与胶囊导航优化验证记录](https://github.com/yzzshanyin-rgb/dsh-niuma-timer/blob/main/docs/qa/1.18.0-ui-refine.md) · [查看 1.17.1 液态玻璃实底调优记录](https://github.com/yzzshanyin-rgb/dsh-niuma-timer/blob/main/docs/qa/1.17.1-glass.md) · [查看 1.17.0 液态玻璃主题验证记录](https://github.com/yzzshanyin-rgb/dsh-niuma-timer/blob/main/docs/qa/1.17.0-glass.md) · [查看 1.16.0 体验优化验证记录](https://github.com/yzzshanyin-rgb/dsh-niuma-timer/blob/main/docs/qa/1.16.0-ux.md) · [查看 1.15.1 机甲重工版验证记录](https://github.com/yzzshanyin-rgb/dsh-niuma-timer/blob/main/docs/qa/1.15.1-mecha-m2.md) · [查看 1.15.0 机甲主题验证记录](https://github.com/yzzshanyin-rgb/dsh-niuma-timer/blob/main/docs/qa/1.15.0-mecha.md) · [查看 1.14.0 胶囊验证记录](https://github.com/yzzshanyin-rgb/dsh-niuma-timer/blob/main/docs/qa/1.14.0-chip.md) · [查看 1.13.4 版本范围验证记录](https://github.com/yzzshanyin-rgb/dsh-niuma-timer/blob/main/docs/qa/1.13.4-dsh-range.md) · [查看 1.13.2 手帐主题验证记录](https://github.com/yzzshanyin-rgb/dsh-niuma-timer/blob/main/docs/qa/1.13.2-stationery.md) · [查看 1.13.1 样式验证记录](https://github.com/yzzshanyin-rgb/dsh-niuma-timer/blob/main/docs/qa/1.13.1-stationery.md) · [查看 1.13.0 界面验证记录](https://github.com/yzzshanyin-rgb/dsh-niuma-timer/blob/main/docs/qa/1.13.0-ui.md) · [查看 1.12.6 交互验证记录](https://github.com/yzzshanyin-rgb/dsh-niuma-timer/blob/main/docs/qa/1.12.6-ux.md) · [查看 1.12.5 宿主验证记录](https://github.com/yzzshanyin-rgb/dsh-niuma-timer/blob/main/docs/qa/1.12.5-dsh-compatibility.md) · [查看 1.12.4 开发验证记录](https://github.com/yzzshanyin-rgb/dsh-niuma-timer/blob/main/docs/qa/1.12.4-nt.md)。
 
 ## 界面
 
-面板和弹窗默认使用点阵纸底纹，顶部有一条暖金色胶带。四个分区入口排成索引标签，今日预估金额下方有一笔金色高亮。隐藏金额时，高亮也会消失。开启系统「减少动态效果」后，状态章保持水平，按钮按下时不再移动。
+面板和弹窗保留「手帐 / 液态玻璃 / 机甲」三套外观风格。顶部五个分区入口（概览、基础设置、显示偏好、下班保护、历史记录）排成单行 Tab 导航，首页核心数据流（今日收入 → 今日时间轴 → 薪资单价 → 本月排班）连贯展示，计算依据与口径说明收敛至底部。今日预估金额支持整数加粗与轻量化小数分级，隐藏金额时高亮同步移除。开启系统「减少动态效果」后，状态章保持水平，按钮按下时不再移动。
 
 收起态是一枚可配置的**迷你仪表盘**，三种显示方案任选：
 
@@ -236,7 +236,7 @@ DeepSeek Harness（DSH）插件，在会话输入框上方显示基于计划工�
 
 ## 安装
 
-插件声明的 DSH 版本范围为 `>=0.2.2-rc.5 <0.3.0-0 || >=0.3.0-rc.1 <0.4.0-0`。保留原有 0.2 系列范围，从 0.3.0-rc.1 起允许后续 0.3 系列预发布版和正式版。0.4.0 的预发布版及更高版本需要重新评估。版本匹配只代表通过宿主的安装检查，已实测的环境见[验证记录](https://github.com/yzzshanyin-rgb/dsh-niuma-timer/blob/main/docs/qa/1.13.4-dsh-range.md)。
+插件声明的 DSH 版本范围为 `>=0.2.2-rc.5 <0.3.0-0 || >=0.3.0-rc.1 <0.4.0-0 || >=0.4.0-rc.1 <0.5.0-0`。保留原有 0.2 与 0.3 系列范围，并从 0.4.0-rc.1 起允许后续 0.4 系列预发布版和正式版。0.5.0 的预发布版及更高版本需要重新评估。版本匹配只代表通过宿主的安装检查，已实测的环境见[验证记录](https://github.com/yzzshanyin-rgb/dsh-niuma-timer/blob/main/docs/qa/1.18.0-ui-refine.md)。
 
 更新时请选择已有安装对应的 profile，以继续读取其中的本地设置和历史。以下 npm 命令安装注册表已发布的版本，本地开发可使用目录或 tarball。
 
@@ -245,7 +245,7 @@ DeepSeek Harness（DSH）插件，在会话输入框上方显示基于计划工�
 | DSH Desktop | `dsh plugin --profile desktop add dsh-niuma-timer` |
 | DSH Web | `dsh plugin --profile web add dsh-niuma-timer` |
 
-如果市场还在提供旧版，或 DSH 0.3 系列提示旧版插件不兼容，请将上表命令中的包名换成 `dsh-niuma-timer@1.17.1`，在原 profile 中更新，无需放行旧版或删除配置。
+如果市场还在提供旧版，或 DSH 0.3 / 0.4 系列提示旧版插件不兼容，请将上表命令中的包名换成 `dsh-niuma-timer@1.18.0`，在原 profile 中更新，无需放行旧版或删除配置。
 
 macOS Desktop 的内置 CLI 位于 `/Applications/DeepSeek Harness.app/Contents/Resources/runtime/cli/bin/dsh`。Web 使用自定义 profile 时，将命令中的 `web` 替换为实际名称。
 

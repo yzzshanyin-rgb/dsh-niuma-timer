@@ -632,9 +632,10 @@ test('audit: salary validation preserves month totals and repair mode restricts 
     await page.evaluate(()=>{localStorage.setItem('dsh-niuma-timer.v1','{bad');mountTimer()})
     await page.locator('.nt-chip').click()
     const buttons=page.locator('.nt-foot-actions button')
-    assert.equal(await buttons.count(),4)
-    assert(await buttons.first().isEnabled())
-    for(let i=1;i<4;i++) assert(await buttons.nth(i).isDisabled())
+    assert.equal(await buttons.count(),5)
+    assert(await buttons.nth(0).isEnabled())
+    assert(await buttons.nth(1).isEnabled())
+    for(let i=2;i<5;i++) assert(await buttons.nth(i).isDisabled())
   },null)
 }))
 
@@ -715,7 +716,7 @@ test('UX-03 mask before paint, keep local protection on abort, retry without sav
     await page.locator('.nt-chip').click()
     const privacy=page.locator('.nt-privacy')
     await fullyVisible(privacy,'.nt-panel')
-    await page.locator('.nt-foot-actions button').first().click()
+    await page.locator('[data-section=form]').click()
     const pay=page.locator('#nt-in-salary')
     await pay.fill('18765')
     const leaked=await page.evaluate(async()=>{
@@ -763,13 +764,13 @@ test('UX-03 preserve archive choices and require exactly one deliberate submit',
       mountTimer()
     })
     await page.locator('.nt-chip').click()
-    await page.locator('.nt-foot-actions button').first().click()
+    await page.locator('[data-section=form]').click()
     await page.locator('#nt-in-end').fill('16:00')
     await page.locator('#nt-in-save').click()
     const submit=page.getByRole('button',{name:'保存全部',exact:true})
     await page.locator('.nt-impact').waitFor()
     assert(await submit.isDisabled())
-    await page.locator('.nt-back').click()
+    await page.locator('[data-section=overview]').click()
     await page.locator('.nt-modal').waitFor()
     assert.equal(await submit.count(),1)
     await page.getByRole('button',{name:'继续编辑'}).click()
@@ -848,21 +849,22 @@ test('UX-01 UX-02 section entry, return, dirty guard and save stay reachable',()
       await page.locator('.nt-chip').click()
       const nav=page.locator('.nt-foot-actions button')
       const host=await page.evaluate(()=>scrollY)
-      for(const [i,control] of ['#nt-in-salary','.nt-seg button','.nt-switch input','.nt-his [role=switch]'].entries()){
-        await fullyVisible(nav.nth(i),'.nt-panel')
-        await nav.nth(i).click()
+      for(const [section,control] of [['form','#nt-in-salary'],['display','.nt-seg button'],['notify','.nt-switch input'],['history','.nt-his [role=switch]']]){
+        const btn=page.locator('[data-section='+section+']')
+        await fullyVisible(btn,'.nt-panel')
+        await btn.click()
         await fullyVisible(page.locator(control).first())
-        await page.locator('.nt-back').click()
-        assert(await nav.nth(i).evaluate(el=>document.activeElement===el))
+        await page.locator('[data-section=overview]').click()
+        assert(await page.locator('[data-section=overview]').evaluate(el=>document.activeElement===el))
         assert.equal(await page.evaluate(()=>scrollY),host)
       }
-      await nav.first().click()
+      await page.locator('[data-section=form]').click()
       await page.locator('#nt-in-salary').fill('18765')
       const save=page.locator('#nt-in-save')
       await fullyVisible(save,'.nt-panel')
       await page.locator('.nt-body').evaluate(el=>{el.scrollTop=el.scrollHeight})
-      for(const selector of ['.nt-head button','.nt-back','.nt-privacy','#nt-in-save']) await fullyVisible(page.locator(selector).first(),'.nt-panel')
-      await page.locator('.nt-back').click()
+      for(const selector of ['.nt-head button','.nt-privacy','#nt-in-save']) await fullyVisible(page.locator(selector).first(),'.nt-panel')
+      await page.locator('[data-section=overview]').click()
       await page.locator('.nt-modal').waitFor()
       await page.keyboard.press('Escape')
       assert.equal(await page.locator('#nt-in-salary').inputValue(),'18765')
@@ -876,7 +878,7 @@ test('UX-03 the display switch and header share a mask across delayed writes and
   await scenario(browser,url,async page=>{
     await page.evaluate(()=>mountTimer())
     await page.locator('.nt-chip').click()
-    await page.locator('.nt-foot-actions button').nth(1).click()
+    await page.locator('[data-section=display]').click()
     const toggle=page.getByRole('checkbox',{name:'隐藏金额',exact:true})
     const privacy=page.locator('.nt-privacy')
     await page.evaluate(()=>{
@@ -917,7 +919,7 @@ test('UX-03 busy save, reopen and another window cannot undo a failed local hide
   await scenario(browser,url,async(page,ctx)=>{
     await page.evaluate(()=>mountTimer())
     await page.locator('.nt-chip').click()
-    await page.locator('.nt-foot-actions button').first().click()
+    await page.locator('[data-section=form]').click()
     await page.locator('#nt-in-salary').fill('15321')
     await page.evaluate(()=>{
       const put=IDBObjectStore.prototype.put
@@ -1017,7 +1019,7 @@ test('UX-02 outside click keeps the draft and an invalid salary stays visible wi
     await page.setViewportSize({width:320,height:410})
     await page.evaluate(()=>{document.documentElement.lang='en';mountTimer()})
     await page.locator('.nt-chip').click()
-    await page.locator('.nt-foot-actions button').first().click()
+    await page.locator('[data-section=form]').click()
     const pay=page.locator('#nt-in-salary')
     await fullyVisible(pay)
     await pay.fill('0')
@@ -1125,9 +1127,11 @@ test('NEON-3 keyboard entry focuses navigation and the header follows reading or
     for(const button of await page.locator('.nt-head button').all()) await fullyVisible(button,'.nt-panel')
     assert(await page.locator('.nt-head button').evaluateAll(nodes=>
       nodes.every((node,i)=>!i || nodes[i-1].getBoundingClientRect().right<=node.getBoundingClientRect().left)))
-    await page.locator('.nt-back').focus()
-    await page.keyboard.press('Tab')
-    assert(await page.evaluate(empty=>document.activeElement.matches(empty?'.nt-close':'.nt-privacy'),empty))
+    if(!empty){
+      await page.locator('.nt-privacy').focus()
+      await page.keyboard.press('Tab')
+      assert(await page.evaluate(()=>document.activeElement.matches('.nt-close')))
+    }
   },empty?{onboard:'skipped',salary:''}:{})
 }))
 
@@ -1251,7 +1255,7 @@ test('UI-T07–12 dashboard geometry, time labels, scoped portal, masking and ho
           panel.getBoundingClientRect().left>=11 && panel.getBoundingClientRect().right<=innerWidth-11,
           ...[panel,panel.querySelector('.nt-body'),nav].map(el=>el.scrollWidth<=el.clientWidth+1)]
       })
-      assert.deepEqual(metrics,[width<=399?2:4,width<=520?'26px':'32px',true,true,true,true],lang+' '+theme+' '+width)
+      assert.deepEqual(metrics,[width<=399?3:5,width<=520?'26px':'34px',true,true,true,true],lang+' '+theme+' '+width)
     }
     await page.locator('.nt-privacy').click()
     await page.locator('.nt-amount-hid').waitFor()
@@ -1281,7 +1285,7 @@ test('UI-T13–20 all sections fit, masked preview, calendar, native toggles and
       for(const [section,first] of Object.entries({form:'#nt-in-salary',display:'.nt-seg button',notify:'.nt-switch input',history:'.nt-his [role=switch]'})){
         await page.locator('[data-section='+section+']').click()
         await fullyVisible(page.locator(first).first())
-        await gold('.nt-foot-actions [aria-pressed=true]')
+        assert.equal(await page.locator('.nt-foot-actions [aria-pressed=true]').getAttribute('data-section'),section)
         if(section==='form'){
           assert.equal(await page.locator(first).inputValue(),'')
           assert.equal(await page.locator(first).getAttribute('type'),'password')
@@ -1310,7 +1314,7 @@ test('UI-T13–20 all sections fit, masked preview, calendar, native toggles and
           await fullyVisible(page.locator('.nt-day-collapse'))
         }
         await fit(section)
-        await page.locator('.nt-back').click()
+        await page.locator('[data-section=overview]').click()
       }
     },{theme,hideMoney:true})
   }
@@ -1374,7 +1378,7 @@ test('UI audit: keyboard section entry keeps rings local to controls',()=>harnes
         await page.locator('.nt-cal-d').first().press('Space')
         assert.equal(await page.evaluate(()=>getComputedStyle(document.activeElement).outlineOffset),'-1px')
       }
-      await page.locator('.nt-back').press('Enter')
+      await page.locator('[data-section=overview]').press('Enter')
     }
   },{theme:'dark'})
 }))
@@ -1416,7 +1420,7 @@ test('stationery: stamp, headings, tracker and fun chip at the 420px breakpoint'
     await page.evaluate(lang=>{document.documentElement.lang=lang;mountTimer()},lang)
     const chip=page.locator('.nt-chip--fun')
     const style=(selector,key)=>page.locator(selector).first().evaluate((el,k)=>getComputedStyle(el)[k],key)
-    assert.equal(await style('.nt-chip-visible .nt-chip-badge','borderStyle'),'dashed')
+    assert.equal(await style('.nt-chip-visible .nt-chip-badge','borderStyle'),'none')
     const dockHeight=await page.locator('#dock').evaluate(el=>el.offsetHeight)
     await chip.press('Enter')
     await page.locator('.nt-hero').waitFor()
@@ -1426,7 +1430,7 @@ test('stationery: stamp, headings, tracker and fun chip at the 420px breakpoint'
     assert.match(await style('.nt-dots .done','backgroundImage'),/repeating-linear-gradient/)
     assert.deepEqual(await page.locator('.nt-day-key .done').evaluate(el=>[el.offsetWidth,el.offsetHeight]),[10,10])
     assert.equal(await style('.nt-tl-now','borderRadius'),'999px')
-    assert.equal(await style('.nt-basis','borderTopStyle'),'dashed')
+    assert.equal(await style('.nt-basis-footer','borderTopStyle'),'dashed')
     for(const [width,height] of [[1366,768],[421,720],[420,720],[360,780],[320,410],[310,390]]) {
       await page.setViewportSize({width,height})
       await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>resolve()))))
@@ -1494,14 +1498,13 @@ test('medium stationery: layered paper, labels, private amounts and pressed cont
     assert.equal(await style('.nt-wrap .nt-chip','height'),'32px')
     assert.equal(await style('.nt-chip','borderRadius'),'999px')
     assert.match(await style('.nt-chip','backgroundImage'),/radial-gradient/)
-    assert.equal(await style('.nt-chip-badge','borderRadius'),'4px')
+    assert.equal(await style('.nt-chip-badge','borderRadius'),'0px')
     assert.equal(await style('.nt-hero','borderTopWidth'),'3px')
     assert.equal(await style('.nt-hero','borderRadius'),'6px')
     assert.match(await style('.nt-hero','boxShadow'),/2px 2px 0px/)
     assert.equal(await style('.nt-stamp','borderRadius'),'3px')
     assert.equal((await style('.nt-stamp','boxShadow')).match(/inset/g)?.length,2)
-    assert.equal(await style('.nt-head','borderBottomStyle'),'dashed')
-    assert.equal(await style('.nt-foot-actions','borderStyle'),'dashed')
+    assert.equal(await style('.nt-foot-actions','borderBottomStyle'),'solid')
     assert.equal(await style('.nt-close','boxShadow'),'none')
     assert.equal(await style('.nt-tl-track','borderLeftWidth'),'0px')
     assert.match(await style('.nt-tl-track','boxShadow'),/inset/)
@@ -1520,7 +1523,7 @@ test('medium stationery: layered paper, labels, private amounts and pressed cont
     await press('[data-section=display]',false)
     assert.equal(await style('.nt-preview-stage','borderStyle'),'dashed')
     assert.match(await style('.nt-preview-stage','backgroundImage'),/radial-gradient/)
-    await page.locator('.nt-rowseg').nth(2).locator('.nt-seg button').first().click()
+    await page.locator('.nt-rowseg').nth(3).locator('.nt-seg button').first().click()
     await page.locator('.nt-wrap .nt-chip[data-density=compact]').waitFor()
     assert.equal(await style('.nt-wrap .nt-chip','height'),'26px')
     await press('[data-section=form]',true)
@@ -2141,7 +2144,7 @@ test('G01-05 liquid glass theme: orthogonal entry, adaptive dark/light, SVG lens
     await page.locator('svg[data-dsh-niuma-glass]').waitFor({state:'attached'})
 
     // No horizontal overflow at 310x390 and zero privacy leakage when hidden
-    await page.locator('.nt-back').click()
+    await page.locator('[data-section=overview]').click()
     await page.locator('.nt-hero').waitFor()
     assert.equal(await page.locator('.nt-panel,.nt-body').evaluateAll(nodes=>nodes.filter(n=>n.scrollWidth>n.clientWidth+1).length),0)
     await page.locator('.nt-privacy').click()
@@ -2163,4 +2166,37 @@ test('G01-05 liquid glass theme: orthogonal entry, adaptive dark/light, SVG lens
     const compactH=await page.locator('.nt-wrap .nt-chip').evaluate(el=>el.getBoundingClientRect().height)
     assert(compactH<=28,'glass compact chip height '+compactH)
   },{salary:12000,theme:'glass-dark',density:'compact'})
+}))
+
+test('R01-03 5-tab navigation, footer basis placement, decimal typography and de-boxed chip across preserved themes',()=>harness(async(browser,url)=>{
+  for (const theme of ['light','glass-light','glass-dark','mecha']) await scenario(browser,url,async page=>{
+    await page.setViewportSize({width:1366,height:768})
+    await mountGlance(page,'zh','10:30:00')
+    await page.locator('.nt-chip').click()
+    // 5 unified tabs with overview active by default and stable header title
+    const tabs=page.locator('.nt-foot-actions button')
+    assert.equal(await tabs.count(),5)
+    assert.equal(await page.locator('[data-section=overview]').getAttribute('aria-pressed'),'true')
+    assert.equal(await page.locator('.nt-head .nt-title').count(),1)
+    // Hero amount splits integer/decimal cleanly and basis sits inside month footer
+    assert.equal(await page.locator('.nt-hero .nt-val-dec').count(),1)
+    assert.equal(await page.locator('.nt-hero .nt-basis').count(),0)
+    assert.equal(await page.locator('.nt-month .nt-basis-footer .nt-basis').count(),1)
+    // Chip status badge is de-boxed (borderless) while preserving 32px height
+    const chipMetrics=await page.locator('.nt-wrap .nt-chip').evaluate(el=>{
+      const badge=el.querySelector('.nt-chip-visible .nt-chip-badge')
+      const bs=getComputedStyle(badge)
+      return [Math.round(el.getBoundingClientRect().height), bs.borderTopWidth, bs.backgroundColor]
+    })
+    assert.deepEqual(chipMetrics,[32,'0px','rgba(0, 0, 0, 0)'])
+    // Display section uses unified segmented control for mode selection (no .nt-modes button wall)
+    await page.locator('[data-section=display]').click()
+    assert.equal(await page.locator('.nt-modes').count(),0)
+    assert.equal(await page.locator('.nt-head .nt-title').count(),1)
+    assert.equal(await page.locator('[data-section=display]').getAttribute('aria-pressed'),'true')
+    // Returning to overview via tab restores dashboard and hides display settings
+    await page.locator('[data-section=overview]').click()
+    await page.locator('.nt-hero').waitFor()
+    assert.equal(await page.locator('[data-section=overview]').getAttribute('aria-pressed'),'true')
+  },{salary:12000,theme})
 }))

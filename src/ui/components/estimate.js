@@ -223,6 +223,13 @@ export function createEstimate({ React, h }) {
         h('span', { className:'v' }, value))
     }
 
+    function renderAmountValue(value) {
+      const text = money(value)
+      const dot = text.lastIndexOf('.')
+      if (dot < 0) return text
+      return [text.slice(0, dot), h('span', { key: 'dec', className: 'nt-val-dec' }, text.slice(dot))]
+    }
+
     return h(React.Fragment, null,
       h('div', { className:'nt-card nt-hero' },
         h('div', { className:'nt-hero-top' },
@@ -230,7 +237,7 @@ export function createEstimate({ React, h }) {
             ? h('div', { className:'nt-amount nt-amount-hid', 'aria-hidden':true }, h('span', { className:'val' }, '•••'))
             : h('div', { className:'nt-amount' },
               Number.isFinite(r.todayEarn) ? h('span', { className:'cur' }, '¥') : null,
-              h('span', { className:'val' }, money(r.todayEarn))),
+              h('span', { className:'val' }, renderAmountValue(r.todayEarn))),
           !moneyHidden && !r.incomeIssue
             ? h('div', { className:'nt-rate' }, capped ? T('capped') : T('perSec', { v:money(r.secPay,4) }))
             : null),
@@ -244,9 +251,7 @@ export function createEstimate({ React, h }) {
             h('div', { className:'nt-fill', style:{ width:progress+'%' } })),
           h('div', { className:'nt-barnote' },
             h('span', null, T('progress', { p:progress })),
-            h('span', null, r.status === 'off' ? T('finished') : T('remain', { t:clockTxt(Math.ceil(r.untilEnd)) })))) : null,
-        h(EstimateBasis, { T, result:r, estimateTitle, salary, hideMoney:moneyHidden, onRepair }),
-        h('p', { className:'nt-note nt-estimate-note' }, T('estimateNote'), ' ', T('recalcNote'))),
+            h('span', null, r.status === 'off' ? T('finished') : T('remain', { t:clockTxt(Math.ceil(r.untilEnd)) })))) : null),
       h(Timeline, { T, cfg, tl, rest:r.status === 'rest', status:r.status }),
       otLine,
       moneyHidden
@@ -267,7 +272,10 @@ export function createEstimate({ React, h }) {
             : T('monthWorkComplete', { total: monthProgress.total })) : null,
         !moneyHidden ? h('div', { className:'nt-foot' },
           h('span', null, T('monthTotal'), ' ', h('strong', null, currency(r.monthEarn))),
-          r.incomeIssue ? null : T('monthRatio', { p:(r.monthEarn / r.salary * 100).toFixed(1) })) : null))
+          r.incomeIssue ? null : T('monthRatio', { p:(r.monthEarn / r.salary * 100).toFixed(1) })) : null,
+        h('div', { className:'nt-basis-footer' },
+          h(EstimateBasis, { T, result:r, estimateTitle, salary, hideMoney:moneyHidden, onRepair }),
+          h('p', { className:'nt-note nt-estimate-note' }, T('estimateNote'), ' ', T('recalcNote')))))
   }
 
   return { Dashboard, Preview }

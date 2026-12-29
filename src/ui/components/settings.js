@@ -221,16 +221,14 @@ export function createSettings({ React, h, notificationPermission, systemNotify 
           })
         ),
         isMecha ? h('p', { className: 'nt-hint', style: { margin: '-4px 0 8px' } }, T('mechaFixedDarkHint')) : null,
-        h('span', { className: 'nt-dot-title', style: { margin: '8px 0 6px' } }, T('mode')),
-        h('div', { className: 'nt-modes' },
-          modes.map(function (pair) {
-            var on = cfg.mode === pair[0]
-            return h('button', {
-              key: pair[0],
-              type: 'button',
-              'aria-pressed': on,
-              onClick: function () { onChange({ mode: pair[0] }) }
-            }, T(pair[1]))
+        h('div', { className: 'nt-rowseg' },
+          h('label', null, T('mode')),
+          h(Seg, {
+            T: T,
+            label: T('mode'),
+            value: cfg.mode,
+            options: modes,
+            onChange: function (v) { onChange({ mode: v }) }
           })
         ),
         h('p', { className: 'nt-modehint' }, T(modeHints[cfg.mode] || 'modeFullHint')),

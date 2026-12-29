@@ -457,7 +457,7 @@ export function createTimer(host, services) {
       if (!body || !open || focusRequest || section===previous) return
       body.scrollTop=0
       if (!section) {
-        body.querySelector('[data-section="'+previous+'"]')?.focus({preventScroll:true})
+        body.querySelector('[data-section="overview"]')?.focus({preventScroll:true})
         return
       }
       const view=body.querySelector('.nt-form,.nt-display,.nt-his')
@@ -865,16 +865,15 @@ export function createTimer(host, services) {
         className: 'nt-btn' + (on ? ' primary' : ''),
         type: 'button',
         'data-section':name,
-        disabled: !access.business && name!=='form',
+        disabled: !access.business && name!=='form' && name!=='overview',
         'aria-pressed': on === true,
-        onClick: function () { goto(on ? 'none' : name) }
+        onClick: function () { goto(name === 'overview' ? 'none' : name) }
       }, label)
     }
 
     var body = !open ? null : h(FloatingPanel, { anchor: chipRef.current, onClose: close, label: T(estimateTitle), nt: nt, modalOpen: askLeave, place: cfg.place },
       h('div', { className: 'nt-head' },
-        section ? h('button',{className:'nt-btn nt-back',type:'button',onClick:()=>goto('none')},T('panelBack'))
-          : h('span', { className: 'nt-title' }, T(estimateTitle)),
+        h('span', { className: 'nt-title' }, T(estimateTitle)),
         !section && isSample ? h('span', { className: 'nt-sample' }, T('cfgSetup')) : null,
         h('span', { className: stampClass }, T(statusKey)),
         access.valid ? h('button',{className:'nt-btn nt-privacy'+(section && moneyHidden ? ' nt-amount-hid' : ''),type:'button','aria-pressed':moneyHidden,
@@ -888,6 +887,7 @@ export function createTimer(host, services) {
 
       h('div', { className: 'nt-body', ref: panelScroll },
         h('div', { className: 'nt-foot-actions' },
+          secBtn(T('navOverview'), 'overview', !section),
           secBtn(T('edit'), 'form', showForm),
           secBtn(T('displayTitle'), 'display', showDisplay),
           secBtn(T('notifyTitle'), 'notify', showNotify),
