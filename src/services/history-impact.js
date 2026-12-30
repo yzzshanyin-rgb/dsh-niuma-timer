@@ -1,4 +1,5 @@
 import { planDraft } from '../core/history.js'
+import { monthPlan } from '../core/roster.js'
 import { historyState, readRequest, sameDraft } from './history-db.js'
 
 // The public projection contains no pay. The write set lives only inside this transaction.
@@ -12,7 +13,8 @@ export async function historyImpact(tx,current,cfg,now,zoneId) {
       if (row.state!=='draft' || row.generation!==state.generation || state.suppressed.includes(row.date)) continue
       if (row.pendingAtMs<=now) return {expired:true}
       // Compare both configurations in the same zone. Travel alone is not a plan edit.
-      const next = planDraft(cfg,current.revision+1,state,row.date,row.createdAtMs,zoneId)
+      const zeroWorkMonth = row.dayType === 'work' && !monthPlan(cfg.schedule, row.date).total
+      const next = zeroWorkMonth ? null : planDraft(cfg,current.revision+1,state,row.date,row.createdAtMs,zoneId)
       if (row.zoneId!==zoneId && current.cfg.schedule) {
         const before=planDraft(current.cfg,current.revision,state,row.date,row.createdAtMs,zoneId)
         if (before && next && sameDraft(before,next)) continue

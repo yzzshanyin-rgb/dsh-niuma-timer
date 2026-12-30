@@ -46,6 +46,18 @@ test('release validation requires the version tag on the current commit', () => 
     assert.match(check().stderr,/v1\.12\.1.*HEAD/)
     assert.equal(command('tag','v1.12.1').status,0)
     assert.equal(check().status,0)
+    // Dirty tracked file (e.g. local README edit after tagging) must block release gate.
+    writeFileSync(join(root,'README.md'), '当前版本 `1.12.1`\n本地未提交改动\n')
+    const dirtyTracked = check()
+    assert.equal(dirtyTracked.status,1)
+    assert.match(dirtyTracked.stderr,/working tree must be clean/)
+    writeFileSync(join(root,'README.md'), '当前版本 `1.12.1`\n')
+    assert.equal(check().status,0)
+    // Untracked file in the workspace must also block release gate.
+    writeFileSync(join(root,'stray.tmp'), 'leftover\n')
+    assert.equal(check().status,1)
+    rmSync(join(root,'stray.tmp'))
+    assert.equal(check().status,0)
     assert.equal(command('-c','user.name=Fixture','-c','user.email=fixture@example.invalid','commit','--allow-empty','-qm','newer candidate').status,0)
     assert.equal(check().status,1)
   } finally { rmSync(root,{ recursive:true,force:true }) }

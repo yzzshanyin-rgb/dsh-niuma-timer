@@ -2,7 +2,7 @@
 
 DeepSeek Harness（DSH）插件，在会话输入框上方显示基于计划工时的收入预估，并提供工作日日历、今日时间轴、下班提醒与主动加班计时。
 
-当前版本 `1.18.0`
+当前版本 `1.18.1`
 
 [安装与排查](#安装)
 
@@ -245,7 +245,7 @@ DeepSeek Harness（DSH）插件，在会话输入框上方显示基于计划工�
 | DSH Desktop | `dsh plugin --profile desktop add dsh-niuma-timer` |
 | DSH Web | `dsh plugin --profile web add dsh-niuma-timer` |
 
-如果市场还在提供旧版，或 DSH 0.3 / 0.4 系列提示旧版插件不兼容，请将上表命令中的包名换成 `dsh-niuma-timer@1.18.0`，在原 profile 中更新，无需放行旧版或删除配置。
+如果市场还在提供旧版，或 DSH 0.3 / 0.4 系列提示旧版插件不兼容，请将上表命令中的包名换成 `dsh-niuma-timer@1.18.1`，在原 profile 中更新，无需放行旧版或删除配置。
 
 macOS Desktop 的内置 CLI 位于 `/Applications/DeepSeek Harness.app/Contents/Resources/runtime/cli/bin/dsh`。Web 使用自定义 profile 时，将命令中的 `web` 替换为实际名称。
 

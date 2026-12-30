@@ -11,7 +11,7 @@ export function planDraft(cfg,revision,state,date,createdAtMs,zoneId) {
   const boundary = plan.kind==='rest' ? parseLocalDate(addDays(date,1))?.setHours(0,0,0,0) : plan.end
   if (!Number.isFinite(boundary) || plan.scheduleIssue) return null
   const month = monthPlan(cfg.schedule,date)
-  if (month.invalid || !month.total) return null
+  if (month.invalid || (plan.kind !== 'rest' && !month.total)) return null
   return {
     schemaVersion:1,date,state:'draft',dayType:plan.kind,zoneId,
     intervals:plan.segments.map(segment=>({startAtMs:segment.start,endAtMs:segment.end})),

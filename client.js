@@ -1820,14 +1820,17 @@ var niumaClient = (() => {
       missingHolidayYear: schedule.holiday.enabled && !cnCalendar[serviceDate.slice(0, 4)]
     };
   }
+  function reminderWindowDates(calendarDate) {
+    return [addDays(calendarDate, -2), addDays(calendarDate, -1), calendarDate, addDays(calendarDate, 1)];
+  }
   function dueReminders(schedule, notify, now) {
     const today = dateKey(now);
+    const lead = [5, 10, 15, 30].includes(Number(notify.lead)) ? Number(notify.lead) : 10;
     const due = [];
-    for (const key of [addDays(today, -1), today]) {
+    for (const key of reminderWindowDates(today)) {
       const plan = checkedDay(schedule, key);
       if (plan.kind !== "work" || plan.scheduleIssue) continue;
       const left = (plan.end - now.getTime()) / 1e3;
-      const lead = [5, 10, 15, 30].includes(Number(notify.lead)) ? Number(notify.lead) : 10;
       if (left > 0 && notify.preEnd && left <= lead * 60) due.push({ day: key, kind: "preEnd", plan, left });
       else if (left <= 0 && left >= -3600 && notify.atEnd) due.push({ day: key, kind: "atEnd", plan, left: 0 });
     }
@@ -2214,7 +2217,7 @@ var niumaClient = (() => {
     const boundary = plan.kind === "rest" ? parseLocalDate(addDays(date, 1))?.setHours(0, 0, 0, 0) : plan.end;
     if (!Number.isFinite(boundary) || plan.scheduleIssue) return null;
     const month = monthPlan(cfg.schedule, date);
-    if (month.invalid || !month.total) return null;
+    if (month.invalid || plan.kind !== "rest" && !month.total) return null;
     return {
       schemaVersion: 1,
       date,
@@ -2897,12 +2900,24 @@ var niumaClient = (() => {
     var next = Math.min(midnight, Math.floor(now / 6e4) * 6e4 + 6e4);
     if (trusted && cfg.schedule) {
       const timeline2 = timelineAt(cfg.schedule, date);
+      const leadMs = oneOf(Number(cfg.notify.lead), LEADS, 10) * 6e4;
+      const seen = /* @__PURE__ */ new Set();
       const plans = timeline2.previous ? [timeline2, timeline2.previous] : [timeline2];
       for (const plan of plans) {
+        seen.add(plan.serviceDate);
         if (plan.scheduleIssue || plan.kind !== "work") continue;
         const edges = [plan.start, plan.end, ...plan.segments.flatMap((segment) => [segment.start, segment.end])];
-        if (cfg.notify.preEnd) edges.push(plan.end - cfg.notify.lead * 6e4);
+        if (cfg.notify.preEnd) edges.push(plan.end - leadMs);
         if (cfg.notify.atEnd) edges.push(plan.end + 36e5);
+        for (const edge of edges) if (edge > now) next = Math.min(next, edge);
+      }
+      for (const key of reminderWindowDates(dateKey(date))) {
+        if (seen.has(key)) continue;
+        const plan = checkedDay(cfg.schedule, key);
+        if (plan.scheduleIssue || plan.kind !== "work") continue;
+        const edges = [];
+        if (cfg.notify.preEnd) edges.push(plan.end - leadMs);
+        if (cfg.notify.atEnd) edges.push(plan.end, plan.end + 36e5);
         for (const edge of edges) if (edge > now) next = Math.min(next, edge);
       }
       if (visible && live && !timeline2.scheduleIssue && timeline2.start <= now && timeline2.end > now) {
@@ -3270,7 +3285,8 @@ var niumaClient = (() => {
       for (const row of pending) {
         if (row.state !== "draft" || row.generation !== state.generation || state.suppressed.includes(row.date)) continue;
         if (row.pendingAtMs <= now) return { expired: true };
-        const next = planDraft(cfg, current.revision + 1, state, row.date, row.createdAtMs, zoneId);
+        const zeroWorkMonth = row.dayType === "work" && !monthPlan(cfg.schedule, row.date).total;
+        const next = zeroWorkMonth ? null : planDraft(cfg, current.revision + 1, state, row.date, row.createdAtMs, zoneId);
         if (row.zoneId !== zoneId && current.cfg.schedule) {
           const before = planDraft(current.cfg, current.revision, state, row.date, row.createdAtMs, zoneId);
           if (before && next && sameDraft2(before, next)) continue;
@@ -4347,7 +4363,7 @@ var niumaClient = (() => {
   }
 
   // src/version.js
-  var CLIENT_VERSION = "1.18.0";
+  var CLIENT_VERSION = "1.18.1";
 
   // src/host/theme.js
   function systemPrefersDark() {
@@ -9028,7 +9044,7 @@ var niumaClient = (() => {
     ".nt-config-status textarea,.nt-diagnostic textarea{color:var(--nt-ink);background:var(--nt-input-bg);border:1px solid var(--nt-line);border-radius:var(--nt-r-sm)}",
     ".nt-his-record{margin-bottom:8px;overflow-wrap:anywhere}",
     "@media (max-width:420px){.nt-panel .nt-head{flex-wrap:nowrap;gap:4px}.nt-head .nt-title{font-size:13.5px;letter-spacing:.4px;overflow-wrap:anywhere}.nt-head .nt-stamp{padding:2px 5px;letter-spacing:.2px;flex:0 1 auto;overflow-wrap:anywhere}.nt-panel .nt-head .nt-btn{padding:4px 6px}}",
-    "@media (max-height:500px){.nt-panel{padding:6px 8px}.nt-foot-actions{gap:2px;padding:0;margin-bottom:4px}.nt-foot-actions .nt-btn{padding:2px 3px;min-height:22px;font-size:11.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.nt-body .nt-sect{padding:5px 6px}.nt-preview-stage{padding:3px;margin:2px 0 3px}.nt-preview-stage .nt-note{font-size:11px;line-height:1.2;margin:0 0 2px}.nt-display .nt-sect-note{font-size:11px;line-height:1.2}.nt-display .nt-rowseg{gap:2px;margin-bottom:3px}.nt-display .nt-rowseg>label{font-size:11.5px}.nt-display .nt-seg{padding:2px}.nt-display .nt-seg button{min-height:23px;padding:2px}.nt-save-bar .nt-btn{padding:4px 6px;font-size:12px}.nt-head{padding:1px 4px 2px;margin-bottom:0}.nt-body .nt-sect-note{margin:1px 0 3px}.nt-save-bar{padding-top:4px}}",
+    "@media (max-height:500px){.nt-panel{padding:5px 7px}.nt-body{padding:2px}.nt-foot-actions{gap:2px;padding:0;margin-bottom:3px}.nt-foot-actions .nt-btn{padding:1px 3px;min-height:20px;font-size:11.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.nt-body .nt-sect{padding:4px 6px}.nt-display .nt-sect-title{font-size:13px}.nt-preview-stage{padding:2px 3px;margin:2px 0 3px}.nt-preview-stage .nt-note{font-size:11px;line-height:1.15;margin:0 0 1px}.nt-display .nt-sect-note{font-size:11px;line-height:1.15}.nt-display .nt-rowseg{gap:2px;margin-bottom:3px}.nt-display .nt-rowseg>label{font-size:11.5px}.nt-display .nt-seg{padding:2px}.nt-display .nt-seg button{min-height:22px;padding:1px 2px}.nt-save-bar .nt-btn{padding:4px 6px;font-size:12px}.nt-head{padding:1px 4px 2px;margin-bottom:0}.nt-body .nt-sect-note{margin:1px 0 2px}.nt-save-bar{padding-top:4px}}",
     ".nt-btn.primary:not([data-section]):hover:enabled{background:var(--nt-gold-2)}.nt-btn:disabled{cursor:not-allowed;border-style:dashed}",
     ":is(.nt-wrap,.nt-layer,.nt-mask,.nt-reminder) :where(button,input,select,textarea,summary,a,[tabindex]):focus-visible,.nt-dot-restore:focus-visible{outline:2px solid var(--nt-focus);outline-offset:2px;box-shadow:0 0 0 2px var(--nt-paper)}",
     ".nt-cal-d:focus-visible{outline-offset:-1px}.nt-reminder-x:focus-visible{outline-offset:1px}.nt-config-conflict:focus{outline-offset:-2px}",

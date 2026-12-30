@@ -139,14 +139,18 @@ export function monthPlan(schedule, serviceDate) {
     missingHolidayYear: schedule.holiday.enabled && !cnCalendar[serviceDate.slice(0, 4)] }
 }
 
+export function reminderWindowDates(calendarDate) {
+  return [addDays(calendarDate, -2), addDays(calendarDate, -1), calendarDate, addDays(calendarDate, 1)]
+}
+
 export function dueReminders(schedule, notify, now) {
   const today = dateKey(now)
+  const lead = [5,10,15,30].includes(Number(notify.lead)) ? Number(notify.lead) : 10
   const due = []
-  for (const key of [addDays(today, -1), today]) {
+  for (const key of reminderWindowDates(today)) {
     const plan = checkedDay(schedule, key)
     if (plan.kind !== 'work' || plan.scheduleIssue) continue
     const left = (plan.end - now.getTime()) / 1000
-    const lead = [5,10,15,30].includes(Number(notify.lead)) ? Number(notify.lead) : 10
     if (left > 0 && notify.preEnd && left <= lead * 60) due.push({ day: key, kind: 'preEnd', plan, left })
     else if (left <= 0 && left >= -3600 && notify.atEnd) due.push({ day: key, kind: 'atEnd', plan, left: 0 })
   }

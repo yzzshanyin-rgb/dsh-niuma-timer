@@ -94,3 +94,50 @@ test('NT-06a archived plans, drafts and confirmed overtime have independent tota
   assert(!('estimatedIncomeMinor' in summarizeMonth(rows,false)))
   assert(!('estimatedIncomeMinor' in summarizeMonth([],true)))
 })
+
+test('NEO-2 all-rest month preserves observed rest snapshots, finalization, summary and CSV without forging unobserved days', async () => {
+  const { summarizeMonth } = await import('../src/core/history.js')
+  const { buildHistoryCsv } = await import('../src/ui/history-export.js')
+  const { tr } = await import('../src/locale/strings.js')
+  const T = (key, vars) => tr('zh', key, vars)
+
+  const snap = formal()
+  snap.cfg.schedule = { ...snap.cfg.schedule, weekA: [], dateOverrides: {}, holiday: { enabled: false } }
+  const observedAt = at(10, 14)
+  const restState = { generation: 1, enabledSinceMs: at(10, 9), suppressed: [] }
+
+  // Only the actually observed calendar date (Dec 10) produces a draft; no other days in the month are forged.
+  const drafts = observedDrafts(snap, restState, observedAt, 'Asia/Shanghai')
+  assert.equal(drafts.length, 1)
+  assert.equal(drafts[0].date, '2026-12-10')
+  assert.equal(drafts[0].dayType, 'rest')
+  assert.equal(drafts[0].plannedSeconds, 0)
+  assert.equal(drafts[0].estimatedIncomeMinor, 0)
+  assert.equal(drafts[0].pendingAtMs, at(11, 0))
+
+  // Cross midnight finalizes naturally; before midnight stays draft.
+  assert.equal(finalizeDraft(drafts[0], at(10, 23, 59)).state, 'draft')
+  const archived = finalizeDraft(drafts[0], at(11, 0))
+  assert.equal(archived.state, 'finalized')
+  assert.equal(archived.dayType, 'rest')
+  assert.equal(archived.estimatedIncomeMinor, 0)
+
+  // Monthly summary & CSV include only the observed archived rest day, never unobserved empty days.
+  const rows = Array.from({ length: 31 }, (_, i) => {
+    const date = `2026-12-${String(i + 1).padStart(2, '0')}`
+    return date === '2026-12-10'
+      ? { date, dayType: archived.dayType, state: archived.state, plannedSeconds: archived.plannedSeconds, estimatedIncomeMinor: archived.estimatedIncomeMinor }
+      : { date }
+  })
+  assert.deepEqual(summarizeMonth(rows, true), { archived: 1, drafts: 0, manual: 0, plannedSeconds: 0, overtimeSeconds: 0, overtimeCount: 0, estimatedIncomeMinor: 0 })
+  assert(!('estimatedIncomeMinor' in summarizeMonth(rows, false)))
+
+  const csvVisible = buildHistoryCsv({ rows, moneyAllowed: true }, { hideMoney: false, T })
+  const lines = csvVisible.replace(/^\uFEFF/, '').trim().split('\r\n')
+  assert.equal(lines.length, 2)
+  assert.match(lines[1], /^2026-12-10,.*,0,0\.00,0,0$/)
+
+  const csvHidden = buildHistoryCsv({ rows, moneyAllowed: false }, { hideMoney: true, T })
+  assert.match(csvHidden, /2026-12-10,.*已隐藏/)
+  assert(!csvHidden.includes('0.00'))
+})

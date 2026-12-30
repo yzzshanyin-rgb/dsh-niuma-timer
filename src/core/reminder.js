@@ -2,7 +2,7 @@ import { getDayType } from './calendar.js'
 import { oneOf, LEADS } from './config.js'
 import { dateKey } from './date.js'
 import { timelineOf } from './schedule.js'
-import { dueReminders, timelineAt } from './roster.js'
+import { checkedDay, dueReminders, reminderWindowDates, timelineAt } from './roster.js'
 
 export function reminderCutoff(day) {
   var parts = day.split('-').map(Number)
@@ -41,12 +41,24 @@ export function nextClockTime(now, cfg, visible, live, trusted, presented, polic
   var next = Math.min(midnight, Math.floor(now / 60000) * 60000 + 60000)
   if (trusted && cfg.schedule) {
     const timeline = timelineAt(cfg.schedule, date)
+    const leadMs = oneOf(Number(cfg.notify.lead), LEADS, 10) * 60000
+    const seen = new Set()
     const plans = timeline.previous ? [timeline, timeline.previous] : [timeline]
     for (const plan of plans) {
+      seen.add(plan.serviceDate)
       if (plan.scheduleIssue || plan.kind !== 'work') continue
       const edges = [plan.start,plan.end,...plan.segments.flatMap(segment => [segment.start, segment.end])]
-      if (cfg.notify.preEnd) edges.push(plan.end - cfg.notify.lead * 60000)
+      if (cfg.notify.preEnd) edges.push(plan.end - leadMs)
       if (cfg.notify.atEnd) edges.push(plan.end + 3600000)
+      for (const edge of edges) if (edge > now) next = Math.min(next, edge)
+    }
+    for (const key of reminderWindowDates(dateKey(date))) {
+      if (seen.has(key)) continue
+      const plan = checkedDay(cfg.schedule, key)
+      if (plan.scheduleIssue || plan.kind !== 'work') continue
+      const edges = []
+      if (cfg.notify.preEnd) edges.push(plan.end - leadMs)
+      if (cfg.notify.atEnd) edges.push(plan.end, plan.end + 3600000)
       for (const edge of edges) if (edge > now) next = Math.min(next, edge)
     }
     if (visible && live && !timeline.scheduleIssue && timeline.start <= now && timeline.end > now) {

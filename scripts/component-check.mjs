@@ -1805,18 +1805,33 @@ test('P1-1 switching to and from mecha theme re-fits visible chip fields without
   await scenario(browser,url,async page=>{
     const errors=[]
     page.on('pageerror',err=>errors.push(err.message))
-    await page.setViewportSize({width:568,height:780})
+    await page.setViewportSize({width:1000,height:780})
     await mountGlance(page,'zh','10:00:00')
     const measure=()=>page.evaluate(()=>{
       const chip=document.querySelector('.nt-wrap .nt-chip')
+      const dock=document.querySelector('#dock')
       const visible=[...document.querySelectorAll('.nt-wrap .nt-chip-visible > *')]
       return {
         nt:document.querySelector('.nt-wrap').dataset.nt,
         shown:visible.length,
         chipW:chip.getBoundingClientRect().width,
+        dockExtra:window.innerWidth-dock.clientWidth,
         clipped:visible.filter(el=>el.scrollWidth>el.clientWidth+0.5).map(el=>[el.className,el.clientWidth,el.scrollWidth])
       }
     })
+    // Compute a font-agnostic threshold viewport where dark fits all 6 items with 2px headroom,
+    // while mecha's wider horizontal padding forces an immediate re-fit down to 5 items.
+    const wide=await measure()
+    assert.equal(wide.shown,6)
+    let threshold=Math.ceil(wide.chipW+wide.dockExtra+2)
+    if (threshold<=640) {
+      await page.setViewportSize({width:636,height:780})
+      await page.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r))))
+      const narrow=await measure()
+      threshold=Math.min(640,Math.ceil(narrow.chipW+narrow.dockExtra+2))
+    }
+    await page.setViewportSize({width:threshold,height:780})
+    await page.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r))))
     const before=await measure()
     assert.equal(before.nt,'dark')
     assert.equal(before.shown,6)

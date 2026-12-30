@@ -125,3 +125,60 @@ test('NT-04 Jan 31 makeup shift owns income and both reminder windows across Feb
   assert.equal(done.state,'finalized')
   assert.equal(finalizeDraft(done,end+1),done)
 })
+
+test('NEO-1 cross-midnight atEnd (day-2) and preEnd (day+1) reminder attribution, expiry, dedup and wake boundaries', async () => {
+  const { nextClockTime, reminderChannel } = await import('../src/core/reminder.js')
+
+  // Case A: Monday 23:50 -> Tuesday 23:45 overnight shift; Wednesday 00:10 is 25 min past end (within 60-min atEnd window).
+  const lateOvernight = {
+    ...base(),
+    weekA: [1],
+    weekdayIntervals: { 1: [segment('23:50', '23:45', 1)] },
+  }
+  const cfgA = { ...cloneDefaults(), schedule: lateOvernight, notify: { preEnd: true, atEnd: true, lead: 15 } }
+  const wed0010 = day('2026-12-09', 0, 10)
+  const wed0045 = day('2026-12-09', 0, 45)
+  const wed004501 = new Date(wed0045.getTime() + 1000)
+  const dueA = dueReminders(lateOvernight, cfgA.notify, wed0010)
+  assert.deepEqual(dueA.map(item => [item.day, item.kind]), [['2026-12-07', 'atEnd']])
+  assert.deepEqual(dueReminders(lateOvernight, cfgA.notify, wed0045).map(item => [item.day, item.kind]), [['2026-12-07', 'atEnd']])
+  assert.deepEqual(dueReminders(lateOvernight, cfgA.notify, wed004501), [])
+  // Deduplication stays anchored to Monday's serviceDate even after midnight into Wednesday.
+  const presentedA = new Set()
+  const keyA = reminderChannel(dueA[0].day, dueA[0].kind, presentedA)
+  assert.equal(keyA, '2026-12-07:atEnd')
+  assert.equal(nextClockTime(wed0010.getTime(), cfgA, false, false, true, presentedA), wed0010.getTime() + 15000)
+  presentedA.add(keyA)
+  assert.equal(reminderChannel(dueA[0].day, dueA[0].kind, presentedA), null)
+  // Once presented, no extra 15s retry; exact expiry edge at 00:45 is scheduled when approaching.
+  const wed004430 = new Date(wed0045.getTime() - 30000)
+  assert.equal(nextClockTime(wed004430.getTime(), cfgA, false, false, true, presentedA), wed0045.getTime())
+
+  // Case B: Monday 00:00 -> 00:05 shift with 30-min lead; preEnd opens Sunday 23:35 (cross-week & cross-midnight).
+  const earlyMonday = {
+    ...base(),
+    weekA: [1],
+    weekdayIntervals: { 1: [segment('00:00', '00:05')] },
+  }
+  const cfgB = { ...cloneDefaults(), schedule: earlyMonday, notify: { preEnd: true, atEnd: true, lead: 30 } }
+  const sun233430 = new Date(day('2026-12-06', 23, 35).getTime() - 30000)
+  const sun2335 = day('2026-12-06', 23, 35)
+  const mon0001 = day('2026-12-07', 0, 1)
+  const mon0005 = day('2026-12-07', 0, 5)
+  assert.deepEqual(dueReminders(earlyMonday, cfgB.notify, sun233430), [])
+  // Scheduler wakes right at Sunday 23:35:00 for Monday's preEnd boundary.
+  assert.equal(nextClockTime(sun233430.getTime(), cfgB, false, false, true, new Set()), sun2335.getTime())
+  const dueSun = dueReminders(earlyMonday, cfgB.notify, sun2335)
+  assert.deepEqual(dueSun.map(item => [item.day, item.kind]), [['2026-12-07', 'preEnd']])
+  // Crossing midnight into Monday keeps the same Monday serviceDate dedup key.
+  const presentedB = new Set(['2026-12-07:preEnd'])
+  const dueMonPre = dueReminders(earlyMonday, cfgB.notify, mon0001)
+  assert.deepEqual(dueMonPre.map(item => [item.day, item.kind]), [['2026-12-07', 'preEnd']])
+  assert.equal(reminderChannel(dueMonPre[0].day, dueMonPre[0].kind, presentedB), null)
+  assert.deepEqual(dueReminders(earlyMonday, cfgB.notify, mon0005).map(item => [item.day, item.kind]), [['2026-12-07', 'atEnd']])
+
+  // Case C: Same-day regular shift remains unchanged.
+  const regular = base()
+  assert.deepEqual(dueReminders(regular, { preEnd: true, atEnd: true, lead: 10 }, day('2026-12-07', 17, 50)).map(i => [i.day, i.kind]), [['2026-12-07', 'preEnd']])
+  assert.deepEqual(dueReminders(regular, { preEnd: true, atEnd: true, lead: 10 }, day('2026-12-07', 18, 0)).map(i => [i.day, i.kind]), [['2026-12-07', 'atEnd']])
+})

@@ -25,13 +25,26 @@ for (const [file, documented] of Object.entries(versions)) {
 
 if (!process.exitCode && process.argv.includes('--release')) {
   const tag = 'v' + version
-  const rev = ref => execFileSync('git', ['rev-parse', '--verify', ref + '^{commit}'],
-    { cwd:root, encoding:'utf8', stdio:['ignore','pipe','ignore'] }).trim()
+  const git = (...args) => execFileSync('git', args,
+    { cwd:root, encoding:'utf8', stdio:['ignore','pipe','ignore'] })
+  const rev = ref => git('rev-parse', '--verify', ref + '^{commit}').trim()
   try {
     if (rev('refs/tags/' + tag) !== rev('HEAD')) throw new Error('tag differs from HEAD')
   } catch {
     console.error(`Release tag ${tag} must point to HEAD before publishing.`)
     process.exitCode = 1
+  }
+  if (!process.exitCode) {
+    try {
+      const dirty = git('status', '--porcelain', '--untracked-files=all').trim()
+      if (dirty) {
+        console.error(`Release working tree must be clean before publishing:\n${dirty}`)
+        process.exitCode = 1
+      }
+    } catch {
+      console.error('Could not verify clean git working tree before publishing.')
+      process.exitCode = 1
+    }
   }
 }
 
